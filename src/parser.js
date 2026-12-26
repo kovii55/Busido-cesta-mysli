@@ -5,7 +5,10 @@ import { findPlace } from './places.js';
 export const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export function parseOrder(text, sim) {
-  const t = norm(text);
+  let t = norm(text);
+  // „v této formaci“ = nech seřazení, jak je
+  if (ALLIES.some(id => sim.byId[id].queue?.some(s => s.type === 'formation_follow')))
+    t = t.replace(/\b(v |ve )?(teto|te|tehle|stejne|soucasne) formaci\b/g, ' ');
   const units = {}, notes = [];
   const living = ALLIES.filter(id => sim.byId[id].hp > 0);
   const push = (ids, step) => ids.forEach(id => (units[id] ??= { steps: [], reactions: [] }).steps.push({ ...step }));

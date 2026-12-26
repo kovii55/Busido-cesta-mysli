@@ -600,6 +600,7 @@ function applyPlan(sim2, plan) {
     u.route = null;
     u.spot = null;
     u.lockId = null;
+    u.foe = null;
   }
 }
 function formationSlot(sim2, u, s) {
@@ -753,17 +754,20 @@ function attack(sim2, u, tgt, dt, mult = 1) {
   if (!tgt) return;
   const w = WEAPONS[u.weapon], d = dist(u, tgt);
   if (w.ranged) {
-    if (d > w.range * 0.85 || blockedBy(sim2, u, tgt, w.arc) || !w.arc && terrainBlocked(sim2, u, tgt)) {
+    if (d > w.range * 0.85 || d > 2 && (blockedBy(sim2, u, tgt, w.arc) || !w.arc && terrainBlocked(sim2, u, tgt))) {
+      if (!u.path.length) u.goal = null;
       goTo(sim2, u, tgt);
       move(sim2, u, dt, mult);
     } else {
-      u.path = [];
-      u.goal = null;
-      if (d < 4) {
-        const back = nearestFree(sim2.grid, u.x + (u.x - tgt.x) / d * 5, u.z + (u.z - tgt.z) / d * 5);
+      const back = d < 4 && nearestFree(sim2.grid, u.x + (u.x - tgt.x) / d * 3, u.z + (u.z - tgt.z) / d * 3);
+      if (back && dist(back, u) > 1 && dist(back, tgt) > d + 1 && u.cooldown > 0) {
         goTo(sim2, u, back);
         move(sim2, u, dt);
-      } else if (u.cooldown <= 0) drawShot(sim2, u, tgt);
+      } else {
+        u.path = [];
+        u.goal = null;
+        if (u.cooldown <= 0) drawShot(sim2, u, tgt);
+      }
     }
   } else if (d > w.range * 0.85) {
     goTo(sim2, u, tgt);
@@ -810,6 +814,7 @@ function nextStep(u) {
   u.lockId = null;
   u.spot = null;
   u.route = null;
+  u.foe = null;
 }
 function coverSpot(sim2, u, f) {
   const gun = foesOf(sim2, u).find((e) => WEAPONS[e.weapon].ranged) ?? { x: f.x, z: f.z + (u.team === "ally" ? -10 : 10) };
@@ -850,6 +855,28 @@ function buildRoute(sim2, u, s) {
   }
   return pts.map((p) => nearestFree(sim2.grid, p.x, p.z));
 }
+function intercept(sim2, u, s, dt) {
+  if (!["move_to", "flank", "engage"].includes(s.type)) return false;
+  const attacking = s.type !== "engage" && u.queue.slice(u.step + 1).some((q) => q.type === "engage" || q.type === "aim_and_fire");
+  const ranged = WEAPONS[u.weapon].ranged;
+  const radius = attacking ? ranged ? 12 : 6 : ranged ? 6 : 3.8;
+  const near = foesOf(sim2, u).filter((f) => dist(u, f) <= radius + (f.id === u.foe ? 1.5 : 0) && canSee(sim2, u, f)).sort((a, b) => dist(a, u) - dist(b, u));
+  const foe = near.find((f) => f.id === u.foe) ?? near[0];
+  if (!foe) {
+    if (u.foe) {
+      u.foe = null;
+      u.goal = null;
+      u.path = [];
+    }
+    return false;
+  }
+  u.foe = foe.id;
+  u.waiting = false;
+  u.crouch = false;
+  u.status = `Bojuje cestou: ${foe.name}`;
+  attack(sim2, u, foe, dt);
+  return true;
+}
 function runStep(sim2, u, dt) {
   const s = u.queue[u.step];
   if (!s) {
@@ -861,6 +888,7 @@ function runStep(sim2, u, dt) {
   u.stepT += dt;
   const label = s.label;
   const done = () => nextStep(u);
+  if (intercept(sim2, u, s, dt)) return;
   switch (s.type) {
     case "move_to":
     case "retreat_to":
@@ -901,7 +929,7 @@ function runStep(sim2, u, dt) {
       }
       const arrived = !u.path.length;
       if (s.type === "take_cover" && arrived) u.crouch = true;
-      if (arrived) strikeInReach(sim2, u);
+      if (arrived || !WEAPONS[u.weapon].ranged) strikeInReach(sim2, u);
       if (s.type === "shield_wall" && arrived) {
         const g = pickTarget(sim2, u, "shooter");
         if (g) u.face = Math.atan2(g.x - u.x, g.z - u.z);
@@ -948,9 +976,14 @@ function runStep(sim2, u, dt) {
       }
       u.status = label ?? `Ve formaci za: ${lead.name}`;
       const leadStep = lead.queue[lead.step];
-      const tgt = leadStep?.type === "engage" ? pickTarget(sim2, lead, lead.lockId ?? leadStep.target) : null;
+      const busy2 = lead.foe && sim2.byId[lead.foe].hp > 0 ? sim2.byId[lead.foe] : null;
+      const locked = leadStep?.type === "engage" ? pickTarget(sim2, lead, lead.lockId ?? leadStep.target) : null;
       if (leadStep?.type === "engage") s.attacking = true;
-      if (tgt && dist(lead, tgt) < 4.5) {
+      const threat = foesOf(sim2, u).filter((f2) => dist(u, f2) <= 3.8 && canSee(sim2, u, f2)).sort((a, b) => dist(a, u) - dist(b, u))[0];
+      const tgt = threat ?? busy2 ?? (locked && dist(lead, locked) < 4.5 ? locked : null);
+      if (tgt) {
+        u.waiting = false;
+        u.status = `Bojuje ve formaci: ${tgt.name}`;
         attack(sim2, u, tgt, dt);
         return;
       }
@@ -1085,7 +1118,9 @@ function step(sim2, dt = 0.05) {
 // src/parser.js
 var norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function parseOrder(text, sim2) {
-  const t = norm(text);
+  let t = norm(text);
+  if (ALLIES.some((id) => sim2.byId[id].queue?.some((s) => s.type === "formation_follow")))
+    t = t.replace(/\b(v |ve )?(teto|te|tehle|stejne|soucasne) formaci\b/g, " ");
   const units = {}, notes = [];
   const living = ALLIES.filter((id) => sim2.byId[id].hp > 0);
   const push = (ids, step2) => ids.forEach((id) => (units[id] ??= { steps: [], reactions: [] }).steps.push({ ...step2 }));
@@ -1255,7 +1290,7 @@ Souřadnice: x -20..20 (záporné = levé křídlo hráče), z -20..20 (kladné 
 Formát odpovědi (jen JSON): {"summary":"krátce česky jak jsi rozkaz pochopil","units":{"velitel":{"steps":[...]},"hattori":{"steps":[...]},"takeda":{"steps":[...]}}}
 Koho rozkaz nezmiňuje, toho vynech (pokračuje v dosavadním plánu).
 Dřívější rozkazy a standingSteps stále platí. Nový rozkaz je jen mění: nepřepisuj, co hráč neruší. Útok jako poslední krok trvá, dokud stojí nějaký nepřítel.
-FORMACE: pro seřazení přidej nahoru do JSON "formation":{"shape":"column"(za sebou)|"line"(vedle sebe)|"wedge"(klín),"order":[id od prvního po posledního]}. Pořadí ber přesně z rozkazu. Pohyb pak dej jen prvnímu, ostatní ho následují sami a formace platí i v dalších kolech. Zrušení formace: "formation":"none". "já" = velitel.
+FORMACE: pro seřazení přidej nahoru do JSON "formation":{"shape":"column"(za sebou)|"line"(vedle sebe)|"wedge"(klín),"order":[id od prvního po posledního]}. Pořadí ber přesně z rozkazu. Pohyb pak dej jen prvnímu, ostatní ho následují sami a formace platí i v dalších kolech. Zrušení formace: "formation":"none". "v této formaci" = formaci neměň (klíč formation vynech). "zaútočit na místo" = move_to tam a potom engage (nepřátele cestou řeší hra). "já" = velitel.
 Krok: {"type":T, "feature":id, "point":{"x":0,"z":0}, "side":"left"|"right"|"south"|"north", "target":"shooter"|"nearest"|"weakest"|id nepřítele, "leader":id spojence, "slot":{"back":1.6,"side":1.2}, "until":{"event":E,"value":číslo}, "label":"krátký český popis"} (vyplň jen potřebné)
 T: ${ACTIONS.join(", ")}
 E: ${EVENTS.join(", ")}
@@ -1887,7 +1922,7 @@ function renderCard() {
     <p class="small">Místa: ${sim.world.features.filter((f) => ["bridge", "ford", "torii"].includes(f.type)).map((f) => f.name).join(", ")}</p>`;
   if (phase === "observe") {
     $("cardTitle").textContent = "Pozorování bojiště";
-    c.innerHTML = `<p class="small">Verze 0.3 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><ul>${intel().map((t) => `<li>${t}</li>`).join("")}</ul>
+    c.innerHTML = `<p class="small">Verze 0.4 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><ul>${intel().map((t) => `<li>${t}</li>`).join("")}</ul>
       <button class="seal" id="go">Vydat první rozkaz</button>`;
     $("go").onclick = () => {
       phase = "order";

@@ -51,7 +51,7 @@ function renderCard() {
     <p class="small">Místa: ${sim.world.features.filter(f => ['bridge', 'ford', 'torii'].includes(f.type)).map(f => f.name).join(', ')}</p>`;
   if (phase === 'observe') {
     $('cardTitle').textContent = 'Pozorování bojiště';
-    c.innerHTML = `<p class="small">Verze 0.3 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><ul>${intel().map(t => `<li>${t}</li>`).join('')}</ul>
+    c.innerHTML = `<p class="small">Verze 0.4 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><ul>${intel().map(t => `<li>${t}</li>`).join('')}</ul>
       <button class="seal" id="go">Vydat první rozkaz</button>`;
     $('go').onclick = () => { phase = 'order'; renderCard(); };
   } else if (phase === 'order' || phase === 'pause') {

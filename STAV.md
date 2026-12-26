@@ -22,6 +22,10 @@ index.html v kořeni repozitáře = sestavená hra pro GitHub Pages (po sestaven
 Rozkazy a formace platí i v dalších kolech; útok trvá, dokud stojí nepřítel; formace (zástup, řada, klín)
 s pořadím podle rozkazu, každý má vlastní místo. Test: `node test/orders.test.mjs`
 
+## Verze 0.4
+Cestou bojují s nepřítelem, který jim vstoupí do cesty, pak pokračují v rozkazu; „v této formaci“ nechá seřazení;
+střelec zahnaný do kouta střílí. Test: `node test/intercept.test.mjs`
+
 ## Zbývá z fáze 1
 1. Ověřit Gemini/Gemma se skutečným klíčem a doladit prompt
 2. Paměťové otázky v lichých pauzách, klasické pauzy v sudých, jednorázový pokřik
