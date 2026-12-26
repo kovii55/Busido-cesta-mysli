@@ -18,6 +18,10 @@ před rozkazem jsou vidět jen 0–2 nepřátelé bez zbraní (přání hráče)
 Testy: `node test/sim.test.mjs` a `node test/features.test.mjs`
 index.html v kořeni repozitáře = sestavená hra pro GitHub Pages (po sestavení zkopírovat z dist/).
 
+## Verze 0.3
+Rozkazy a formace platí i v dalších kolech; útok trvá, dokud stojí nepřítel; formace (zástup, řada, klín)
+s pořadím podle rozkazu, každý má vlastní místo. Test: `node test/orders.test.mjs`
+
 ## Zbývá z fáze 1
 1. Ověřit Gemini/Gemma se skutečným klíčem a doladit prompt
 2. Paměťové otázky v lichých pauzách, klasické pauzy v sudých, jednorázový pokřik

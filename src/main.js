@@ -51,7 +51,7 @@ function renderCard() {
     <p class="small">Místa: ${sim.world.features.filter(f => ['bridge', 'ford', 'torii'].includes(f.type)).map(f => f.name).join(', ')}</p>`;
   if (phase === 'observe') {
     $('cardTitle').textContent = 'Pozorování bojiště';
-    c.innerHTML = `<p class="small">Verze 0.2 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><ul>${intel().map(t => `<li>${t}</li>`).join('')}</ul>
+    c.innerHTML = `<p class="small">Verze 0.3 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><ul>${intel().map(t => `<li>${t}</li>`).join('')}</ul>
       <button class="seal" id="go">Vydat první rozkaz</button>`;
     $('go').onclick = () => { phase = 'order'; renderCard(); };
   } else if (phase === 'order' || phase === 'pause') {
@@ -59,7 +59,8 @@ function renderCard() {
     $('cardTitle').textContent = first ? 'První rozkaz' : `${segment}. pauza`;
     const gear = first ? `<details><summary>Výbava týmu</summary>${ALLIES.map(id => `<label>${NAMES[id]}<select data-w="${id}">${Object.entries(WEAPONS).map(([k, w]) => `<option value="${k}" ${sim.byId[id].weapon === k ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>`).join('')}</details>` : '';
     const log = first ? '' : `<ul class="small">${sim.log.slice(-4).map(e => `<li>${esc(e.text)}</li>`).join('') || '<li>Zatím klid.</li>'}</ul>`;
-    c.innerHTML = gear + log + orderBox(first ? 'Napiš rozkaz celému týmu…' : 'Nový rozkaz (nebo nech prázdné a pokračuj)') +
+    const standing = first ? '' : `<p class="small"><b>Platí:</b> ${ALLIES.filter(id => sim.byId[id].hp > 0).map(id => `${NAMES[id]} – ${esc(sim.byId[id].status)}`).join(' · ')}</p>`;
+    c.innerHTML = gear + log + standing + orderBox(first ? 'Napiš rozkaz celému týmu…' : 'Nový rozkaz (nebo nech prázdné a pokračuj)') +
       `<div id="err" class="err"></div><button class="seal" id="send">${first ? 'Do boje' : 'Pokračovat'}</button>`;
     c.querySelectorAll('[data-w]').forEach(s => s.onchange = () => { setWeapon(sim, s.dataset.w, s.value); renderCard(); document.querySelector('#cardBody details').open = true; });
     c.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => $('order').value = examples()[b.dataset.ex][1]);
@@ -82,6 +83,7 @@ async function send() {
     if (first) { $('err').textContent = 'Nejdřív napiš rozkaz.'; return; }
     return resume();
   }
+  if (!first && /^\s*(pokra[cč]ujte|pokra[cč]uj|beze zm[eě]ny)\W*$/i.test(text)) return resume();
   busy = true; $('send').disabled = true; $('send').textContent = 'Plánuji…';
   const s = loadSettings();
   let plan, source = 'offline parser', note = [];
@@ -89,7 +91,7 @@ async function send() {
     try {
       const res = await callTacticalAI(s, buildPrompt(sim, text));
       plan = validatePlan(res.json, sim.world);
-      if (!Object.keys(plan.units).length) throw new Error('AI vrátila prázdný plán: ' + JSON.stringify(res.json));
+      if (!Object.keys(plan.units).length && !plan.formation) throw new Error('AI vrátila prázdný plán: ' + JSON.stringify(res.json));
       source = `${res.model}, ${res.ms} ms`; note = res.errors;
     } catch (e) { plan = null; note = ['AI selhala, použit offline parser.', e.message]; }
   }
@@ -100,8 +102,9 @@ async function send() {
   $('sent').textContent = `📜 ${text}`;
   const warn = note.filter(n => n.startsWith('Takových') || n.startsWith('Takové'));
   if (warn.length) $('sent').textContent += ` · ${warn[0]}`;
-  if (!Object.keys(plan.units).length) { renderCard(); $('order').value = text; $('err').textContent = note.join('\n'); return; }
+  if (!Object.keys(plan.units).length && !plan.formation) { renderCard(); $('order').value = text; $('err').textContent = note.join('\n'); return; }
   applyPlan(sim, plan);
+  (sim.orders ??= []).push(text);
   resume();
 }
 

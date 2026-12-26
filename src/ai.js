@@ -10,14 +10,17 @@ export function buildPrompt(sim, order) {
   const r = v => +v.toFixed(1);
   const snapshot = {
     features: sim.world.features.map(({ id, name, type, side, x, z, radius }) => ({ id, name, type, side, x, z, radius })),
-    units: sim.units.filter(u => u.team === 'ally' && u.hp > 0).map(u => ({ id: u.id, weapon: u.weapon, armor: u.armor, hp: u.hp, x: r(u.x), z: r(u.z), hiddenInBush: u.hidden, reloading: u.cooldown > 1, currentStep: u.queue[u.step]?.type ?? null })),
+    units: sim.units.filter(u => u.team === 'ally' && u.hp > 0).map(u => ({ id: u.id, weapon: u.weapon, armor: u.armor, hp: u.hp, x: r(u.x), z: r(u.z), hiddenInBush: u.hidden, reloading: u.cooldown > 1, standingSteps: u.queue.slice(u.step) })),
+    previousOrders: (sim.orders ?? []).slice(-3),
     enemies: sim.units.filter(u => u.team === 'enemy' && u.hp > 0).map(u => ({ id: u.id, role: u.weapon === 'teppo' ? 'shooter' : 'melee' })),
     recentEvents: sim.log.slice(-6).map(e => e.text),
   };
   return `Jsi taktický překladač rozkazů ve hře o samurajích. Přelož český rozkaz velitele do JSON plánu. Dělej PŘESNĚ to, co říká, nic nepřidávej.
 Souřadnice: x -20..20 (záporné = levé křídlo hráče), z -20..20 (kladné = jih, naše strana; záporné = sever, nepřítel).
 Formát odpovědi (jen JSON): {"summary":"krátce česky jak jsi rozkaz pochopil","units":{"velitel":{"steps":[...]},"hattori":{"steps":[...]},"takeda":{"steps":[...]}}}
-Koho rozkaz nezmiňuje, toho vynech (pokračuje v dosavadním plánu). "já" = velitel.
+Koho rozkaz nezmiňuje, toho vynech (pokračuje v dosavadním plánu).
+Dřívější rozkazy a standingSteps stále platí. Nový rozkaz je jen mění: nepřepisuj, co hráč neruší. Útok jako poslední krok trvá, dokud stojí nějaký nepřítel.
+FORMACE: pro seřazení přidej nahoru do JSON "formation":{"shape":"column"(za sebou)|"line"(vedle sebe)|"wedge"(klín),"order":[id od prvního po posledního]}. Pořadí ber přesně z rozkazu. Pohyb pak dej jen prvnímu, ostatní ho následují sami a formace platí i v dalších kolech. Zrušení formace: "formation":"none". "já" = velitel.
 Krok: {"type":T, "feature":id, "point":{"x":0,"z":0}, "side":"left"|"right"|"south"|"north", "target":"shooter"|"nearest"|"weakest"|id nepřítele, "leader":id spojence, "slot":{"back":1.6,"side":1.2}, "until":{"event":E,"value":číslo}, "label":"krátký český popis"} (vyplň jen potřebné)
 T: ${ACTIONS.join(', ')}
 E: ${EVENTS.join(', ')}

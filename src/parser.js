@@ -16,6 +16,7 @@ export function parseOrder(text, sim) {
   const weAt = [...t.matchAll(/ a my ([^,.;]*)/g)].map(m => m[1].trim().slice(0, 12));
   let subj = living.slice(), mentioned = new Set();
 
+  const form = parseFormation(t, living, spear);
   for (const c of clauses) {
     const named = [];
     if (/\b(vsichni|vsem|spolecne|cely tym|tym)\b/.test(c)) named.push(...living);
@@ -100,6 +101,31 @@ export function parseOrder(text, sim) {
     if (!did && /drz|stuj|zustan|necho|cekejte|vyckej/.test(c)) { push(subj, { type: 'hold_position' }); did = true; }
     if (did) touch();
   }
-  if (!Object.keys(units).length) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
-  return { summary: 'Offline výklad rozkazu', units, notes };
+  if (!form && !Object.keys(units).length) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
+  return { summary: 'Offline výklad rozkazu', units, notes, formation: form };
+}
+
+// „Seřaďte se za sebou, Takeda první, já poslední“
+function parseFormation(t, living, spear) {
+  if (/rozejd|rozdelte|zruste formaci|zrus formaci|rozpust/.test(t)) return 'none';
+  if (/utoc|napad|vyraz/.test(t)) return null; // útok ve formaci řeší hlavní parser
+  const column = /za sebou|za sebe|zastup|jeden za druhym/.test(t);
+  const line = /vedle sebe|do rady|v rade|lini[ie]/.test(t);
+  if (!column && !line && !/serad|srovnejte|klin|formac|za mnou|nasledujte|drzte se za|za takedou|za takedem|za hattorim|jdete za/.test(t)) return null;
+  const shape = column ? 'column' : line ? 'line' : /klin/.test(t) ? 'wedge' : 'column';
+  const NAME = { velitel: /velitel|\bja\b|\bbudu\b|\bjsem\b|\bpujdu\b|\bjdu\b/, hattori: /hattori/, takeda: /takeda|takedo/ };
+  const rank = {};
+  const parts = t.split(/[,.;!?]| a | potom | pak |[–—]/);
+  parts.forEach((p, i) => {
+    let who = living.filter(id => NAME[id].test(p));
+    if (/s kopim|kopinik/.test(p) && spear) who = [spear];
+    const r = /prvni|vpredu|v cele|dopredu|vede|povede/.test(p) ? 0 : /posledni|vzadu|dozadu|nakonec/.test(p) ? 9 : /druhy|druha|uprostred|prostredni/.test(p) ? 5 : 4;
+    // „za Takedou“ znamená, že Takeda vede
+    if (/za takedou|za takedem|za takedu/.test(p)) rank.takeda = 0;
+    else if (/za hattorim/.test(p)) rank.hattori = 0;
+    else if (/za mnou|nasledujte me/.test(p)) rank.velitel = 0;
+    else who.forEach(id => rank[id] ??= r + i / 100);
+  });
+  const order = living.slice().sort((a, b) => (rank[a] ?? 6) - (rank[b] ?? 6));
+  return order.length > 1 ? { shape, order } : null;
 }

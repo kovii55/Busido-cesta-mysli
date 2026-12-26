@@ -35,5 +35,26 @@ export function validatePlan(raw, world) {
     }
     if (steps.length) units[id] = { steps, reactions: Array.isArray(u.reactions) ? u.reactions.slice(0, 4) : [] };
   }
-  return { summary: String(raw?.summary ?? ''), units, warnings };
+  return { summary: String(raw?.summary ?? ''), units, warnings, formation: readFormation(raw, units) };
+}
+
+const SHAPES = ['column', 'line', 'wedge'];
+// Formaci určuje hra, ne jednotlivé kroky: jeden vůdce, pevné pořadí, žádné kruhy.
+function readFormation(raw, units) {
+  const f = raw?.formation;
+  if (f === 'none' || f?.shape === 'none') return 'none';
+  const complete = list => [...new Set([...list.filter(id => ALLIES.includes(id)), ...ALLIES.filter(id => list.includes(id))])];
+  if (f && Array.isArray(f.order)) {
+    const order = complete(f.order);
+    if (order.length > 1) return { shape: SHAPES.includes(f.shape) ? f.shape : 'column', order };
+  }
+  const follows = Object.entries(units).flatMap(([id, u]) => u.steps.filter(s => s.type === 'formation_follow').map(s => ({ id, s })));
+  if (!follows.length) return null;
+  const followers = follows.map(x => x.id);
+  const leader = follows.map(x => x.s.leader).find(id => !followers.includes(id)) ?? follows[0].s.leader;
+  const order = [leader, ...followers.filter(id => id !== leader)];
+  const shape = follows.every(x => x.s.slot && !x.s.slot.side) ? 'column' : SHAPES.includes(follows[0].s.shape) ? follows[0].s.shape : 'wedge';
+  for (const x of follows) { x.s.leader = leader; x.s.shape = shape; }
+  if (units[leader]) units[leader].steps = units[leader].steps.filter(s => s.type !== 'formation_follow');
+  return { shape, order: [...new Set(order)] };
 }
