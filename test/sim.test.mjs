@@ -10,7 +10,7 @@ const show = p => Object.fromEntries(Object.entries(p.units).map(([k, v]) => [k,
 const N = 200;
 let fail = { coverHit: 0, cover: 0, lead: 0, noAttack: 0, stuck: 0, bush: 0, flank: 0 };
 for (let seed = 1; seed <= N; seed++) {
-  let sim = makeSim(makeWorld(seed));
+  let sim = makeSim(makeWorld(seed), { fixed: true });
   let plan = validatePlan(parseOrder(A, sim), sim.world);
   if (seed === 1) console.log('A', show(plan), plan.warnings);
   applyPlan(sim, plan);
@@ -28,7 +28,7 @@ for (let seed = 1; seed <= N; seed++) {
   if (!attacked) fail.lead++;
   if (sim.byId.e_gun.hp > 0 && sim.units.some(u => u.team === 'ally' && u.hp > 0)) fail.stuck++;
 
-  sim = makeSim(makeWorld(seed));
+  sim = makeSim(makeWorld(seed), { fixed: true });
   plan = validatePlan(parseOrder(B, sim), sim.world);
   if (seed === 1) console.log('B', show(plan), plan.warnings);
   applyPlan(sim, plan);

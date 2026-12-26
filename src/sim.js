@@ -1,5 +1,5 @@
 // Simulace bitvy a exekutor stepQueue. Nezávislé na 3D (testovatelné v Node).
-import { makeGrid, findPath, walkable, nearestFree } from './nav.js';
+import { makeGrid, findPath, walkable, nearestFree, clearLine } from './nav.js';
 import { rng, HALF } from './terrain.js';
 import { ALLIES, NAMES } from './plan.js';
 
@@ -23,7 +23,14 @@ export function setWeapon(sim, unitId, weapon) {
   u.weapon = weapon;
 }
 
-export function makeSim(world) {
+// Každá zbraň v týmu nejvýš jednou; nepřátelé mají vždy aspoň jednoho střelce.
+function deal(r, needRanged) {
+  const pick = Object.keys(WEAPONS).map(k => [r(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
+  if (needRanged && !pick.some(k => WEAPONS[k].ranged)) pick[0] = r() < 0.5 ? 'jumi' : 'teppo';
+  return pick.sort((a, b) => !!WEAPONS[b].ranged - !!WEAPONS[a].ranged);
+}
+
+export function makeSim(world, { fixed = false } = {}) {
   const r = rng(world.seed + 7);
   const grid = makeGrid(world);
   const mk = (id, name, team, weapon, x, z) => {
@@ -31,23 +38,26 @@ export function makeSim(world) {
     return { id, name, team, weapon, armor: 'do-maru', hp: 100, x: p.x, z: p.z, face: team === 'ally' ? Math.PI : 0,
       queue: [], step: 0, stepT: 0, reactions: [], path: [], goal: null, cooldown: 0, aim: 0, reveal: 0, inBush: false, spotted: false, atk: -9, hitT: -9, route: null, stuckT: 0, crouch: false, hidden: false, status: 'Čeká na rozkaz', waiting: false };
   };
+  const wr = rng(world.seed + 11);
+  const ours = fixed ? ['katana', 'jumi', 'jari'] : deal(wr, false).map(k => [wr(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const theirs = fixed ? ['teppo', 'naginata', 'katana'] : deal(wr, true);
   const units = [
-    mk('velitel', 'Velitel', 'ally', 'katana', 0, 13),
-    mk('hattori', 'Hattori', 'ally', 'jumi', -4, 13),
-    mk('takeda', 'Takeda', 'ally', 'jari', 4, 13),
+    mk('velitel', 'Velitel', 'ally', ours[0], 0, 13),
+    mk('hattori', 'Hattori', 'ally', ours[1], -4, 13),
+    mk('takeda', 'Takeda', 'ally', ours[2], 4, 13),
   ];
   const doctrines = ['kryti_a_palba', 'obchvat', 'prepad', 'drzeni_vysiny'];
   const doctrine = doctrines[Math.floor(r() * doctrines.length)];
   const north = world.features.filter(f => f.side === 'north');
   const cover = north.filter(f => f.type === 'boulder');
   const gunAt = cover[Math.floor(r() * cover.length)] ?? { x: 0, z: -10, radius: 1 };
-  units.push(mk('e_gun', 'Kurogane Džiró', 'enemy', 'teppo', gunAt.x + gunAt.radius + 0.9, gunAt.z - 0.3));
+  units.push(mk('e_gun', 'Kurogane Džiró', 'enemy', theirs[0], gunAt.x + gunAt.radius + 0.9, gunAt.z - 0.3));
   const bush = north.find(f => f.type === 'bush');
   const second = doctrine === 'prepad' && bush ? bush : { x: -7, z: -11 };
-  units.push(mk('e_yari', 'Kurogane Saburó', 'enemy', 'naginata', second.x, second.z));
-  units.push(mk('e_kat', 'Kurogane Rjú', 'enemy', 'katana', doctrine === 'obchvat' ? 12 : 6, -12));
+  units.push(mk('e_yari', 'Kurogane Saburó', 'enemy', theirs[1], second.x, second.z));
+  units.push(mk('e_kat', 'Kurogane Rjú', 'enemy', theirs[2], doctrine === 'obchvat' ? 12 : 6, -12));
   const byId = Object.fromEntries(units.map(u => [u.id, u]));
-  const sim = { dt: 0.05, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null };
+  const sim = { dt: 0.05, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [] };
   updateStealth(sim, true);
   // V informačním kole je zahlédnut nejvýš jeden nebo dva nepřátelé, někdy žádný.
   const roll = r(), count = roll < 0.2 ? 0 : roll < 0.65 ? 1 : 2;
@@ -102,43 +112,61 @@ export function canSee(sim, viewer, target) {
 }
 
 // Kdo právě (nebo po splnění dřívějších kroků) jde ve formaci a za kým
-const followStep = u => u.queue.slice(u.step).find(s => s.type === 'formation_follow');
+export const followStep = u => u.queue.slice(u.step).find(s => s.type === 'formation_follow');
 const signature = steps => JSON.stringify(steps.filter(s => !['formation_follow', 'detach_from_formation'].includes(s.type)).map(s => [s.type, s.feature, s.side, !!s.cross, s.point]));
 const MOVES = ['move_to', 'retreat_to', 'engage', 'hold_position', 'wait_until'];
+const spacingFrom = (value, old = 1.7) => Math.max(1.2, Math.min(4, value === 'wider' ? old + 0.8 : value === 'tighter' ? old - 0.5 : Number(value) || old));
+
+// Vidí nepřítele někdo z týmu? (před rozkazem jen ti zahlédnutí)
+export const seenByTeam = (sim, e, briefing) => briefing ? sim.glimpsed.includes(e.id)
+  : !e.hidden && sim.units.some(a => a.team === 'ally' && a.hp > 0 && canSee(sim, a, e));
 
 export function applyPlan(sim, plan) {
   sim.orderAt = sim.t;
-  if (plan.formation) sim.formationOrder = plan.formation === 'none' ? null : plan.formation.order;
   const alive = ALLIES.filter(id => sim.byId[id].hp > 0);
+  const old = sim.formation;
   const next = {};
   for (const id of alive) if (plan.units[id]) next[id] = plan.units[id].steps.map(s => ({ ...s }));
 
-  // Formace platí dál, dokud ji hráč nezruší nebo bojovníkovi nedá jiný úkol
   let formation = plan.formation ?? null;
-  if (!formation) {
+  if (formation && formation !== 'none') {
+    const sameTeam = old && formation.order && old.order[0] === formation.order[0] && old.order.length === formation.order.length && formation.order.every(id => old.order.includes(id));
+    // pořadí odhadnuté jen z kroků nepřepíše pořadí, které hráč určil dřív
+    if (formation.derived && sameTeam) formation = { ...old };
+    else {
+      const order = (formation.order ?? old?.order ?? []).filter(id => alive.includes(id));
+      formation = order.length > 1 ? { shape: formation.shape ?? old?.shape ?? 'column', order, spacing: spacingFrom(formation.spacing, old?.spacing) } : null;
+    }
+  }
+
+  if (formation === 'none') {
+    for (const id of alive) if (!next[id] && followStep(sim.byId[id])) next[id] = [{ type: 'hold_position' }];
+    for (const id in next) next[id] = next[id].filter(s => s.type !== 'formation_follow');
+    sim.formation = null;
+  } else if (formation) {
+    const [leader, ...rest] = formation.order;
+    let lead = (next[leader] ?? []).filter(s => !['formation_follow', 'detach_from_formation'].includes(s.type));
+    // jen úprava stejné formace (rozestupy, tvar) nechá vůdci dosavadní úkol
+    if (!next[leader] && old?.order[0] === leader) lead = sim.byId[leader].queue.slice(sim.byId[leader].step).filter(s => s.type !== 'formation_follow').map(s => ({ ...s }));
+    for (const id of rest) {
+      const mine = next[id] ?? [];
+      // přípravné kroky (kryt, čekání) zůstanou, pohyb a útok nahradí následování
+      const before = mine.findIndex(s => ['formation_follow', 'engage', 'move_to'].includes(s.type));
+      next[id] = [...mine.slice(0, before < 0 ? mine.length : before).filter(s => ['take_cover', 'wait_until'].includes(s.type)), { type: 'formation_follow', leader }];
+    }
+    next[leader] = lead.length ? lead : [{ type: 'hold_position' }];
+    for (const id of alive) if (!formation.order.includes(id) && !next[id] && followStep(sim.byId[id])) next[id] = [{ type: 'hold_position' }];
+    const same = old && old.order.join() === formation.order.join();
+    sim.formation = formation;
+    if (!same) startTrail(sim, sim.byId[leader], next[leader]);
+  } else {
+    // Formace platí dál, dokud ji hráč nezruší nebo bojovníkovi nedá jiný úkol
     for (const id of alive) {
       const f = followStep(sim.byId[id]);
       if (!f || sim.byId[f.leader].hp <= 0) continue;
       const mine = next[id], theirs = next[f.leader];
       const together = !mine || (theirs && signature(mine) === signature(theirs) && mine.every(s => MOVES.includes(s.type)));
-      if (together) next[id] = [{ type: 'formation_follow', leader: f.leader, shape: f.shape, slot: f.slot }];
-    }
-  } else if (formation === 'none') {
-    for (const id of alive) if (!next[id] && followStep(sim.byId[id])) next[id] = [{ type: 'hold_position' }];
-    for (const id in next) next[id] = next[id].filter(s => s.type !== 'formation_follow');
-  } else {
-    const order = formation.order.filter(id => alive.includes(id));
-    const [leader, ...rest] = order;
-    if (leader) {
-      const lead = (next[leader] ?? []).filter(s => !['formation_follow', 'detach_from_formation'].includes(s.type));
-      for (const id of rest) {
-        const mine = next[id] ?? [];
-        const follow = { type: 'formation_follow', leader, shape: formation.shape };
-        // přípravné kroky (kryt, čekání) zůstanou, pohyb a útok nahradí následování
-        const before = mine.findIndex(s => ['formation_follow', 'engage', 'move_to'].includes(s.type));
-        next[id] = [...mine.slice(0, before < 0 ? mine.length : before).filter(s => ['take_cover', 'wait_until'].includes(s.type)), follow];
-      }
-      next[leader] = lead.length ? lead : [{ type: 'hold_position' }];
+      if (together) next[id] = [{ type: 'formation_follow', leader: f.leader }];
     }
   }
 
@@ -148,17 +176,66 @@ export function applyPlan(sim, plan) {
     u.reactions = plan.units[id]?.reactions ?? [];
     u.step = 0; u.stepT = 0; u.path = []; u.goal = null; u.waiting = false; u.crouch = false; u.route = null; u.spot = null; u.lockId = null; u.foe = null;
   }
+  if (sim.formation) { // kdo dostal jiný úkol, z formace vypadl
+    const [leader] = sim.formation.order;
+    const order = sim.formation.order.filter(id => sim.byId[id].hp > 0 && (id === leader || followStep(sim.byId[id])?.leader === leader));
+    sim.formation = order.length > 1 ? { ...sim.formation, order } : null;
+    sim.formUp = sim.t + 6; // vůdce chvíli počká, než se ostatní srovnají
+  }
 }
 
-// Každý následovník dostane vlastní místo, aby se dva netlačili na jeden bod
-function formationSlot(sim, u, s) {
-  const mates = ALLIES.filter(id => sim.byId[id].hp > 0 && followStep(sim.byId[id])?.leader === s.leader);
-  const i = Math.max(0, mates.indexOf(u.id)), order = sim.formationOrder ?? [];
-  const ranked = mates.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  const n = order.length ? Math.max(0, ranked.indexOf(u.id)) : i, sign = n % 2 ? -1 : 1;
-  if (s.shape === 'column') return { back: 1.7 * (n + 1), side: 0 };
-  if (s.shape === 'line') return { back: 0, side: 1.7 * sign };
-  return { back: 1.6, side: 1.4 * sign };
+// Kam se má vůdce vydat nejdřív – formace se staví za ním
+function startTrail(sim, lead, steps) {
+  const s = steps.find(q => q.feature || q.point || q.type === 'engage' || q.type === 'flank');
+  let p = s?.point ?? (s?.feature && sim.world.features.find(f => f.id === s.feature));
+  if (s?.type === 'engage') p = pickTarget(sim, lead, s.target);
+  if (s?.type === 'flank') p = { x: lead.x + (s.side === 'right' ? 6 : -6), z: lead.z - 3 };
+  lead.heading = p && dist(p, lead) > 0.5 ? Math.atan2(p.x - lead.x, p.z - lead.z) : lead.face;
+  lead.face = lead.heading;
+  lead.trail = [];
+}
+
+// Bod na stopě vůdce ve vzdálenosti „back“ za ním (zástup tak drží pořadí i v zatáčkách)
+function trailPoint(lead, back) {
+  let prev = lead, left = back;
+  const trail = lead.trail ?? [];
+  for (let i = trail.length - 1; i >= 0; i--) {
+    const p = trail[i], d = dist(prev, p);
+    if (d >= left && d > 0) return { x: prev.x + (p.x - prev.x) * left / d, z: prev.z + (p.z - prev.z) * left / d };
+    left -= d; prev = p;
+  }
+  const h = lead.heading ?? lead.face;
+  return { x: prev.x - Math.sin(h) * left, z: prev.z - Math.cos(h) * left };
+}
+
+// Pořadí mezi následovníky: 0 = druhý ve formaci, 1 = třetí
+function rankOf(sim, u, leaderId) {
+  const order = sim.formation?.order ?? ALLIES;
+  const mates = order.filter(id => id !== leaderId && sim.byId[id].hp > 0 && followStep(sim.byId[id])?.leader === leaderId);
+  return Math.max(0, mates.indexOf(u.id));
+}
+
+function slotPoint(sim, u, leaderId) {
+  const lead = sim.byId[leaderId], f = sim.formation ?? { shape: 'column', spacing: 1.7 };
+  const n = rankOf(sim, u, leaderId), gap = f.spacing;
+  let p;
+  if (f.shape === 'column') p = trailPoint(lead, gap * (n + 1));
+  else {
+    const back = f.shape === 'line' ? 0 : gap;
+    const side = f.shape === 'line' ? -gap * (n + 1) : (n % 2 ? -gap : gap) * 0.9; // kladné = vlevo od vůdce
+    p = { x: lead.x - Math.sin(lead.face) * back + Math.cos(lead.face) * side, z: lead.z - Math.cos(lead.face) * back - Math.sin(lead.face) * side };
+  }
+  return nearestFree(sim.grid, p.x, p.z);
+}
+
+const followersOf = (sim, u) => alive(sim, u.team).filter(o => o.queue[o.step]?.type === 'formation_follow' && o.queue[o.step].leader === u.id);
+
+function formingUp(sim, u) {
+  if (sim.t >= sim.formUp || sim.formation?.order[0] !== u.id) return false;
+  if (foesOf(sim, u).some(f => dist(f, u) < 8 && canSee(sim, u, f))) return false;
+  const waiting = followersOf(sim, u).some(o => dist(o, slotPoint(sim, o, u.id)) > 0.9);
+  if (!waiting) sim.formUp = 0;
+  return waiting;
 }
 
 function findFeature(sim, u, step, type) {
@@ -193,6 +270,11 @@ function goTo(sim, u, p, exact = false) {
 function move(sim, u, dt, mult = 1) {
   if (!u.path.length) return true;
   const p = u.path[0], d = dist(u, p), w = sim.world, h = w.height;
+  // skoro se nehne (stojící spolubojovník ho tlačí zpět) – na chvíli kolem něj projde
+  const m = u.mark;
+  if (!m || sim.t - m.seen > 0.2) u.mark = { x: u.x, z: u.z, t: sim.t, seen: sim.t };
+  else if (sim.t - m.t > 1.2) { if (dist(u, m) < 0.4) u.ghost = sim.t + 1; u.mark = { x: u.x, z: u.z, t: sim.t, seen: sim.t }; }
+  else m.seen = sim.t;
   const wet = w.crossings.some(c => c.type === 'ford' && Math.abs(u.x - c.x) < c.half && Math.abs(u.z - w.riverZ(u.x)) < w.river.w);
   let v = SPEED * mult * (wet ? 0.65 : 1) * (u.inBush ? 0.55 : 1) * (u.weapon === 'tate' ? 0.85 : 1);
   // do kopce pomaleji
@@ -225,6 +307,7 @@ function separate(sim) {
   const list = alive(sim);
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j], d = dist(a, b);
+    if (a.team === b.team && (a.ghost > sim.t || b.ghost > sim.t)) continue;
     if (d >= RADIUS * 1.6 || d === 0) continue;
     const push = (RADIUS * 1.6 - d) / 2, dx = (a.x - b.x) / d * push, dz = (a.z - b.z) / d * push;
     if (walkable(sim.grid, a.x + dx, a.z + dz)) { a.x += dx; a.z += dz; }
@@ -382,6 +465,9 @@ function runStep(sim, u, dt) {
   const label = s.label;
   const done = () => nextStep(u);
   if (intercept(sim, u, s, dt)) return;
+  if (['move_to', 'retreat_to', 'flank', 'engage'].includes(s.type) && formingUp(sim, u)) {
+    u.status = 'Čeká na seřazení'; u.waiting = true; u.stepT = 0; strikeInReach(sim, u); return;
+  }
   switch (s.type) {
     case 'move_to': case 'retreat_to': case 'hold_position': case 'take_cover': case 'hide_in_bush': case 'flank': case 'shield_wall': {
       let p = null;
@@ -398,7 +484,7 @@ function runStep(sim, u, dt) {
       } else if (s.feature) p = placePoint(sim, u, sim.world.features.find(f => f.id === s.feature));
       else if (s.point) p = s.point;
       u.status = label ?? { move_to: 'Přesun', retreat_to: 'Ústup', hold_position: 'Drží pozici', take_cover: 'Do krytu', hide_in_bush: 'Do keře', flank: 'Obchvat ' + (s.side === 'right' ? 'zprava' : 'zleva'), shield_wall: 'Štítová hradba' }[s.type];
-      const lagging = alive(sim, u.team).some(o => o.queue[o.step]?.type === 'formation_follow' && o.queue[o.step].leader === u.id && dist(o, u) > 4.5);
+      const lagging = followersOf(sim, u).some(o => dist(o, u) > (sim.formation?.spacing ?? 1.7) * (rankOf(sim, o, u.id) + 1) + 2.5);
       if (p) { goTo(sim, u, p, true); move(sim, u, dt, lagging ? 0.5 : 1); }
       const arrived = !u.path.length;
       if (s.type === 'take_cover' && arrived) u.crouch = true;
@@ -428,25 +514,36 @@ function runStep(sim, u, dt) {
     case 'formation_follow': {
       const lead = sim.byId[s.leader];
       u.crouch = false;
-      if (lead.hp <= 0) { // vůdce padl: další krok, jinak bojuje dál sám, pokud formace útočila
-        if (u.queue[u.step + 1]) done(); else u.queue = [{ type: s.attacking ? 'engage' : 'hold_position', target: 'nearest' }], u.step = 0, u.goal = null, u.path = [];
+      if (lead.hp <= 0) { // vůdce padl: vede další v pořadí a přebírá jeho úkol
+        const order = (sim.formation?.order ?? []).filter(id => sim.byId[id].hp > 0);
+        const heir = order[0] ?? u.id;
+        if (heir === u.id) {
+          const task = lead.queue.slice(lead.step).filter(q => q.type !== 'formation_follow').map(q => ({ ...q }));
+          u.queue = task.length ? task : [{ type: s.attacking ? 'engage' : 'hold_position', target: 'nearest' }];
+          u.step = 0; u.goal = null; u.path = []; u.lockId = null;
+          u.heading = u.face; u.trail = [];
+          sim.formation = order.length > 1 ? { ...sim.formation, order } : null;
+        } else s.leader = heir;
         return;
       }
-      u.status = label ?? `Ve formaci za: ${lead.name}`;
-      const leadStep = lead.queue[lead.step];
+      const n = rankOf(sim, u, s.leader);
+      u.status = label ?? `${n + 2}. ve formaci za: ${lead.name}`;
       // formace bojuje spolu s vůdcem a brání se, když na ni někdo jde
+      const leadStep = lead.queue[lead.step];
       const busy = lead.foe && sim.byId[lead.foe].hp > 0 ? sim.byId[lead.foe] : null;
       const locked = leadStep?.type === 'engage' ? pickTarget(sim, lead, lead.lockId ?? leadStep.target) : null;
       if (leadStep?.type === 'engage') s.attacking = true;
       const threat = foesOf(sim, u).filter(f => dist(u, f) <= 3.8 && canSee(sim, u, f)).sort((a, b) => dist(a, u) - dist(b, u))[0];
       const tgt = threat ?? busy ?? (locked && dist(lead, locked) < 4.5 ? locked : null);
       if (tgt) { u.waiting = false; u.status = `Bojuje ve formaci: ${tgt.name}`; attack(sim, u, tgt, dt); return; }
-      const { back, side } = formationSlot(sim, u, s), f = lead.face;
-      const p = nearestFree(sim.grid, lead.x - Math.sin(f) * back + Math.cos(f) * side, lead.z - Math.cos(f) * back - Math.sin(f) * side);
+      const p = slotPoint(sim, u, s.leader);
       const d = dist(u, p);
       u.waiting = d < 0.6;
-      if (d > 0.3) { goTo(sim, u, p); move(sim, u, dt, d > 2 ? 1.2 : 0.95); }
-      else { u.path = []; u.face = lead.face; }
+      if (d > 0.3) {
+        if (d < 3 && clearLine(sim.grid, u, p)) { u.goal = p; u.path = [p]; }
+        else goTo(sim, u, p);
+        move(sim, u, dt, d > 1.5 ? 1.25 : 0.95);
+      } else { u.path = []; u.goal = null; u.face = lead.face; }
       strikeInReach(sim, u);
       return;
     }
@@ -475,8 +572,8 @@ function runStep(sim, u, dt) {
       const tgt = sim.byId[u.lockId];
       u.status = label ?? `Útočí na: ${tgt.name}`;
       // vůdce formace počká na opozdilce
-      const followers = alive(sim, u.team).filter(o => o.queue[o.step]?.type === 'formation_follow' && o.queue[o.step].leader === u.id);
-      const lag = followers.some(o => dist(o, u) > 3.5) && dist(u, tgt) > 4;
+      const followers = followersOf(sim, u);
+      const lag = followers.some(o => dist(o, u) > (sim.formation?.spacing ?? 1.7) * 2 + 1.5) && dist(u, tgt) > 4;
       attack(sim, u, tgt, dt, lag ? 0.55 : followers.length ? 0.9 : 1);
       return;
     }
@@ -520,6 +617,12 @@ export function step(sim, dt = 0.05) {
     if (u.team === 'ally') runStep(sim, u, dt); else enemyAI(sim, u, dt);
   }
   separate(sim);
+  const lead = sim.formation && sim.byId[sim.formation.order[0]];
+  if (lead) {
+    lead.trail ??= [];
+    const last = lead.trail.at(-1);
+    if (!last || dist(last, lead) >= 0.25) { lead.trail.push({ x: lead.x, z: lead.z }); if (lead.trail.length > 80) lead.trail.shift(); }
+  }
   for (const p of sim.projectiles) {
     p.k += dt / Math.max(p.dur, 0.05);
     if (p.k < 1) continue;

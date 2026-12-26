@@ -18,13 +18,13 @@ const run = (sim, text, seconds) => {
   return plan;
 };
 for (let seed = 1; seed <= 300; seed++) {
-  const sim0 = makeSim(makeWorld(seed)), w = sim0.world;
+  const sim0 = makeSim(makeWorld(seed), { fixed: true }), w = sim0.world;
   if (sim0.glimpsed.length > 2) fail.zahlednuti++;
   for (const [type, word] of [['bridge', 'most'], ['torii', 'bránu']]) {
     const list = w.features.filter(f => f.type === type).sort((a, b) => a.x - b.x);
     if (list.length < 2) continue;
     for (const [adj, f] of [[type === 'bridge' ? 'levý' : 'levou', list[0]], [type === 'bridge' ? 'pravý' : 'pravou', list.at(-1)]]) {
-      const sim = makeSim(makeWorld(seed));
+      const sim = makeSim(makeWorld(seed), { fixed: true });
       const p = parseOrder(`Takeda jdi na ${adj} ${word}`, sim);
       if (p.units.takeda?.steps[0]?.feature !== f.id || p.units.takeda.steps.some(s => s.type === 'flank')) fail[type === 'bridge' ? 'most' : 'brana']++;
     }
@@ -32,13 +32,13 @@ for (let seed = 1; seed <= 300; seed++) {
   const bridge = w.features.find(f => f.type === 'bridge');
   if (bridge) {
     maps++;
-    const sim = makeSim(makeWorld(seed));
+    const sim = makeSim(makeWorld(seed), { fixed: true });
     sim.units = sim.units.filter(u => u.team === 'ally'); // bez nepřátel, jen pohyb
     run(sim, `Všichni přejděte přes ${bridge.name}`, 30);
     if (ids.some(k => sim.byId[k].z > w.riverZ(sim.byId[k].x) - 1.5)) fail.neprekrocil++;
   }
-  run(makeSim(makeWorld(seed)), 'Všichni se schovejte za balvany a až střelec vystřelí, společně zaútočte', 30);
-  run(makeSim(makeWorld(seed)), 'Takeda ať se schová do keře, my dva obejdeme je zprava', 25);
+  run(makeSim(makeWorld(seed), { fixed: true }), 'Všichni se schovejte za balvany a až střelec vystřelí, společně zaútočte', 30);
+  run(makeSim(makeWorld(seed), { fixed: true }), 'Takeda ať se schová do keře, my dva obejdeme je zprava', 25);
 }
 fail.prosel = inside;
 console.log(`Map s mostem: ${maps}. Selhání:`, fail);

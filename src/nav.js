@@ -37,7 +37,7 @@ export function nearestFree(g, x, z) {
   return { x, z };
 }
 
-function clearLine(g, a, b) {
+export function clearLine(g, a, b) {
   const d = Math.hypot(b.x - a.x, b.z - a.z);
   const nx = d ? -(b.z - a.z) / d * 0.35 : 0, nz = d ? (b.x - a.x) / d * 0.35 : 0;
   for (let t = 0; t <= d; t += 0.3) {

@@ -8,7 +8,7 @@ const give = (s, t) => applyPlan(s, validatePlan(parseOrder(t, s), s.world));
 const run = (s, sec) => { for (let i = 0; i < sec * 20; i++) { s.over = null; step(s); } };
 let maps = 0; const fail = { prosli: 0, formace: 0 };
 for (let seed = 1; seed <= 300; seed++) {
-  const s = makeSim(makeWorld(seed));
+  const s = makeSim(makeWorld(seed), { fixed: true });
   const gate = s.world.features.filter(f => f.type === 'torii').sort((a, b) => a.x - b.x)[0];
   const foe = s.byId.e_kat;
   s.units = s.units.filter(u => u.team === 'ally' || u === foe);

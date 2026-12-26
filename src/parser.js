@@ -77,12 +77,12 @@ export function parseOrder(text, sim) {
     if (flanking) {
       push(subj, { type: 'flank', side: right ? 'right' : 'left', feature: type === 'bridge' || type === 'ford' ? place.feature.id : undefined });
       push(subj, { type: 'engage', target: /strelec|strelce|musket/.test(c) ? 'shooter' : 'nearest' }); did = true;
-    } else if (attackWords || (formationTail && /kopim|prvni|formac/.test(c))) {
+    } else if (attackWords) {
       const attackers = /formac|spolecne|kopim|prvni|za nim/.test(c) ? living : subj;
       // už jsme vydali formační útok – další věta ho jen upřesňuje
       if (!attackers.every(id => units[id]?.steps.some(s => s.type === 'engage' || s.type === 'formation_follow'))) {
         const target = /nejslab|zranen/.test(c) ? 'weakest' : 'shooter';
-        if (attackers.length > 1 && /formac|spolecne|kopim|prvni|za nim|klin/.test(t)) {
+        if (attackers.length > 1 && /formac|spolecne|kopim|prvni|za nim|klin|trojuheln/.test(t)) {
           let lead = /kopim|kopi\b|jari/.test(t) ? spear : null;
           if (/kopim|kopi\b/.test(t) && !spear) notes.push('Nikdo nemá kopí (jari/naginata), vede Velitel.');
           lead ??= spear ?? attackers[0];
@@ -108,27 +108,58 @@ export function parseOrder(text, sim) {
   return { summary: 'Offline výklad rozkazu', units, notes, formation: form };
 }
 
-// „Seřaďte se za sebou, Takeda první, já poslední“
-function parseFormation(t, living, spear) {
+// „Seřaďte se za sebou, Takeda první, Hattori druhý a já třetí“
+export function parseFormation(t, living, spear) {
   if (/rozejd|rozdelte|zruste formaci|zrus formaci|rozpust/.test(t)) return 'none';
-  if (/utoc|napad|vyraz/.test(t)) return null; // útok ve formaci řeší hlavní parser
-  const column = /za sebou|za sebe|zastup|jeden za druhym/.test(t);
-  const line = /vedle sebe|do rady|v rade|lini[ie]/.test(t);
-  if (!column && !line && !/serad|srovnejte|klin|formac|za mnou|nasledujte|drzte se za|za takedou|za takedem|za hattorim|jdete za/.test(t)) return null;
-  const shape = column ? 'column' : line ? 'line' : /klin/.test(t) ? 'wedge' : 'column';
-  const NAME = { velitel: /velitel|\bja\b|\bbudu\b|\bjsem\b|\bpujdu\b|\bjdu\b/, hattori: /hattori/, takeda: /takeda|takedo/ };
-  const rank = {};
-  const parts = t.split(/[,.;!?]| a | potom | pak |[–—]/);
-  parts.forEach((p, i) => {
-    let who = living.filter(id => NAME[id].test(p));
-    if (/s kopim|kopinik/.test(p) && spear) who = [spear];
-    const r = /prvni|vpredu|v cele|dopredu|vede|povede/.test(p) ? 0 : /posledni|vzadu|dozadu|nakonec/.test(p) ? 9 : /druhy|druha|uprostred|prostredni/.test(p) ? 5 : 4;
-    // „za Takedou“ znamená, že Takeda vede
-    if (/za takedou|za takedem|za takedu/.test(p)) rank.takeda = 0;
-    else if (/za hattorim/.test(p)) rank.hattori = 0;
-    else if (/za mnou|nasledujte me/.test(p)) rank.velitel = 0;
-    else who.forEach(id => rank[id] ??= r + i / 100);
-  });
-  const order = living.slice().sort((a, b) => (rank[a] ?? 6) - (rank[b] ?? 6));
-  return order.length > 1 ? { shape, order } : null;
+  const shapeGiven = /za sebou|za sebe|zastup|jeden za druhym/.test(t) ? 'column'
+    : /vedle sebe|do rady|v rade|\blini[ei]/.test(t) ? 'line'
+    : /klin|trojuheln|do sipu/.test(t) ? 'wedge' : null;
+  const spacing = /(vetsi|sirsi|delsi) rozestup|dal od sebe|roztahn/.test(t) ? 'wider'
+    : /(mensi|uzsi|tesne) rozestup|tesne|blizko u sebe|bliz k sobe|semkn/.test(t) ? 'tighter' : undefined;
+  const words = shapeGiven || /serad|srovnejte|formac|za mnou|nasledujte|drzte se za|za takedou|za takedem|za hattorim|jdete za/.test(t);
+  if (!words) return spacing ? { order: null, spacing } : null;
+  const shape = shapeGiven ?? (/utoc|napad|vyraz/.test(t) ? 'wedge' : 'column');
+
+  const NAME = [['velitel', /^(velitel\w*|ja|me|mnou|budu|pujdu|jdu|jsem)$/], ['hattori', /^hattori/], ['takeda', /^taked/]];
+  const RANK = [[1, /^(prvni\w*|vpredu|cele|vede|povede|povedes|dopredu)$/], [2, /^druh(y|a|e|em|ym)$/], [3, /^tret(i|im|imu)$/], [9, /^(posledni\w*|vzadu|dozadu|nakonec)$/]];
+  const text = spear ? t.replace(/ten s kopim|ta s kopim|kopinik\w*/g, spear) : t;
+  const rank = {}, chain = {}, mention = [];
+  let previous = null, explicit = false;
+  for (const part of text.split(/[,.;!?–—]| a | potom | pak /)) {
+    const tokens = part.split(/\s+/).filter(Boolean), names = [], ranks = [];
+    tokens.forEach((w, i) => {
+      const n = NAME.find(([, re]) => re.test(w)), r = RANK.find(([, re]) => re.test(w));
+      if (n && living.includes(n[0])) names.push({ id: n[0], i, after: tokens[i - 1] === 'za' });
+      if (r) ranks.push({ v: r[0], i });
+    });
+    const ref = names.find(n => n.after), own = names.filter(n => !n.after);
+    for (const n of names) if (!mention.includes(n.id)) mention.push(n.id);
+    if (ref) { // „za Takedou půjde Hattori“
+      explicit = true;
+      rank[ref.id] ??= 1;
+      for (const n of own) rank[n.id] = rank[ref.id] + 0.1;
+      previous = own.at(-1)?.id ?? ref.id;
+      continue;
+    }
+    const rankFirst = ranks.length && (!own.length || ranks[0].i < own[0].i);
+    ranks.forEach(r => {
+      const free = own.filter(n => rank[n.id] === undefined);
+      const who = rankFirst ? free.find(n => n.i > r.i) ?? free[0] : [...free].reverse().find(n => n.i < r.i) ?? free[0];
+      if (who) { rank[who.id] = r.v; explicit = true; previous = who.id; }
+    });
+    if (/za nim|za ni\b|za nima/.test(part) && previous) {
+      for (const n of own) if (rank[n.id] === undefined) { chain[n.id] = previous; rank[n.id] = (rank[previous] ?? 1) + 0.1; previous = n.id; explicit = true; }
+    } else if (own.length) previous = own.at(-1).id;
+  }
+  // pevná čísla obsadí svá místa, ostatní doplní zbytek
+  const slots = Array(living.length).fill(null);
+  for (const id of living) if (Number.isInteger(rank[id])) {
+    let k = Math.min(rank[id], living.length) - 1;
+    if (slots[k]) k = slots.indexOf(null);
+    slots[k] = id;
+  }
+  const value = id => rank[id] ?? (mention.includes(id) ? 4 + mention.indexOf(id) / 10 : 6);
+  const rest = living.filter(id => !slots.includes(id)).sort((a, b) => value(a) - value(b));
+  const order = slots.map(x => x ?? rest.shift());
+  return order.length > 1 ? { shape, order, spacing, explicit, shapeGiven: !!shapeGiven } : null;
 }

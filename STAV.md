@@ -4,6 +4,7 @@ Při pokračování: přiložit celý ZIP (nebo repozitář) a napsat, co upravi
 ## Moduly (src/)
 - terrain.js – generování mapy · nav.js – NavGrid + A* · plan.js – DSL a jeho kontrola
 - sim.js – stepQueue, zbraně, nepřátelé · parser.js – offline čeština · ai.js – Gemini/Gemma/OpenAI
+- planner.js – rozkazy z mapy
 - render.js – 3D a kamery · main.js – fáze a UI · index.html – vzhled
 Sestavení: `npm i && node build.mjs` → dist/index.html · Test: `node test/sim.test.mjs`
 
@@ -25,6 +26,12 @@ s pořadím podle rozkazu, každý má vlastní místo. Test: `node test/orders.
 ## Verze 0.4
 Cestou bojují s nepřítelem, který jim vstoupí do cesty, pak pokračují v rozkazu; „v této formaci“ nechá seřazení;
 střelec zahnaný do kouta střílí. Test: `node test/intercept.test.mjs`
+
+## Verze 0.5
+Pořadí ve formaci přesně podle rozkazu (i přes AI), klín = trojúhelník, rozestupy; náhodné zbraně pro oba týmy
+(nepřátelé mají vždy aspoň jednoho střelce, vlastní výbavu jde měnit); rozkazy ťukáním do mapy (planner.js,
+bez AI): cíle a trasy, kryt, keř, útok na viditelného nepřítele, formace, oddělení. Zaseknutí o stojícího
+spolubojovníka opraveno. Testy: `node test/order.test.mjs`, `node test/planner.test.mjs`
 
 ## Zbývá z fáze 1
 1. Ověřit Gemini/Gemma se skutečným klíčem a doladit prompt

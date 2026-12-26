@@ -20,6 +20,7 @@ export function validatePlan(raw, world) {
     for (const s of list.slice(0, 10)) {
       if (!ACTIONS.includes(s?.type)) { warnings.push(`${NAMES[id]}: neznámá akce „${s?.type}“`); continue; }
       const step = { ...s };
+      if (step.leader) step.leader = allyId(step.leader) ?? step.leader;
       if (step.feature && !featureIds.has(step.feature)) { // AI občas pošle jméno místo id
         const byName = world.features.find(f => plain(f.name ?? '') === plain(step.feature));
         if (byName) step.feature = byName.id;
@@ -39,22 +40,26 @@ export function validatePlan(raw, world) {
 }
 
 const SHAPES = ['column', 'line', 'wedge'];
+export function allyId(name) {
+  const p = plain(name);
+  return ALLIES.includes(p) ? p : /^(ja|me|velitel)/.test(p) ? 'velitel' : p.startsWith('taked') ? 'takeda' : p.startsWith('hattor') ? 'hattori' : null;
+}
 // Formaci určuje hra, ne jednotlivé kroky: jeden vůdce, pevné pořadí, žádné kruhy.
 function readFormation(raw, units) {
   const f = raw?.formation;
   if (f === 'none' || f?.shape === 'none') return 'none';
-  const complete = list => [...new Set([...list.filter(id => ALLIES.includes(id)), ...ALLIES.filter(id => list.includes(id))])];
-  if (f && Array.isArray(f.order)) {
-    const order = complete(f.order);
-    if (order.length > 1) return { shape: SHAPES.includes(f.shape) ? f.shape : 'column', order };
-  }
+  const shapeOf = x => x === 'triangle' ? 'wedge' : SHAPES.includes(x) ? x : undefined;
+  const order = Array.isArray(f?.order) ? [...new Set(f.order.map(allyId).filter(Boolean))] : [];
+  if (order.length > 1) return { shape: shapeOf(f.shape) ?? 'column', order, spacing: f.spacing };
   const follows = Object.entries(units).flatMap(([id, u]) => u.steps.filter(s => s.type === 'formation_follow').map(s => ({ id, s })));
-  if (!follows.length) return null;
-  const followers = follows.map(x => x.id);
-  const leader = follows.map(x => x.s.leader).find(id => !followers.includes(id)) ?? follows[0].s.leader;
-  const order = [leader, ...followers.filter(id => id !== leader)];
-  const shape = follows.every(x => x.s.slot && !x.s.slot.side) ? 'column' : SHAPES.includes(follows[0].s.shape) ? follows[0].s.shape : 'wedge';
-  for (const x of follows) { x.s.leader = leader; x.s.shape = shape; }
-  if (units[leader]) units[leader].steps = units[leader].steps.filter(s => s.type !== 'formation_follow');
-  return { shape, order: [...new Set(order)] };
+  if (!follows.length) return f && (shapeOf(f.shape) || f.spacing) ? { shape: shapeOf(f.shape), order: null, spacing: f.spacing } : null;
+  // řetěz „C za B, B za A“ se čte jako pořadí A, B, C
+  const after = Object.fromEntries(follows.map(x => [x.id, x.s.leader]));
+  const root = follows.map(x => x.s.leader).find(id => !(id in after)) ?? follows[0].s.leader;
+  const depth = (id, seen = []) => id === root || seen.includes(id) || !after[id] ? 0 : 1 + depth(after[id], [...seen, id]);
+  const list = [root, ...follows.map(x => x.id).filter(id => id !== root)].sort((a, b) => depth(a) - depth(b));
+  const shape = shapeOf(f?.shape) ?? (follows.every(x => x.s.slot && !x.s.slot.side) ? 'column' : shapeOf(follows[0].s.shape) ?? 'wedge');
+  for (const x of follows) x.s.leader = root;
+  if (units[root]) units[root].steps = units[root].steps.filter(s => s.type !== 'formation_follow');
+  return { shape, order: [...new Set(list)], spacing: f?.spacing, derived: true };
 }
