@@ -15,6 +15,7 @@ html,body{height:100%;overflow:hidden;background:#3a2e25;color:#f1e4c9;font:15px
 .label{position:absolute;left:0;top:0;white-space:nowrap;text-align:center;font-size:11px;background:#2a2019cc;border:1px solid #8a7050;border-radius:6px;padding:1px 6px}
 .label.enemy{border-color:#c82d38;background:#2a1214dd}
 .label i{display:block;font-size:10px;opacity:.85}
+.label.place{font-size:10px;background:#3a2e2599;border-style:dashed;color:#f0d9a0}
 button,select,input,textarea{font:inherit;color:inherit;background:#4e3d2b;border:1px solid #8a7050;border-radius:7px;padding:5px 9px}
 button{cursor:pointer}button.on{background:#9e1b24;border-color:#e87a96}
 #hud{position:fixed;top:0;left:0;right:0;display:flex;gap:3px;padding:calc(5px + env(safe-area-inset-top)) 6px 5px;background:#2a2019cc;overflow-x:auto;font-size:12px}
@@ -30,7 +31,7 @@ button{cursor:pointer}button.on{background:#9e1b24;border-color:#e87a96}
 #card.closed #cardBody{display:none}
 ul{padding-left:18px;margin:4px 0 8px}.small{font-size:13px}
 textarea{width:100%;resize:none;font-size:16px}
-.chips{display:flex;gap:6px;margin:4px 0}.chips button{font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.chips button{font-size:12px}
 .seal{background:#b8292f;border-color:#f4a4b8;width:100%;font-weight:bold;margin-top:5px}
 details{margin-bottom:6px}label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}label input,label select{width:62%;font-size:16px}
 .err,pre.err{color:#ffb4a8;white-space:pre-wrap;font-size:12px}
@@ -52,7 +53,82 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin-top:6px}
 <div id="zoom"><button id="zin">+</button><button id="zc">⌖</button><button id="zout">−</button></div>
 <div id="card"><div id="cardHead"><b id="cardTitle"></b><button id="fold">Sbalit / rozbalit</button></div><div id="cardBody"></div></div>
 <dialog id="dlg"><div class="dh"><b id="dlgTitle"></b><button id="dlgClose">✕</button></div><div id="dlgBody"></div></dialog>
-<script type="module">// src/terrain.js
+<script type="module">// src/places.js
+var NOUNS = { bridge: ["most", "m"], ford: ["brod", "m"], torii: ["brána", "f"], hill: ["kopec", "m"], bush: ["keř", "m"], boulder: ["balvan", "m"] };
+var SIDE = { south: " u nás", north: " u nepřítele", middle: " uprostřed" };
+var plain = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function nameFeatures(features) {
+  const groups = {};
+  for (const f of features) {
+    const perSide = ["hill", "bush", "boulder"].includes(f.type);
+    (groups[perSide ? `${f.type}|${f.side}` : f.type] ??= []).push(f);
+  }
+  for (const list of Object.values(groups)) {
+    list.sort((a, b) => a.x - b.x);
+    const n = list.length;
+    list.forEach((f, i) => {
+      const [noun, g] = NOUNS[f.type];
+      const left = g === "f" ? "levá" : "levý", right = g === "f" ? "pravá" : "pravý";
+      let adj = "";
+      if (n > 1) adj = i === 0 ? left : i === n - 1 ? right : n === 3 ? "prostřední" : `${i + 1}. zleva`;
+      f.name = `${adj} ${noun}`.trim() + (["hill", "bush", "boulder"].includes(f.type) ? SIDE[f.side] : "");
+    });
+  }
+}
+var TYPES = [
+  [/^(most(u|em|y|ech|um)?|lavk(a|u|ou|y|e))$/, ["bridge"]],
+  [/^brod(u|em|y|ech)?$/, ["ford"]],
+  [/^prechod(u|em|y|ech)?$/, ["bridge", "ford"]],
+  [/^(bran(a|u|ou|e|y|am|ami|ach|ku|ky|kou|ce)|torii)$/, ["torii"]],
+  [/^(kopec|kopc(i|e|em|u|ich|um)|kopecek|vysin(a|u|e|y|ou)|pahorek|pahorku|vrch(u|ol|olu)?|vrsek|vrsku)$/, ["hill"]],
+  [/^(ker|kere|keri|kerem|kerum|kerik\w*|krovi|krovim)$/, ["bush"]],
+  [/^(balvan\w*|skal(a|u|y|ou|e|ami)|kamen(y|em|u|i|e|ne|ny|um)?)$/, ["boulder"]]
+];
+var Q = {
+  left: /^(z?lev|vlevo|nalevo|doleva|zapad)/,
+  right: /^(z?prav(y|a|e|ou|ym|eho|emu|ych|ymi|$)|vpravo|napravo|doprava|vychod)/,
+  middle: /^(prostred|stred|uprostred|doprostred)/,
+  far: /^(vzdalen|zadn|severn|jejich|nepratel|horni)/,
+  near: /^(blizs|nejbliz|predn|nas|jizn|dolni)/
+};
+function findPlace(clause, world, ref) {
+  const words = clause.split(/\s+/);
+  for (let i = 0; i < words.length; i++) {
+    const hit = TYPES.find(([re]) => re.test(words[i]));
+    if (!hit) continue;
+    const types = hit[1];
+    const used = [], q = {};
+    for (let k = Math.max(0, i - 3); k <= Math.min(words.length - 1, i + 2); k++) {
+      for (const [key, re] of Object.entries(Q)) if (re.test(words[k])) {
+        q[key] = true;
+        used.push(k);
+      }
+    }
+    let list = world.features.filter((f) => types.includes(f.type));
+    if (!list.length) return { types, feature: null, used, words, q };
+    if (q.near || q.far) {
+      const side = q.far ? "north" : "south";
+      const f = list.filter((x) => x.side === side);
+      if (f.length) list = f;
+    } else if (types[0] === "boulder" || types[0] === "bush") {
+      const f = list.filter((x) => x.side === "south");
+      if (f.length) list = f;
+    }
+    list.sort((a, b) => a.x - b.x);
+    let feature, ambiguous = false;
+    if (q.left) feature = list[0];
+    else if (q.right) feature = list[list.length - 1];
+    else if (q.middle) feature = list.slice().sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0];
+    else {
+      feature = list.slice().sort((a, b) => Math.hypot(a.x - ref.x, a.z - ref.z) - Math.hypot(b.x - ref.x, b.z - ref.z))[0];
+      ambiguous = list.length > 1 && !q.near && !q.far && !["boulder", "bush"].includes(feature.type);
+    }
+    return { types, feature, ambiguous, used, words, q };
+  }
+  return null;
+}
+
+// src/terrain.js
 var HALF = 20;
 var CELL = 1;
 var N = 40;
@@ -69,19 +145,22 @@ function makeWorld(seed = Date.now()) {
   const r = rng(seed);
   const between = (a, b) => a + r() * (b - a);
   const hasRiver = r() < 0.65;
-  const biome = hasRiver ? r() < 0.5 ? "Klikatá řeka" : "Říční údolí" : r() < 0.5 ? "Kopce a údolí" : "Kamenitá pláň";
+  const mountain = r() < 0.4;
+  const biome = mountain ? hasRiver ? "Horská řeka" : "Hornatý kraj" : hasRiver ? r() < 0.5 ? "Klikatá řeka" : "Říční údolí" : r() < 0.5 ? "Kopce a údolí" : "Kamenitá pláň";
   const hills = [];
-  const hillCount = biome === "Kamenitá pláň" ? 2 : 4;
+  const hillCount = mountain ? 6 : biome === "Kamenitá pláň" ? 2 : 4;
   for (let i = 0; i < hillCount; i++) {
-    hills.push({ x: between(-17, 17), z: (i % 2 ? 1 : -1) * between(5, 17), h: between(0.7, biome === "Kopce a údolí" ? 2.4 : 1.5), s: between(3.5, 6) });
+    const h = mountain ? between(2.6, 5) : between(0.7, biome === "Kopce a údolí" ? 2.4 : 1.5);
+    hills.push({ x: between(-17, 17), z: (i % 2 ? 1 : -1) * between(mountain ? 7 : 5, 18), h, s: between(mountain ? 4.2 : 3.5, 6) });
   }
   const river = hasRiver ? { amp: between(1, 2.5), f: between(0.15, 0.28), p: between(0, 6.28), w: 1.5 } : null;
   const riverZ = (x) => river ? river.amp * Math.sin(x * river.f + river.p) : 0;
   const crossings = [];
   if (river) {
-    const side = r() < 0.5 ? -1 : 1;
-    crossings.push({ type: "bridge", x: side * between(4, 9), half: 1.6 });
-    crossings.push({ type: "ford", x: -side * between(8, 14), half: 2 });
+    const slots = r() < 0.55 ? [-11, 0, 11] : [-8, 8];
+    for (const sx of slots) crossings.push({ type: r() < 0.6 ? "bridge" : "ford", x: sx + between(-2, 2) });
+    if (!crossings.some((c) => c.type === "bridge")) crossings[Math.floor(r() * crossings.length)].type = "bridge";
+    for (const c of crossings) c.half = c.type === "bridge" ? 1.7 : 2;
   }
   const features = [];
   const counters = {};
@@ -94,7 +173,8 @@ function makeWorld(seed = Date.now()) {
     features.push(f);
     return f;
   };
-  const free = (x, z, rad) => Math.abs(z - riverZ(x)) > (river ? river.w + rad + 0.8 : 0) && features.every((f) => Math.hypot(f.x - x, f.z - z) > f.radius + rad + 1.2);
+  const nearSpawn = (x, z, rad) => [-4, 0, 4].some((sx) => Math.hypot(x - sx, z - 13) < rad + 1.2);
+  const free = (x, z, rad) => !nearSpawn(x, z, rad) && Math.abs(z - riverZ(x)) > (river ? river.w + rad + 0.8 : 0) && features.every((f) => Math.hypot(f.x - x, f.z - z) > f.radius + rad + 1.2);
   const scatter = (type, count, x0, x1, z0, z1, rad0, rad1) => {
     let placed = 0;
     for (let i = 0; i < 300 && placed < count; i++) {
@@ -110,7 +190,8 @@ function makeWorld(seed = Date.now()) {
   }
   scatter("bush", 3, -12, 12, 4, 13, 1.1, 1.5);
   scatter("bush", 3, -12, 12, -13, -4, 1.1, 1.5);
-  scatter("torii", 1, -12, 12, -17, -14, 1.5, 1.5);
+  const gateRoll = r();
+  for (const gx of gateRoll < 0.3 ? [0] : gateRoll < 0.75 ? [-10, 10] : [-12, 0, 12]) add("torii", gx + between(-1.5, 1.5), between(-17, -14), 1.5);
   scatter("boulder", 3, -17, 17, -17, 17, 0.8, 1.2);
   const trees = [];
   for (let i = 0; i < 400 && trees.length < 22; i++) {
@@ -123,7 +204,13 @@ function makeWorld(seed = Date.now()) {
   if (river) {
     for (const c of crossings) add(c.type, c.x, riverZ(c.x), c.half);
   }
-  for (const h of hills) add("hill", h.x, h.z, h.s);
+  for (const h of hills) if (h.h > 1) add("hill", h.x, h.z, h.s);
+  const solids = [];
+  for (const f of features) {
+    if (f.type === "boulder") solids.push({ x: f.x, z: f.z, r: f.radius });
+    if (f.type === "torii") for (const [dx, dz, rad] of [[-1.3, 0, 0.2], [1.3, 0, 0.2], [-2.6, 1, 0.25], [2.6, 1, 0.25]]) solids.push({ x: f.x + dx, z: f.z + dz, r: rad });
+  }
+  for (const tr of trees) solids.push({ x: tr.x, z: tr.z, r: 0.28 * tr.size });
   const baseH = (x, z) => {
     let y = 0;
     for (const h of hills) y += h.h * Math.exp(-((x - h.x) ** 2 + (z - h.z) ** 2) / (h.s * h.s * 0.6));
@@ -133,23 +220,34 @@ function makeWorld(seed = Date.now()) {
     let y = baseH(x, z);
     if (river) {
       const d = Math.abs(z - riverZ(x));
-      const bank = river.w + 1.5;
+      const bank = river.w + 1.5 + (mountain ? 2.5 : 0);
       if (d < bank) {
-        const k = Math.min(1, (bank - d) / 1.5);
+        const k = Math.min(1, (bank - d) / (bank - river.w));
         y = y * (1 - k) - 0.5 * k;
-        const br = crossings.find((c) => c.type === "bridge" && Math.abs(x - c.x) < c.half);
-        if (br) y = Math.max(y, 0.15 + 0.5 * Math.max(0, 1 - (d / bank) ** 2));
+        const br = d < river.w + 1.5 && crossings.find((c) => c.type === "bridge" && Math.abs(x - c.x) < c.half);
+        if (br) y = Math.max(y, 0.15 + 0.5 * Math.max(0, 1 - (d / (river.w + 1.5)) ** 2));
         else if (crossings.some((c) => c.type === "ford" && Math.abs(x - c.x) < c.half)) y = Math.max(y, -0.18);
       }
     }
     return y;
   };
-  return { seed, biome, hills, river, riverZ, crossings, features, trees, height };
+  nameFeatures(features);
+  return { seed, biome, mountain, hills, river, riverZ, crossings, features, trees, solids, height };
+}
+var BODY = 0.3;
+var RAIL_HALF = 2.8;
+function isSolid(world, x, z, pad = BODY) {
+  if (world.solids.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + pad)) return true;
+  if (!world.river) return false;
+  const onDeck = world.crossings.some((c) => Math.abs(x - c.x) < c.half - pad);
+  for (const c of world.crossings) {
+    if (c.type === "bridge" && Math.abs(Math.abs(x - c.x) - c.half) < pad && Math.abs(z - world.riverZ(c.x)) < RAIL_HALF) return true;
+  }
+  return !onDeck && Math.abs(z - world.riverZ(x)) < world.river.w;
 }
 
 // src/nav.js
 var FREE = 0;
-var WATER = 1;
 var CROSS = 2;
 var BLOCK = 3;
 var BUSH = 4;
@@ -161,23 +259,17 @@ function makeGrid(world) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = toWorld(i), z = toWorld(j);
     let s = FREE;
-    if (world.river && Math.abs(z - world.riverZ(x)) < world.river.w) {
-      s = world.crossings.some((c) => Math.abs(x - c.x) < c.half) ? CROSS : WATER;
-    }
-    for (const f of world.features) {
-      const d = Math.hypot(f.x - x, f.z - z);
-      if (f.type === "bush" && d < f.radius && s === FREE) s = BUSH;
-      if (f.type === "boulder" && d < f.radius + 0.3) s = BLOCK;
-    }
-    if (world.trees.some((t) => Math.hypot(t.x - x, t.z - z) < t.radius + 0.35)) s = BLOCK;
+    if (world.river && Math.abs(z - world.riverZ(x)) < world.river.w) s = CROSS;
+    if (world.features.some((f) => f.type === "bush" && Math.hypot(f.x - x, f.z - z) < f.radius)) s = BUSH;
+    if (isSolid(world, x, z, 0.33)) s = BLOCK;
+    if (world.crossings.some((c) => c.type === "bridge" && Math.abs(Math.abs(x - c.x) - c.half) <= 0.5 && Math.abs(z - world.riverZ(c.x)) < RAIL_HALF)) s = BLOCK;
     g[idx(i, j)] = s;
   }
+  g.world = world;
   return g;
 }
 function walkable(g, x, z) {
-  if (Math.abs(x) >= HALF || Math.abs(z) >= HALF) return false;
-  const s = g[idx(toCell(x), toCell(z))];
-  return s !== WATER && s !== BLOCK;
+  return Math.abs(x) < HALF && Math.abs(z) < HALF && !isSolid(g.world, x, z);
 }
 function nearestFree(g, x, z) {
   x = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, x));
@@ -198,6 +290,10 @@ function clearLine(g, a, b) {
   }
   return true;
 }
+function clearStep(g, a, b) {
+  for (let k = 0.2; k <= 1; k += 0.2) if (!walkable(g, a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false;
+  return true;
+}
 function findPath(g, from, to) {
   const goal = nearestFree(g, to.x, to.z);
   if (clearLine(g, from, goal)) return [goal];
@@ -206,7 +302,7 @@ function findPath(g, from, to) {
   const cost = new Float32Array(N * N).fill(Infinity), prev = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N);
   cost[s] = 0;
   const open = [[0, s]];
-  const ok = (i, j) => i >= 0 && j >= 0 && i < N && j < N && g[idx(i, j)] !== WATER && g[idx(i, j)] !== BLOCK;
+  const ok = (i, j) => i >= 0 && j >= 0 && i < N && j < N && (g[idx(i, j)] !== BLOCK || idx(i, j) === t);
   while (open.length) {
     let m = 0;
     for (let k2 = 1; k2 < open.length; k2++) if (open[k2][0] < open[m][0]) m = k2;
@@ -221,6 +317,7 @@ function findPath(g, from, to) {
       if (!di && !dj) continue;
       const i = ci + di, j = cj + dj;
       if (!ok(i, j) || di && dj && (!ok(ci + di, cj) || !ok(ci, cj + dj))) continue;
+      if (c === s && g[s] === BLOCK && !clearStep(g, from, { x: toWorld(i), z: toWorld(j) })) continue;
       const n = idx(i, j), nc = cost[c] + (di && dj ? 1.414 : 1);
       if (nc < cost[n]) {
         cost[n] = nc;
@@ -287,6 +384,11 @@ function validatePlan(raw, world) {
         continue;
       }
       const step2 = { ...s };
+      if (step2.feature && !featureIds.has(step2.feature)) {
+        const byName = world.features.find((f) => plain(f.name ?? "") === plain(step2.feature));
+        if (byName) step2.feature = byName.id;
+      }
+      if (step2.point && !(Number.isFinite(step2.point.x) && Number.isFinite(step2.point.z))) delete step2.point;
       if (typeof step2.until === "string") step2.until = { event: step2.until };
       if (step2.when && !step2.until) step2.until = typeof step2.when === "string" ? { event: step2.when } : step2.when;
       if (step2.until && !EVENTS.includes(step2.until.event)) {
@@ -316,7 +418,7 @@ var WEAPONS = {
   naginata: { name: "Naginata", range: 2.5, dmg: 27, cd: 1.3 },
   odaci: { name: "Ó-dači", range: 2.2, dmg: 38, cd: 1.8 },
   kanabo: { name: "Kanabó", range: 1.8, dmg: 42, cd: 2 },
-  jumi: { name: "Jumi", range: 20, dmg: 18, cd: 2.6, ranged: true, arc: true, speed: 28 },
+  jumi: { name: "Jumi", range: 20, dmg: 18, cd: 2.6, ranged: true, arc: true, speed: 21 },
   teppo: { name: "Teppó", range: 32, dmg: 48, cd: 8.5, ranged: true, speed: 70 },
   tate: { name: "Tate", range: 1.4, dmg: 12, cd: 1.3 }
 };
@@ -353,6 +455,12 @@ function makeSim(world) {
       cooldown: 0,
       aim: 0,
       reveal: 0,
+      inBush: false,
+      spotted: false,
+      atk: -9,
+      hitT: -9,
+      route: null,
+      stuckT: 0,
       crouch: false,
       hidden: false,
       status: "Čeká na rozkaz",
@@ -375,15 +483,34 @@ function makeSim(world) {
   units.push(mk("e_yari", "Kurogane Saburó", "enemy", "naginata", second.x, second.z));
   units.push(mk("e_kat", "Kurogane Rjú", "enemy", "katana", doctrine === "obchvat" ? 12 : 6, -12));
   const byId = Object.fromEntries(units.map((u) => [u.id, u]));
-  const sim2 = { world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null };
-  updateStealth(sim2);
+  const sim2 = { dt: 0.05, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null };
+  updateStealth(sim2, true);
+  const roll = r(), count = roll < 0.2 ? 0 : roll < 0.65 ? 1 : 2;
+  sim2.glimpsed = units.filter((e) => e.team === "enemy" && units.some((a) => a.team === "ally" && canSee(sim2, a, e))).map((e) => [r(), e.id]).sort((a, b) => a[0] - b[0]).slice(0, count).map((x) => x[1]);
   return sim2;
 }
 var alive = (sim2, team) => sim2.units.filter((u) => u.hp > 0 && (!team || u.team === team));
 var foesOf = (sim2, u) => alive(sim2, u.team === "ally" ? "enemy" : "ally");
 var bushAt = (sim2, u) => sim2.world.features.find((f) => f.type === "bush" && dist(f, u) < f.radius);
-function updateStealth(sim2) {
-  for (const u of sim2.units) u.hidden = !!bushAt(sim2, u) && u.reveal <= 0;
+var NOTICE = 14;
+var CLOSE = 2.5;
+var noticedBy = (sim2, u) => foesOf(sim2, u).some((f) => dist(f, u) <= NOTICE && !blockedBy(sim2, f, u) && !terrainBlocked(sim2, f, u));
+function updateStealth(sim2, initial = false) {
+  for (const u of sim2.units) {
+    const inside = !!bushAt(sim2, u);
+    if (inside && !u.inBush) u.spotted = !initial && noticedBy(sim2, u);
+    if (!inside) u.spotted = false;
+    u.inBush = inside;
+    u.hidden = inside && !u.spotted && u.reveal <= 0 && !foesOf(sim2, u).some((f) => dist(f, u) < CLOSE);
+  }
+}
+function terrainBlocked(sim2, a, b) {
+  const h = sim2.world.height, ya = h(a.x, a.z) + 1.6, yb = h(b.x, b.z) + 1.2;
+  for (let k = 0.1; k < 0.95; k += 0.06) {
+    const x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k;
+    if (h(x, z) > ya + (yb - ya) * k) return { x, z };
+  }
+  return null;
 }
 function blockedBy(sim2, a, b, arc = false) {
   const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
@@ -400,14 +527,8 @@ function blockedBy(sim2, a, b, arc = false) {
   return best ? { feature: best, x: a.x + dx * bk, z: a.z + dz * bk } : null;
 }
 function canSee(sim2, viewer, target) {
-  if (target.hidden && dist(viewer, target) > 1.8) return false;
-  if (blockedBy(sim2, viewer, target)) return false;
-  const h = sim2.world.height, ya = h(viewer.x, viewer.z) + 1.6, yb = h(target.x, target.z) + 1.2;
-  for (let k = 0.1; k < 0.95; k += 0.08) {
-    const x = viewer.x + (target.x - viewer.x) * k, z = viewer.z + (target.z - viewer.z) * k;
-    if (h(x, z) > ya + (yb - ya) * k) return false;
-  }
-  return true;
+  if (target.hidden && dist(viewer, target) > CLOSE) return false;
+  return !blockedBy(sim2, viewer, target) && !terrainBlocked(sim2, viewer, target);
 }
 function applyPlan(sim2, plan) {
   sim2.orderAt = sim2.t;
@@ -423,6 +544,9 @@ function applyPlan(sim2, plan) {
     u.goal = null;
     u.waiting = false;
     u.crouch = false;
+    u.route = null;
+    u.spot = null;
+    u.lockId = null;
   }
 }
 function findFeature(sim2, u, step2, type) {
@@ -455,24 +579,36 @@ function goTo(sim2, u, p, exact = false) {
 }
 function move(sim2, u, dt, mult = 1) {
   if (!u.path.length) return true;
-  const p = u.path[0], d = dist(u, p);
-  const wet = sim2.world.crossings.some((c) => c.type === "ford" && Math.abs(u.x - c.x) < c.half && Math.abs(u.z - sim2.world.riverZ(u.x)) < sim2.world.river.w);
-  const v = SPEED * mult * (wet ? 0.65 : 1) * (u.weapon === "tate" ? 0.85 : 1) * dt;
-  if (d <= Math.max(v, 0.15)) {
+  const p = u.path[0], d = dist(u, p), w = sim2.world, h = w.height;
+  const wet = w.crossings.some((c) => c.type === "ford" && Math.abs(u.x - c.x) < c.half && Math.abs(u.z - w.riverZ(u.x)) < w.river.w);
+  let v = SPEED * mult * (wet ? 0.65 : 1) * (u.inBush ? 0.55 : 1) * (u.weapon === "tate" ? 0.85 : 1);
+  if (d > 0.01) v /= 1 + Math.max(0, (h(u.x + (p.x - u.x) / d * 0.5, u.z + (p.z - u.z) / d * 0.5) - h(u.x, u.z)) / 0.5) * 0.6;
+  v *= dt;
+  if (d <= Math.max(v, 0.15) && walkable(sim2.grid, p.x, p.z)) {
     u.x = p.x;
     u.z = p.z;
     u.path.shift();
     return !u.path.length;
   }
-  const dx = (p.x - u.x) / d, dz = (p.z - u.z) / d;
-  u.face = Math.atan2(dx, dz);
-  const nx = u.x + dx * v, nz = u.z + dz * v;
-  if (walkable(sim2.grid, nx, nz)) {
+  if (u.path.length === 1 && d < 1.2 && alive(sim2, u.team).some((o) => o !== u && !o.path.length && dist(o, p) < 0.9)) {
+    u.path = [];
+    return true;
+  }
+  const a0 = Math.atan2(p.x - u.x, p.z - u.z);
+  u.face = a0;
+  for (const off of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+    const nx = u.x + Math.sin(a0 + off) * v, nz = u.z + Math.cos(a0 + off) * v;
+    if (!walkable(sim2.grid, nx, nz)) continue;
     u.x = nx;
     u.z = nz;
-  } else if (walkable(sim2.grid, nx, u.z)) u.x = nx;
-  else if (walkable(sim2.grid, u.x, nz)) u.z = nz;
-  else u.goal = null;
+    break;
+  }
+  u.stuckT = dist(u, p) > d - v * 0.3 ? u.stuckT + dt : 0;
+  if (u.stuckT > 0.7) {
+    u.stuckT = 0;
+    u.goal = null;
+    u.path = [];
+  }
   return false;
 }
 function separate(sim2) {
@@ -497,6 +633,7 @@ function hurt(sim2, src, tgt, dmg) {
     if (Math.abs(Math.atan2(Math.sin(a - tgt.face), Math.cos(a - tgt.face))) < 1.1) dmg = Math.round(dmg * (WEAPONS[src.weapon].ranged ? 0.1 : 0.5));
   }
   tgt.hp = Math.max(0, tgt.hp - dmg);
+  tgt.hitT = sim2.t;
   if (tgt.team === "ally") sim2.lastAllyHit = sim2.t;
   sim2.log.push({ t: sim2.t, text: `${src.name} zasáhl: ${tgt.name} (−${dmg})${tgt.hp ? "" : ", padl"}` });
 }
@@ -505,10 +642,16 @@ function fire(sim2, u, tgt) {
   u.cooldown = w.cd;
   u.aim = 0;
   u.reveal = 3;
+  u.atk = sim2.t;
+  if (u.inBush && noticedBy(sim2, u)) u.spotted = true;
   u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z);
-  const block = blockedBy(sim2, u, tgt, w.arc);
+  let block = blockedBy(sim2, u, tgt, w.arc);
+  if (!block && !w.arc) {
+    const hit = terrainBlocked(sim2, u, tgt);
+    if (hit) block = { ...hit, feature: null };
+  }
   const end = block ?? tgt;
-  sim2.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, block: block?.feature.id });
+  sim2.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, block: block ? block.feature?.id ?? "ground" : null });
   if (u.team === "enemy") sim2.lastEnemyShot = sim2.t;
   if (u.weapon === "teppo") sim2.fx.push({ type: "smoke", x: u.x, z: u.z, t: sim2.t });
   sim2.log.push({ t: sim2.t, text: `${u.name} vystřelil (${w.name}) na: ${tgt.name}` });
@@ -519,21 +662,29 @@ function strikeInReach(sim2, u, preferred) {
   const inReach = foesOf(sim2, u).filter((f2) => dist(u, f2) <= w.range && canSee(sim2, u, f2));
   if (!inReach.length) return false;
   const f = inReach.includes(preferred) ? preferred : inReach.sort((a, b) => dist(a, u) - dist(b, u))[0];
-  if (w.ranged) fire(sim2, u, f);
+  if (w.ranged) return drawShot(sim2, u, f);
   else {
     u.cooldown = w.cd;
     u.reveal = 2.5;
+    u.atk = sim2.t;
+    if (u.inBush && noticedBy(sim2, u)) u.spotted = true;
     u.face = Math.atan2(f.x - u.x, f.z - u.z);
     hurt(sim2, u, f, w.dmg);
     sim2.fx.push({ type: "slash", x: f.x, z: f.z, t: sim2.t });
   }
   return true;
 }
+function drawShot(sim2, u, tgt) {
+  u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z);
+  u.aim += sim2.dt;
+  if (u.aim >= 0.6) fire(sim2, u, tgt);
+  return true;
+}
 function attack(sim2, u, tgt, dt, mult = 1) {
   if (!tgt) return;
   const w = WEAPONS[u.weapon], d = dist(u, tgt);
   if (w.ranged) {
-    if (d > w.range * 0.85 || blockedBy(sim2, u, tgt, w.arc)) {
+    if (d > w.range * 0.85 || blockedBy(sim2, u, tgt, w.arc) || !w.arc && terrainBlocked(sim2, u, tgt)) {
       goTo(sim2, u, tgt);
       move(sim2, u, dt, mult);
     } else {
@@ -543,7 +694,7 @@ function attack(sim2, u, tgt, dt, mult = 1) {
         const back = nearestFree(sim2.grid, u.x + (u.x - tgt.x) / d * 5, u.z + (u.z - tgt.z) / d * 5);
         goTo(sim2, u, back);
         move(sim2, u, dt);
-      } else if (u.cooldown <= 0) fire(sim2, u, tgt);
+      } else if (u.cooldown <= 0) drawShot(sim2, u, tgt);
     }
   } else if (d > w.range * 0.85) {
     goTo(sim2, u, tgt);
@@ -589,6 +740,7 @@ function nextStep(u) {
   u.waiting = false;
   u.lockId = null;
   u.spot = null;
+  u.route = null;
 }
 function coverSpot(sim2, u, f) {
   const gun = foesOf(sim2, u).find((e) => WEAPONS[e.weapon].ranged) ?? { x: f.x, z: f.z + (u.team === "ally" ? -10 : 10) };
@@ -607,6 +759,27 @@ function coverSpot(sim2, u, f) {
   }
   pick ??= nearestFree(sim2.grid, f.x + Math.sin(a) * (f.radius + 0.9), f.z + Math.cos(a) * (f.radius + 0.9));
   u.spot = { id: f.id, ...pick };
+}
+function placePoint(sim2, u, f) {
+  if (!f) return null;
+  const z = f.type === "bridge" || f.type === "ford" ? sim2.world.riverZ(f.x) : f.z;
+  const off = [0, -1, 1][ALLIES.indexOf(u.id)] ?? 0;
+  return nearestFree(sim2.grid, f.x + off, z);
+}
+function buildRoute(sim2, u, s) {
+  const w = sim2.world, pts = [];
+  const sx = s.side === "right" ? 1 : -1;
+  const c = s.feature && w.features.find((f) => f.id === s.feature);
+  if (c && (c.type === "bridge" || c.type === "ford")) {
+    const zc = w.riverZ(c.x), from = u.z >= zc ? 1 : -1, off = [0, -0.6, 0.6][ALLIES.indexOf(u.id)] ?? 0;
+    pts.push({ x: c.x + off, z: zc + from * 3.6 }, { x: c.x + off, z: zc - from * 3.6 });
+  } else if (c) pts.push(placePoint(sim2, u, c));
+  if (s.type === "flank") {
+    const x = sx * (16 - ALLIES.indexOf(u.id) * 1.4), zs = w.riverZ(x);
+    if (!c) pts.push({ x, z: zs + 6 });
+    pts.push({ x, z: zs - 7 });
+  }
+  return pts.map((p) => nearestFree(sim2.grid, p.x, p.z));
 }
 function runStep(sim2, u, dt) {
   const s = u.queue[u.step];
@@ -637,23 +810,19 @@ function runStep(sim2, u, dt) {
       } else if (s.type === "hide_in_bush") {
         const f = findFeature(sim2, u, s, "bush");
         if (f) p = { x: f.x, z: f.z };
-      } else if (s.type === "flank") {
-        const sx = s.side === "right" ? 1 : -1;
-        const mate = ALLIES.indexOf(u.id) * 1.4;
-        u.wp ??= null;
-        if (u.stepT <= dt * 1.5) u.wp = 0;
-        const zs = sim2.world.riverZ(sx * 16);
-        const pts = [{ x: sx * (16 - mate), z: zs + 6 }, { x: sx * (16 - mate), z: zs - 7 }];
-        p = pts[u.wp];
-        if (u.goal && !u.path.length && u.wp < 1) {
-          u.wp++;
+      } else if (s.type === "flank" || s.cross && s.feature) {
+        u.route ??= { i: 0, pts: buildRoute(sim2, u, s) };
+        const through = u.route.i < u.route.pts.length - 1;
+        if (u.goal && (through && dist(u, u.goal) < 1.1 || !u.path.length && dist(u, u.goal) < 1.6)) {
+          if (u.route.i >= u.route.pts.length - 1) {
+            done();
+            return;
+          }
+          u.route.i++;
           u.goal = null;
-          p = pts[u.wp];
-        } else if (u.goal && !u.path.length) {
-          done();
-          return;
         }
-      } else if (s.feature) p = sim2.world.features.find((f) => f.id === s.feature);
+        p = u.route.pts[u.route.i];
+      } else if (s.feature) p = placePoint(sim2, u, sim2.world.features.find((f) => f.id === s.feature));
       else if (s.point) p = s.point;
       u.status = label ?? { move_to: "Přesun", retreat_to: "Ústup", hold_position: "Drží pozici", take_cover: "Do krytu", hide_in_bush: "Do keře", flank: "Obchvat " + (s.side === "right" ? "zprava" : "zleva"), shield_wall: "Štítová hradba" }[s.type];
       if (p) {
@@ -667,7 +836,7 @@ function runStep(sim2, u, dt) {
         const g = pickTarget(sim2, u, "shooter");
         if (g) u.face = Math.atan2(g.x - u.x, g.z - u.z);
       }
-      if (s.type === "flank") return;
+      if (s.type === "flank" || s.cross && s.feature) return;
       if (s.until && s.until.event !== "arrived") {
         if (eventMet(sim2, u, s)) done();
       } else if (arrived && !["hold_position", "shield_wall"].includes(s.type)) done();
@@ -779,13 +948,17 @@ function runStep(sim2, u, dt) {
 function enemyAI(sim2, u, dt) {
   const w = WEAPONS[u.weapon], foes = foesOf(sim2, u);
   if (w.ranged) {
-    const t = foes.filter((f) => !f.hidden && dist(u, f) <= w.range).sort((a, b) => dist(a, u) - dist(b, u))[0];
+    const open = foes.filter((f) => !f.hidden).sort((a, b) => dist(a, u) - dist(b, u));
+    const t = open.find((f) => dist(u, f) <= w.range && !terrainBlocked(sim2, u, f));
     u.status = u.cooldown > 0 ? "Nabíjí" : "Míří";
     if (t && u.cooldown <= 0) {
+      u.face = Math.atan2(t.x - u.x, t.z - u.z);
       u.aim += dt;
       const running = foes.some((f) => f.path.length);
       if (u.aim > 1.2 && sim2.t > 6.5 && (!running || sim2.lastEnemyShot >= 0 || sim2.t > 11)) fire(sim2, u, t);
     } else u.aim = 0;
+    if (!t && sim2.t > 10 && open[0]) attack(sim2, u, open[0], dt, 0.7);
+    else u.path = [];
     return;
   }
   const seen = foes.filter((f) => !f.hidden).sort((a, b) => dist(a, u) - dist(b, u))[0];
@@ -808,6 +981,7 @@ function enemyAI(sim2, u, dt) {
 function step(sim2, dt = 0.05) {
   if (sim2.over) return;
   sim2.t += dt;
+  sim2.dt = dt;
   for (const u of alive(sim2)) {
     u.cooldown = Math.max(0, u.cooldown - dt);
     u.reveal = Math.max(0, u.reveal - dt);
@@ -823,7 +997,8 @@ function step(sim2, dt = 0.05) {
     p.k += dt / Math.max(p.dur, 0.05);
     if (p.k < 1) continue;
     const src = sim2.byId[p.src], tgt = sim2.byId[p.tgt];
-    if (p.block) sim2.log.push({ t: sim2.t, text: `Střela od: ${src.name} narazila do balvanu` });
+    if (p.arc && (p.block || tgt.hp <= 0 || Math.hypot(tgt.x - p.to.x, tgt.z - p.to.z) >= 1.2)) sim2.fx.push({ type: "stuck", x: p.to.x, z: p.to.z, fx: p.from.x, fz: p.from.z, t: sim2.t });
+    if (p.block) sim2.log.push({ t: sim2.t, text: `Střela od: ${src.name} ${p.block === "ground" ? "skončila v kopci" : "narazila do balvanu"}` });
     else if (tgt.hp > 0 && Math.hypot(tgt.x - p.to.x, tgt.z - p.to.z) < 1.2) hurt(sim2, src, tgt, WEAPONS[src.weapon].dmg);
   }
   sim2.projectiles = sim2.projectiles.filter((p) => p.k < 1);
@@ -839,7 +1014,7 @@ function parseOrder(text, sim2) {
   const living = ALLIES.filter((id) => sim2.byId[id].hp > 0);
   const push = (ids, step2) => ids.forEach((id) => (units[id] ??= { steps: [], reactions: [] }).steps.push({ ...step2 }));
   const spear = living.find((id) => ["jari", "naginata"].includes(sim2.byId[id].weapon));
-  const clauses = t.split(/[,.;!?]|\s[-–—]\s|[–—]| a potom | potom | a pak | pak | a my | a (?=az |spolecne|potom)/).map((c, i) => c.trim()).filter(Boolean);
+  const clauses = t.split(/[,.;!?]|\s[-–—]\s|[–—]| a potom | potom | a pak | pak | a my | a (?=az |spolecne|potom|ja \w+(?:u|im|am)\b)/).map((c, i) => c.trim()).filter(Boolean);
   const weAt = [...t.matchAll(/ a my ([^,.;]*)/g)].map((m) => m[1].trim().slice(0, 12));
   let subj = living.slice(), mentioned = /* @__PURE__ */ new Set();
   for (const c of clauses) {
@@ -858,9 +1033,31 @@ function parseOrder(text, sim2) {
     if (named.length && !(formationTail && subj.length === living.length)) subj = [...new Set(named)].filter((id) => living.includes(id));
     if (!subj.length) continue;
     const touch = () => subj.forEach((id) => mentioned.add(id));
-    const left = /zleva|vlevo|levym|leve kridlo|doleva|z leva/.test(c), right = /zprava|vpravo|pravym|prave kridlo|doprava|z prava/.test(c);
-    const side = /nepritel|jejich|sever/.test(c) && /balvan|ker|krov/.test(c) ? "north" : /nasi|jizni/.test(c) ? "south" : void 0;
+    const ref = sim2.byId[subj[0]];
+    const place = findPlace(c, sim2.world, ref);
+    const rest = place ? place.words.filter((_, i) => !place.used.includes(i)).join(" ") : c;
+    let left = /zleva|vlevo|levym|leve kridlo|doleva|z leva/.test(rest), right = /zprava|vpravo|pravym|prave kridlo|doprava|z prava/.test(rest);
+    const flanking = /obejd|obchva|obejit|kridl|zleva|zprava|z leva|z prava/.test(c) || (left || right) && /jdi|jdete|bez|pujd|utoc/.test(rest);
+    if (flanking && !left && !right && place) {
+      left = !!place.q.left;
+      right = !!place.q.right;
+    }
+    const side = place?.q.far ? "north" : place?.q.near ? "south" : void 0;
     let did = false;
+    const type = place?.feature?.type;
+    const landmark = ["bridge", "ford", "torii", "hill"].includes(type);
+    const attackWords = /utoc|zautoc|vyraz|napad|znic|zabi|sejmi|vrhn/.test(c);
+    if (place && !place.feature) notes.push("Takové místo na tomto bojišti není.");
+    if (landmark && place.ambiguous) notes.push(`Takových míst je tu víc, beru „${place.feature.name}“. Upřesni: levý, pravý, prostřední.`);
+    const goThere = () => {
+      if (!landmark || flanking) return;
+      const isCrossing = type === "bridge" || type === "ford";
+      const stay = /\bdrz|bran(te|\b|i\b)|hlidej|obsad|zustan|cekej|pockej|postav/.test(c);
+      const cross = isCrossing && !stay && /pres |prejd|prejit|\bza most|\bza brod|projd|prebehn/.test(c);
+      push(subj, { type: "move_to", feature: place.feature.id, cross, label: `${cross ? "Přes" : "K:"} ${place.feature.name}` });
+      if (stay) push(subj, { type: "hold_position" });
+      did = true;
+    };
     if (/(az|jakmile|pockej|cekej|po)\b.*(vystrel|vypali|strili)/.test(c)) {
       push(subj, { type: "wait_until", until: { event: "enemy_fires" } });
       did = true;
@@ -871,19 +1068,20 @@ function parseOrder(text, sim2) {
       push(subj, { type: "detach_from_formation" });
       did = true;
     }
-    if (/balvan|kryt|skal|za kamen|schovej(te)? se za/.test(c)) {
-      push(subj, { type: "take_cover", side });
+    goThere();
+    if (!landmark && /balvan|kryt|skal|za kamen|schovej(te)? se za/.test(c)) {
+      push(subj, { type: "take_cover", side, feature: type === "boulder" && (place.q.left || place.q.right || place.q.middle) ? place.feature.id : void 0 });
       did = true;
     } else if (/\bker\b|kere|keri|krov|zarost|lecc|leck/.test(c)) {
-      push(subj, { type: "hide_in_bush", side });
+      push(subj, { type: "hide_in_bush", side, feature: type === "bush" && (place.q.left || place.q.right || place.q.middle) ? place.feature.id : void 0 });
       push(subj, { type: "ambush_in_bush" });
       did = true;
     }
-    if (/obejd|obchva|obejit|obejdi|kridl/.test(c) || (left || right) && /jdi|jdete|bez|pujd|utoc/.test(c)) {
-      push(subj, { type: "flank", side: right ? "right" : "left" });
+    if (flanking) {
+      push(subj, { type: "flank", side: right ? "right" : "left", feature: type === "bridge" || type === "ford" ? place.feature.id : void 0 });
       push(subj, { type: "engage", target: /strelec|strelce|musket/.test(c) ? "shooter" : "nearest" });
       did = true;
-    } else if (/utoc|zautoc|vyraz|napad|znic|zabi|sejmi|vrhn/.test(c) || formationTail && /kopim|prvni|formac/.test(c)) {
+    } else if (attackWords || formationTail && /kopim|prvni|formac/.test(c)) {
       const attackers = /formac|spolecne|kopim|prvni|za nim/.test(c) ? living : subj;
       if (!attackers.every((id) => units[id]?.steps.some((s) => s.type === "engage" || s.type === "formation_follow"))) {
         const target = /nejslab|zranen/.test(c) ? "weakest" : "shooter";
@@ -917,12 +1115,6 @@ function parseOrder(text, sim2) {
     if (/ustup|stahn|zpatky|couvn/.test(c)) {
       push(subj, { type: "retreat_to", point: { x: 0, z: 14 } });
       did = true;
-    } else if (/\bmost/.test(c) || /\bbrod/.test(c)) {
-      const f = sim2.world.features.find((f2) => f2.type === (/brod/.test(c) ? "ford" : "bridge"));
-      if (f) {
-        push(subj, { type: "move_to", feature: f.id });
-        did = true;
-      } else notes.push("Na tomto bojišti není most ani brod.");
     }
     if (!did && /drz|stuj|zustan|necho|cekejte|vyckej/.test(c)) {
       push(subj, { type: "hold_position" });
@@ -953,7 +1145,7 @@ function saveSettings(s) {
 function buildPrompt(sim2, order) {
   const r = (v) => +v.toFixed(1);
   const snapshot = {
-    features: sim2.world.features.map(({ id, type, side, x, z, radius }) => ({ id, type, side, x, z, radius })),
+    features: sim2.world.features.map(({ id, name, type, side, x, z, radius }) => ({ id, name, type, side, x, z, radius })),
     units: sim2.units.filter((u) => u.team === "ally" && u.hp > 0).map((u) => ({ id: u.id, weapon: u.weapon, armor: u.armor, hp: u.hp, x: r(u.x), z: r(u.z), hiddenInBush: u.hidden, reloading: u.cooldown > 1, currentStep: u.queue[u.step]?.type ?? null })),
     enemies: sim2.units.filter((u) => u.team === "enemy" && u.hp > 0).map((u) => ({ id: u.id, role: u.weapon === "teppo" ? "shooter" : "melee" })),
     recentEvents: sim2.log.slice(-6).map((e) => e.text)
@@ -966,6 +1158,12 @@ Krok: {"type":T, "feature":id, "point":{"x":0,"z":0}, "side":"left"|"right"|"sou
 T: ${ACTIONS.join(", ")}
 E: ${EVENTS.join(", ")}
 Pravidla: kroky se vykonávají po pořadě. "schovejte se za balvany, až střelec vystřelí zaútočte" = take_cover, wait_until{event:"enemy_fires"}, pak útok. Formace: vůdce má engage, ostatní formation_follow s leader=vůdce a potom engage. "s kopím" = bojovník se zbraní jari/naginata. Léčka v keři = hide_in_bush, ambush_in_bush. Obchvat = flank se side left/right, potom engage.
+MÍSTA: hráč se dívá na sever. "levý/vlevo" = menší x (západ), "pravý/vpravo" = větší x (východ), "prostřední" = nejblíž x=0, "vzdálený/jejich" = sever, "náš/bližší" = jih. Každý prvek v SITUACI má pole name ("levý most", "pravá brána") – podle něj vyber id. Nikdy nezaměňuj levý a pravý.
+"přes most/brod" = move_to s feature a "cross":true. "obejděte zprava přes pravý most" = flank, side:"right", feature: id toho mostu. "braňte/držte X" = move_to feature, pak hold_position.
+PŘÍKLADY (id vždy ber ze SITUACE, ne odsud):
+- "Takedo přejdi přes levý most a zaútoč" -> takeda: [{"type":"move_to","feature":"<id levý most>","cross":true},{"type":"engage","target":"nearest"}]
+- "Všichni braňte pravou bránu" -> všichni: [{"type":"move_to","feature":"<id pravá brána>"},{"type":"hold_position"}]
+- "Hattori střílej na střelce, já půjdu zprava" -> hattori: [{"type":"aim_and_fire","target":"shooter"}], velitel: [{"type":"flank","side":"right"},{"type":"engage","target":"nearest"}]
 SITUACE: ${JSON.stringify(snapshot)}
 ROZKAZ: ${JSON.stringify(order)}`;
 }
@@ -1040,7 +1238,7 @@ function createView(canvas, labelLayer) {
   scene.add(sun);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 200);
   const cam = { mode: "follow", who: "velitel", dist: 9, want: 9, yaw: 0, pitch: 0.35, topDist: 38, topWant: 38, pan: { x: 0, z: 7 } };
-  let worldGroup = new THREE.Group(), actors = new THREE.Group(), overlay = new THREE.Group(), petals, views = {}, labels = {};
+  let worldGroup = new THREE.Group(), actors = new THREE.Group(), overlay = new THREE.Group(), petals, views = {}, labels = {}, places = [];
   scene.add(worldGroup, actors, overlay);
   const fxMeshes = /* @__PURE__ */ new Map();
   function weaponMesh(type) {
@@ -1053,22 +1251,141 @@ function createView(canvas, labelLayer) {
     else if (type === "kanabo") g.add(rod(0.4, 0.05, wood, -0.2), rod(0.9, 0.11, mat("#2a2420"), 0.45));
     else if (type === "jumi") {
       const b = mesh(new THREE.TorusGeometry(0.75, 0.03, 5, 16, Math.PI * 0.8), wood);
-      b.rotation.z = -Math.PI * 0.4;
-      b.position.x = -0.55;
-      g.add(b);
+      b.rotation.set(0, -Math.PI / 2, -Math.PI * 0.4, "YXZ");
+      b.position.z = -0.6;
+      g.add(b, mesh(new THREE.CylinderGeometry(6e-3, 6e-3, 1.43, 4), steel, 0, 0, -0.37));
     } else if (type === "teppo") g.add(mesh(new THREE.BoxGeometry(0.09, 0.12, 0.6), wood, 0, 0, -0.1), mesh(new THREE.BoxGeometry(0.06, 0.06, 0.95), mat("#1d1b1a"), 0, 0.08, 0.35));
     else if (type === "tate") {
-      g.add(inked(mesh(new THREE.BoxGeometry(0.95, 1.25, 0.1), mat("#6b4a2c"), -0.35, 0, 0.2)));
+      g.add(inked(mesh(new THREE.BoxGeometry(0.95, 1.25, 0.1), mat("#6b4a2c"), 0.15, 0, 0.15)));
     }
     return g;
+  }
+  function arrowMesh() {
+    const g = new THREE.Group(), wood = new THREE.MeshBasicMaterial({ color: "#f1e4c9" });
+    const shaft = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.95, 5), wood);
+    shaft.rotation.x = Math.PI / 2;
+    const tip = mesh(new THREE.ConeGeometry(0.06, 0.18, 5), new THREE.MeshBasicMaterial({ color: "#8d949c" }), 0, 0, 0.55);
+    tip.rotation.x = Math.PI / 2;
+    const red = new THREE.MeshBasicMaterial({ color: "#c82d38" });
+    g.add(shaft, tip, mesh(new THREE.BoxGeometry(0.14, 0.01, 0.2), red, 0, 0, -0.42), mesh(new THREE.BoxGeometry(0.01, 0.14, 0.2), red, 0, 0, -0.42));
+    return g;
+  }
+  function armMesh(x, sleeve, skin) {
+    const arm = new THREE.Group();
+    arm.position.set(x, 1.3, 0);
+    const hand = new THREE.Group();
+    hand.position.y = -0.56;
+    hand.add(mesh(new THREE.SphereGeometry(0.075, 6, 5), skin));
+    arm.add(mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.52, 6), sleeve, 0, -0.27, 0), hand);
+    return { arm, hand };
+  }
+  const ease = (p) => 1 - (1 - p) * (1 - p);
+  const mix = (a, b, p) => a + (b - a) * p;
+  function pose(sim2, u, v, walking) {
+    const age = sim2.t - u.atk, swing = Math.sin(sim2.t * 11) * (walking ? 0.55 : 0);
+    let ra = -0.35 - swing * 0.4, la = -0.2 + swing * 0.5, raz = 0, laz = 0, tilt = 0.45, push = 0, lean = 0;
+    const dur = u.weapon === "kanabo" || u.weapon === "odaci" ? 0.65 : 0.45;
+    const p = age >= 0 && age < dur ? age / dur : -1;
+    switch (u.weapon) {
+      case "jari":
+        tilt = 0.35;
+        la = ra - 0.3;
+        laz = 0.5;
+        if (p >= 0) {
+          const t = Math.sin(Math.PI * Math.min(1, p * 1.2));
+          tilt = 1.55;
+          ra = mix(-0.2, -1.5, t);
+          la = mix(-0.6, -1.6, t);
+          push = t * 0.9;
+          lean = t * 0.25;
+        } else if (u.lockId || u.status?.startsWith("Léčka")) {
+          tilt = 1.35;
+          ra = -0.6;
+          la = -0.9;
+        }
+        break;
+      case "katana":
+      case "naginata":
+      case "odaci":
+      case "kanabo":
+        if (u.weapon !== "katana") {
+          la = ra - 0.25;
+          laz = 0.55;
+        }
+        if (p >= 0) {
+          const k = p < 0.35 ? 0 : ease((p - 0.35) / 0.65), up2 = Math.min(1, p / 0.35);
+          ra = p < 0.35 ? mix(-0.35, -2.8, up2) : mix(-2.8, -0.5, k);
+          tilt = p < 0.35 ? mix(0.45, -0.8, up2) : mix(-0.8, 2.3, k);
+          raz = u.weapon === "katana" || u.weapon === "naginata" ? mix(-0.5, 0.6, k) : 0;
+          if (u.weapon !== "katana") {
+            la = ra;
+            laz = 0.45;
+          }
+          lean = k * 0.3;
+        }
+        break;
+      case "jumi": {
+        const draw = Math.min(1, u.aim / 0.6);
+        if (u.aim > 0 || age >= 0 && age < 0.5) {
+          la = -1.57;
+          ra = mix(-1.55, -1, draw);
+          raz = -draw * 0.5;
+        } else la = -0.5 + swing * 0.3;
+        tilt = 0;
+        break;
+      }
+      case "teppo": {
+        const aiming = u.aim > 0 || age >= 0 && age < 0.6;
+        ra = aiming ? -1.25 : -0.7;
+        la = aiming ? -1.5 : -0.9;
+        laz = 0.45;
+        tilt = aiming ? 0 : -0.55;
+        if (age >= 0 && age < 0.35) {
+          const kick = 1 - age / 0.35;
+          ra -= kick * 0.3;
+          tilt = -kick * 0.45;
+          lean = -kick * 0.15;
+        }
+        break;
+      }
+      case "tate":
+        la = -1.1;
+        tilt = 0;
+        if (p >= 0) {
+          const t = Math.sin(Math.PI * p);
+          la = -1.1 - t * 0.6;
+          lean = t * 0.3;
+        }
+        break;
+    }
+    const [r, l] = v.arms, holder = u.weapon === "jumi" || u.weapon === "tate" ? l : r;
+    r.arm.rotation.set(ra, 0, raz);
+    l.arm.rotation.set(la, 0, laz);
+    if (v.weapon.parent !== holder.hand) holder.hand.add(v.weapon);
+    const armX = holder === r ? ra : la;
+    v.weapon.rotation.set(tilt - armX, 0, -holder.arm.rotation.z);
+    v.weapon.position.set(0, 0, 0);
+    if (push) v.weapon.position.set(0, Math.cos(armX + tilt - armX) * push, Math.sin(tilt) * push).applyAxisAngle(new THREE.Vector3(1, 0, 0), -armX);
+    v.legs[0].rotation.x = swing;
+    v.legs[1].rotation.x = -swing;
+    if (u.hp > 0) v.body.rotation.x = lean;
   }
   function soldier(u) {
     const root = new THREE.Group(), body = new THREE.Group();
     const armor = mat(u.team === "ally" ? "#8e2226" : "#242a36"), skin = mat("#d8ab82"), dark = mat("#1d1512");
+    const leg = (x) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0.62, 0);
+      g.add(mesh(new THREE.BoxGeometry(0.16, 0.62, 0.18), dark, 0, -0.31, 0));
+      return g;
+    };
+    const legs = [leg(-0.14), leg(0.14)];
+    const arms = [armMesh(-0.38, armor, skin), armMesh(0.38, armor, skin)];
+    const torso = inked(mesh(new THREE.CylinderGeometry(0.26, 0.36, 0.8, 7), armor.clone(), 0, 0.95, 0));
     body.add(
-      inked(mesh(new THREE.CylinderGeometry(0.26, 0.36, 0.8, 7), armor, 0, 0.95, 0)),
-      mesh(new THREE.BoxGeometry(0.16, 0.6, 0.18), dark, -0.14, 0.3, 0),
-      mesh(new THREE.BoxGeometry(0.16, 0.6, 0.18), dark, 0.14, 0.3, 0),
+      torso,
+      ...legs,
+      ...arms.map((a) => a.arm),
       mesh(new THREE.SphereGeometry(0.19, 10, 8), skin, 0, 1.53, 0),
       mesh(new THREE.ConeGeometry(0.33, 0.24, 10), dark, 0, 1.73, 0),
       mesh(new THREE.BoxGeometry(0.66, 0.14, 0.3), armor, 0, 1.28, 0)
@@ -1079,7 +1396,7 @@ function createView(canvas, labelLayer) {
     el.className = "label " + u.team;
     labelLayer.append(el);
     labels[u.id] = el;
-    views[u.id] = { root, body, weapon: null, type: null, cone: null };
+    views[u.id] = { root, body, arms, legs, torso, weapon: null, type: null, cone: null, px: u.x, pz: u.z, walk: 0 };
   }
   function setWorld(sim2) {
     const w = sim2.world, r = rng(w.seed + 3);
@@ -1090,6 +1407,8 @@ function createView(canvas, labelLayer) {
     labelLayer.innerHTML = "";
     views = {};
     labels = {};
+    places = [];
+    for (const m of fxMeshes.values()) scene.remove(m);
     fxMeshes.clear();
     const geo = new THREE.PlaneGeometry(52, 52, 156, 156);
     geo.rotateX(-Math.PI / 2);
@@ -1098,6 +1417,7 @@ function createView(canvas, labelLayer) {
       const x = pos.getX(i), z = pos.getZ(i), y = w.height(x, z);
       pos.setY(i, y);
       const c = col("#6e573e").lerp(col("#8a7050"), Math.min(1, Math.max(0, y / 2)));
+      if (y > 2.2) c.lerp(col("#8d8478"), Math.min(1, (y - 2.2) / 2));
       const band = Math.abs((y * 2.5 + 100.5) % 1 - 0.5);
       if (y > 0.12 && band < 0.07) c.multiplyScalar(0.62);
       if (y < -0.12) c.set("#43342a");
@@ -1123,8 +1443,11 @@ function createView(canvas, labelLayer) {
       for (const c of w.crossings) {
         const zc = w.riverZ(c.x);
         if (c.type === "bridge") {
-          for (let dz = -2.8; dz <= 2.8; dz += 0.4) at(inked(mesh(new THREE.BoxGeometry(c.half * 2, 0.1, 0.36), mat("#7a3326"))), c.x, zc + dz, 0.05);
-          for (const sx of [-1, 1]) for (let dz = -2.4; dz <= 2.4; dz += 1.2) at(mesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), mat("#9e1b24")), c.x + sx * c.half, zc + dz, 0.4);
+          for (let dz = -2.8; dz <= 2.81; dz += 0.4) at(inked(mesh(new THREE.BoxGeometry(c.half * 2, 0.1, 0.36), mat("#7a3326"))), c.x, zc + dz, 0.05);
+          for (const sx of [-1, 1]) {
+            for (let dz = -2.8; dz <= 2.81; dz += 0.7) at(mesh(new THREE.BoxGeometry(0.13, 0.75, 0.13), mat("#9e1b24")), c.x + sx * c.half, zc + dz, 0.4);
+            for (let dz = -2.45; dz <= 2.46; dz += 0.7) at(mesh(new THREE.BoxGeometry(0.1, 0.1, 0.75), mat("#9e1b24")), c.x + sx * c.half, zc + dz, 0.72);
+          }
         } else for (let i = 0; i < 16; i++) at(mesh(new THREE.DodecahedronGeometry(0.22), mat("#8b8073")), c.x + (r() - 0.5) * c.half * 1.8, zc + (r() - 0.5) * 2.8, -0.04);
       }
     }
@@ -1168,6 +1491,13 @@ function createView(canvas, labelLayer) {
     petals = new THREE.Points(pg, new THREE.PointsMaterial({ color: "#f4a4b8", size: 0.11 }));
     worldGroup.add(petals);
     for (const u of sim2.units) soldier(u);
+    for (const f of w.features) if (["bridge", "ford", "torii"].includes(f.type)) {
+      const el = document.createElement("div");
+      el.className = "label place";
+      el.textContent = f.name;
+      labelLayer.append(el);
+      places.push({ el, x: f.x, z: f.type === "torii" ? f.z : w.riverZ(f.x), dy: f.type === "torii" ? 4.2 : 1.3 });
+    }
     cam.yaw = 0;
   }
   function drawPlan(sim2) {
@@ -1210,7 +1540,7 @@ function createView(canvas, labelLayer) {
     }
   }
   const v3 = new THREE.Vector3();
-  function frame(sim2, dt) {
+  function frame(sim2, dt, briefing = false) {
     const h = sim2.world.height, W = canvas.clientWidth, H = canvas.clientHeight;
     const size = renderer.getSize(new THREE.Vector2());
     if (size.x !== W || size.y !== H) {
@@ -1243,11 +1573,10 @@ function createView(canvas, labelLayer) {
     for (const u of sim2.units) {
       const v = views[u.id];
       if (v.type !== u.weapon) {
-        if (v.weapon) v.body.remove(v.weapon);
+        v.weapon?.removeFromParent();
         v.weapon = weaponMesh(u.weapon);
         v.type = u.weapon;
-        v.weapon.position.set(0.42, 1, 0.1);
-        v.body.add(v.weapon);
+        v.arms[0].hand.add(v.weapon);
         if (v.cone) {
           v.root.remove(v.cone);
           v.cone = null;
@@ -1260,9 +1589,9 @@ function createView(canvas, labelLayer) {
         }
       }
       const enemy = u.team === "enemy";
-      const visible = !enemy || cam.mode === "top" || canSee(sim2, me, u);
+      const visible = !enemy || (briefing ? sim2.glimpsed.includes(u.id) : !u.hidden);
       v.root.visible = visible && !(first && u === me);
-      v.weapon.visible = !enemy || cam.mode === "top";
+      v.weapon.visible = !enemy || !briefing;
       const y = h(u.x, u.z);
       v.root.position.set(u.x, y, u.z);
       v.root.rotation.y = u.face;
@@ -1270,9 +1599,14 @@ function createView(canvas, labelLayer) {
       v.root.rotation.z = 0;
       v.body.rotation.x = u.hp <= 0 ? -Math.PI / 2 : 0;
       v.body.position.y = u.hp <= 0 ? 0.25 : 0;
+      v.walk = Math.hypot(u.x - v.px, u.z - v.pz) > 4e-3 ? 0.15 : v.walk - dt;
+      v.px = u.x;
+      v.pz = u.z;
+      pose(sim2, u, v, v.walk > 0 && u.hp > 0);
+      v.torso.material.emissive.set(sim2.t - u.hitT < 0.25 && sim2.t > 0 ? "#aa3020" : "#000000");
       const el = labels[u.id];
       v3.set(u.x, y + 2.3, u.z).project(camera);
-      const show = (!enemy || cam.mode === "top") && u.hp > 0 && v3.z < 1 && !(first && u === me);
+      const show = (!enemy || cam.mode === "top" && visible && !briefing) && u.hp > 0 && v3.z < 1 && !(first && u === me);
       el.style.display = show ? "" : "none";
       if (show) {
         el.style.transform = `translate(-50%,-100%) translate(${(v3.x + 1) / 2 * W}px,${(1 - v3.y) / 2 * H}px)`;
@@ -1283,6 +1617,12 @@ function createView(canvas, labelLayer) {
           el.dataset.h = html;
         }
       }
+    }
+    for (const p of places) {
+      v3.set(p.x, h(p.x, p.z) + p.dy, p.z).project(camera);
+      const show = v3.z < 1 && Math.abs(v3.x) < 1.1;
+      p.el.style.display = show ? "" : "none";
+      if (show) p.el.style.transform = `translate(-50%,-100%) translate(${(v3.x + 1) / 2 * W}px,${(1 - v3.y) / 2 * H}px)`;
     }
     const live = /* @__PURE__ */ new Set();
     const fxm = (key, make) => {
@@ -1296,12 +1636,24 @@ function createView(canvas, labelLayer) {
       return m;
     };
     for (const p of sim2.projectiles) {
-      const m = fxm(p, () => mesh(new THREE.SphereGeometry(p.arc ? 0.09 : 0.13, 6, 6), new THREE.MeshBasicMaterial({ color: p.arc ? "#f4ecd8" : "#ffc14a" })));
-      const x = p.from.x + (p.to.x - p.from.x) * p.k, z = p.from.z + (p.to.z - p.from.z) * p.k;
-      m.position.set(x, h(x, z) + 1.3 + (p.arc ? Math.sin(p.k * Math.PI) * 3 : 0), z);
+      const m = fxm(p, () => p.arc ? arrowMesh() : mesh(new THREE.SphereGeometry(0.13, 6, 6), new THREE.MeshBasicMaterial({ color: "#ffc14a" })));
+      const at = (k2) => {
+        const x = p.from.x + (p.to.x - p.from.x) * k2, z = p.from.z + (p.to.z - p.from.z) * k2;
+        const y = h(p.from.x, p.from.z) + 1.35 + (h(p.to.x, p.to.z) + 1.1 - h(p.from.x, p.from.z) - 1.35) * k2;
+        return new THREE.Vector3(x, y + (p.arc ? Math.sin(k2 * Math.PI) * Math.min(3, p.dur * 3) : 0), z);
+      };
+      m.position.copy(at(Math.min(1, p.k)));
+      if (p.arc) m.lookAt(at(Math.min(1, p.k) + 0.03));
     }
     for (const f of sim2.fx) {
       const age = sim2.t - f.t;
+      if (f.type === "stuck") {
+        if (age > 12) continue;
+        const m2 = fxm(f, arrowMesh);
+        m2.position.set(f.x, h(f.x, f.z) + 0.45, f.z);
+        m2.lookAt(f.x * 2 - f.fx, h(f.x, f.z) - 6, f.z * 2 - f.fz);
+        continue;
+      }
       if (age > (f.type === "smoke" ? 3 : 0.3)) continue;
       const m = fxm(f, () => mesh(new THREE.IcosahedronGeometry(0.4, 1), new THREE.MeshBasicMaterial({ color: f.type === "smoke" ? "#cfc6b8" : "#ffffff", transparent: true })));
       m.position.set(f.x, h(f.x, f.z) + 1.3 + (f.type === "smoke" ? age * 0.4 : 0), f.z);
@@ -1407,20 +1759,33 @@ function newBattle(seed = Math.floor(Math.random() * 1e9)) {
 function intel() {
   const foes = sim.units.filter((u) => u.team === "enemy");
   const gun = foes[0], where = gun.x < -4 ? "na jejich pravé straně od nás vlevo" : gun.x > 4 ? "vpravo od nás" : "zhruba uprostřed";
-  const seen = foes.filter((f) => ALLIES.some((a) => canSee(sim, sim.byId[a], f))).length;
+  const seen = sim.glimpsed.length;
   return [
     `Zvěd zaslechl doutnák – nepřátelský střelec je prý ${where.replace("na jejich pravé straně ", "")}.`,
-    `Od nás je teď vidět ${seen} z nepřátel. Kolik jich je celkem, nevíme jistě.`,
+    `${["Zatím jsme nezahlédli nikoho.", "Zahlédli jsme jednu postavu.", "Zahlédli jsme dvě postavy."][seen]} Kolik je nepřátel a čím bojují, nevíme jistě.`,
     sim.doctrine === "prepad" ? "V keřích na severu se něco pohnulo." : sim.doctrine === "obchvat" ? "Jeden z nich se prý rád toulá po křídle." : "Vypadá to, že se drží zpátky a čekají."
   ];
+}
+function examples() {
+  const of = (t) => sim.world.features.filter((f) => f.type === t).sort((a, b) => a.x - b.x);
+  const acc2 = (f) => f.name.replace("levá brána", "levou bránu").replace("pravá brána", "pravou bránu").replace("prostřední brána", "prostřední bránu").replace(/^brána$/, "bránu");
+  const bridge = of("bridge")[0], gate = of("torii").at(-1);
+  const list = [
+    ["Balvany a formace", "Všichni se schovejte za balvany na naší straně, a až nepřátelský střelec vystřelí, společně zaútočte ve formaci — ten s kopím první a ostatní dva hned za ním."],
+    ["Keř a obchvat", "Takeda s kopím ať se schová do keře a bodá každého, kdo se přiblíží, a my dva se od něj oddělíme a obejdeme je zleva."]
+  ];
+  if (bridge) list.push(["Přes most", `Všichni přejděte přes ${bridge.name} a zaútočte.`]);
+  if (gate) list.push(["Bránit bránu", `Takeda a Hattori braňte ${acc2(gate)}.`]);
+  return list;
 }
 function renderCard() {
   const c = $("cardBody");
   const orderBox = (label) => `<textarea id="order" rows="3" placeholder="${label}"></textarea>
-    <div class="chips"><button data-ex="0">Vzor: balvany</button><button data-ex="1">Vzor: keř + obchvat</button></div>`;
+    <div class="chips">${examples().map(([n], i) => `<button data-ex="${i}">${n}</button>`).join("")}</div>
+    <p class="small">Místa: ${sim.world.features.filter((f) => ["bridge", "ford", "torii"].includes(f.type)).map((f) => f.name).join(", ")}</p>`;
   if (phase === "observe") {
     $("cardTitle").textContent = "Pozorování bojiště";
-    c.innerHTML = `<p class="small">${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><ul>${intel().map((t) => `<li>${t}</li>`).join("")}</ul>
+    c.innerHTML = `<p class="small">Verze 0.2 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><ul>${intel().map((t) => `<li>${t}</li>`).join("")}</ul>
       <button class="seal" id="go">Vydat první rozkaz</button>`;
     $("go").onclick = () => {
       phase = "order";
@@ -1437,10 +1802,7 @@ function renderCard() {
       renderCard();
       document.querySelector("#cardBody details").open = true;
     });
-    c.querySelectorAll("[data-ex]").forEach((b) => b.onclick = () => $("order").value = [
-      "Všichni se schovejte za balvany na naší straně, a až nepřátelský střelec vystřelí, společně zaútočte ve formaci — ten s kopím první a ostatní dva hned za ním.",
-      "Takeda s kopím ať se schová do keře a bodá každého, kdo se přiblíží, a my dva se od něj oddělíme a obejdeme je zleva."
-    ][b.dataset.ex]);
+    c.querySelectorAll("[data-ex]").forEach((b) => b.onclick = () => $("order").value = examples()[b.dataset.ex][1]);
     $("send").onclick = send;
   } else if (phase === "fight") {
     $("cardTitle").textContent = "Boj";
@@ -1488,6 +1850,8 @@ async function send() {
   busy = false;
   lastPlan = { order: text, source, plan, note };
   $("sent").textContent = `📜 ${text}`;
+  const warn = note.filter((n) => n.startsWith("Takových") || n.startsWith("Takové"));
+  if (warn.length) $("sent").textContent += ` · ${warn[0]}`;
   if (!Object.keys(plan.units).length) {
     renderCard();
     $("order").value = text;
@@ -1586,7 +1950,7 @@ function loop(now) {
     }
   }
   $("timer").textContent = phase === "fight" ? Math.max(0, sim.segEnd - sim.t).toFixed(1) + "s" : "";
-  view.frame(sim, dt);
+  view.frame(sim, dt, phase === "observe" || phase === "order");
   requestAnimationFrame(loop);
 }
 newBattle();

@@ -1,0 +1,173 @@
+// Průběh bitvy a UI.
+import { makeWorld } from './terrain.js';
+import { makeSim, step, applyPlan, setWeapon, WEAPONS } from './sim.js';
+import { parseOrder } from './parser.js';
+import { validatePlan, ALLIES, NAMES } from './plan.js';
+import { loadSettings, saveSettings, callTacticalAI, buildPrompt } from './ai.js';
+import { createView } from './render.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const view = createView($('c'), $('labels'));
+let sim, phase, segment = 0, lastPlan = null, cheated = false, busy = false, gen = 0;
+const SEG = 5;
+
+function newBattle(seed = Math.floor(Math.random() * 1e9)) {
+  gen++; busy = false;
+  sim = makeSim(makeWorld(seed));
+  phase = 'observe'; segment = 0; lastPlan = null; cheated = false;
+  view.setWorld(sim); view.reset(); view.cam.mode = 'follow'; $('top').classList.remove('on');
+  $('sent').textContent = '';
+  renderCard();
+}
+
+function intel() {
+  const foes = sim.units.filter(u => u.team === 'enemy');
+  const gun = foes[0], where = gun.x < -4 ? 'na jejich pravé straně od nás vlevo' : gun.x > 4 ? 'vpravo od nás' : 'zhruba uprostřed';
+  const seen = sim.glimpsed.length;
+  return [`Zvěd zaslechl doutnák – nepřátelský střelec je prý ${where.replace('na jejich pravé straně ', '')}.`,
+    `${['Zatím jsme nezahlédli nikoho.', 'Zahlédli jsme jednu postavu.', 'Zahlédli jsme dvě postavy.'][seen]} Kolik je nepřátel a čím bojují, nevíme jistě.`,
+    sim.doctrine === 'prepad' ? 'V keřích na severu se něco pohnulo.' : sim.doctrine === 'obchvat' ? 'Jeden z nich se prý rád toulá po křídle.' : 'Vypadá to, že se drží zpátky a čekají.'];
+}
+
+// Vzorové rozkazy se skládají podle míst, která na mapě opravdu jsou
+function examples() {
+  const of = t => sim.world.features.filter(f => f.type === t).sort((a, b) => a.x - b.x);
+  const acc = f => f.name.replace('levá brána', 'levou bránu').replace('pravá brána', 'pravou bránu').replace('prostřední brána', 'prostřední bránu').replace(/^brána$/, 'bránu');
+  const bridge = of('bridge')[0], gate = of('torii').at(-1);
+  const list = [
+    ['Balvany a formace', 'Všichni se schovejte za balvany na naší straně, a až nepřátelský střelec vystřelí, společně zaútočte ve formaci — ten s kopím první a ostatní dva hned za ním.'],
+    ['Keř a obchvat', 'Takeda s kopím ať se schová do keře a bodá každého, kdo se přiblíží, a my dva se od něj oddělíme a obejdeme je zleva.'],
+  ];
+  if (bridge) list.push(['Přes most', `Všichni přejděte přes ${bridge.name} a zaútočte.`]);
+  if (gate) list.push(['Bránit bránu', `Takeda a Hattori braňte ${acc(gate)}.`]);
+  return list;
+}
+
+function renderCard() {
+  const c = $('cardBody');
+  const orderBox = label => `<textarea id="order" rows="3" placeholder="${label}"></textarea>
+    <div class="chips">${examples().map(([n], i) => `<button data-ex="${i}">${n}</button>`).join('')}</div>
+    <p class="small">Místa: ${sim.world.features.filter(f => ['bridge', 'ford', 'torii'].includes(f.type)).map(f => f.name).join(', ')}</p>`;
+  if (phase === 'observe') {
+    $('cardTitle').textContent = 'Pozorování bojiště';
+    c.innerHTML = `<p class="small">Verze 0.2 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><ul>${intel().map(t => `<li>${t}</li>`).join('')}</ul>
+      <button class="seal" id="go">Vydat první rozkaz</button>`;
+    $('go').onclick = () => { phase = 'order'; renderCard(); };
+  } else if (phase === 'order' || phase === 'pause') {
+    const first = phase === 'order';
+    $('cardTitle').textContent = first ? 'První rozkaz' : `${segment}. pauza`;
+    const gear = first ? `<details><summary>Výbava týmu</summary>${ALLIES.map(id => `<label>${NAMES[id]}<select data-w="${id}">${Object.entries(WEAPONS).map(([k, w]) => `<option value="${k}" ${sim.byId[id].weapon === k ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>`).join('')}</details>` : '';
+    const log = first ? '' : `<ul class="small">${sim.log.slice(-4).map(e => `<li>${esc(e.text)}</li>`).join('') || '<li>Zatím klid.</li>'}</ul>`;
+    c.innerHTML = gear + log + orderBox(first ? 'Napiš rozkaz celému týmu…' : 'Nový rozkaz (nebo nech prázdné a pokračuj)') +
+      `<div id="err" class="err"></div><button class="seal" id="send">${first ? 'Do boje' : 'Pokračovat'}</button>`;
+    c.querySelectorAll('[data-w]').forEach(s => s.onchange = () => { setWeapon(sim, s.dataset.w, s.value); renderCard(); document.querySelector('#cardBody details').open = true; });
+    c.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => $('order').value = examples()[b.dataset.ex][1]);
+    $('send').onclick = send;
+  } else if (phase === 'fight') {
+    $('cardTitle').textContent = 'Boj';
+    c.innerHTML = `<p class="small">Sleduj bojiště.</p>`;
+  } else {
+    $('cardTitle').textContent = sim.over === 'win' ? 'Vítězství' : 'Porážka';
+    c.innerHTML = `<p class="small">${sim.t.toFixed(0)} s boje.${cheated ? ' Použil jsi pohled shora (−50 % bodů, až bude zapnuté bodování).' : ''}</p>
+      <ul class="small">${sim.log.slice(-5).map(e => `<li>${esc(e.text)}</li>`).join('')}</ul><button class="seal" id="again">Nová bitva</button>`;
+    $('again').onclick = () => newBattle();
+  }
+}
+
+async function send() {
+  if (busy) return;
+  const text = $('order').value.trim(), first = phase === 'order', mine = gen;
+  if (!text) {
+    if (first) { $('err').textContent = 'Nejdřív napiš rozkaz.'; return; }
+    return resume();
+  }
+  busy = true; $('send').disabled = true; $('send').textContent = 'Plánuji…';
+  const s = loadSettings();
+  let plan, source = 'offline parser', note = [];
+  if (s.provider !== 'offline') {
+    try {
+      const res = await callTacticalAI(s, buildPrompt(sim, text));
+      plan = validatePlan(res.json, sim.world);
+      if (!Object.keys(plan.units).length) throw new Error('AI vrátila prázdný plán: ' + JSON.stringify(res.json));
+      source = `${res.model}, ${res.ms} ms`; note = res.errors;
+    } catch (e) { plan = null; note = ['AI selhala, použit offline parser.', e.message]; }
+  }
+  if (mine !== gen) return;
+  if (!plan) { const raw = parseOrder(text, sim); plan = validatePlan(raw, sim.world); note.push(...raw.notes); }
+  busy = false;
+  lastPlan = { order: text, source, plan, note };
+  $('sent').textContent = `📜 ${text}`;
+  const warn = note.filter(n => n.startsWith('Takových') || n.startsWith('Takové'));
+  if (warn.length) $('sent').textContent += ` · ${warn[0]}`;
+  if (!Object.keys(plan.units).length) { renderCard(); $('order').value = text; $('err').textContent = note.join('\n'); return; }
+  applyPlan(sim, plan);
+  resume();
+}
+
+function resume() { phase = 'fight'; sim.segEnd = sim.t + SEG; renderCard(); $('card').classList.add('closed'); view.drawPlan(sim); }
+
+function showPlan() {
+  $('dlgTitle').textContent = 'Plán AI';
+  $('dlgBody').innerHTML = !lastPlan ? '<p>Zatím žádný rozkaz.</p>' :
+    `<p><b>Rozkaz:</b> ${esc(lastPlan.order)}</p><p><b>Vyložil:</b> ${esc(lastPlan.source)}</p>
+     ${[...lastPlan.note, ...lastPlan.plan.warnings].map(n => `<pre class="err">${esc(n)}</pre>`).join('')}
+     <pre>${esc(JSON.stringify({ summary: lastPlan.plan.summary, units: lastPlan.plan.units }, null, 1))}</pre>`;
+  $('dlg').showModal();
+}
+
+function showSettings() {
+  const s = loadSettings();
+  const inp = (k, label, type = 'text') => `<label>${label}<input data-k="${k}" type="${type}" value="${esc(s[k])}" autocomplete="off"></label>`;
+  $('dlgTitle').textContent = 'Nastavení AI';
+  $('dlgBody').innerHTML = `<label>Poskytovatel<select data-k="provider">${[['offline', 'Offline parser'], ['gemini', 'Google AI Studio'], ['openai', 'OpenAI kompatibilní']].map(([v, n]) => `<option value="${v}" ${s.provider === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    ${inp('geminiKey', 'Google API klíč', 'password')}${inp('model', 'Model')}${inp('fallback', 'Záložní model')}
+    <details><summary>Jiné API</summary>${inp('baseUrl', 'Base URL')}${inp('oaModel', 'Model')}${inp('oaKey', 'API klíč', 'password')}</details>
+    <button class="seal" id="test">Test spojení</button><pre id="testOut"></pre>`;
+  const read = () => { $('dlgBody').querySelectorAll('[data-k]').forEach(e => s[e.dataset.k] = e.value.trim()); saveSettings(s); return s; };
+  $('dlgBody').onchange = read;
+  $('test').onclick = async () => {
+    const cfg = read(), out = $('testOut');
+    if (cfg.provider === 'offline') { out.textContent = 'Offline parser nepotřebuje spojení.'; return; }
+    out.textContent = 'Zkouším…';
+    try { const r = await callTacticalAI(cfg, 'Odpověz pouze JSON objektem {"ok":true}.'); out.textContent = `OK: ${r.model}, ${r.ms} ms\n${r.errors.join('\n')}`; }
+    catch (e) { out.textContent = e.message + (e.message.includes('fetch') ? '\n\nProhlížeč nebo stránka blokuje síťové volání (typicky náhled). Spusť hru z GitHub Pages nebo ze staženého souboru.' : ''); }
+  };
+  $('dlg').showModal();
+}
+
+document.querySelectorAll('[data-who]').forEach(b => b.onclick = () => {
+  view.cam.who = b.dataset.who; view.cam.mode = 'follow'; $('top').classList.remove('on');
+  document.querySelectorAll('[data-who]').forEach(o => o.classList.toggle('on', o === b));
+});
+$('top').onclick = () => {
+  const top = view.cam.mode !== 'top';
+  view.cam.mode = top ? 'top' : 'follow'; $('top').classList.toggle('on', top);
+  if (top) cheated = true;
+};
+$('zin').onclick = () => view.zoom(0.75);
+$('zout').onclick = () => view.zoom(1.33);
+$('zc').onclick = () => view.reset();
+$('fold').onclick = () => $('card').classList.toggle('closed');
+$('brain').onclick = showPlan;
+$('gear').onclick = showSettings;
+$('terrain').onclick = () => newBattle();
+$('dlgClose').onclick = () => $('dlg').close();
+
+let last = performance.now(), acc = 0;
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (phase === 'fight' && !$('dlg').open) {
+    acc += dt;
+    while (acc >= 0.05 && phase === 'fight') {
+      step(sim); acc -= 0.05;
+      if (sim.over) { phase = 'end'; renderCard(); $('card').classList.remove('closed'); }
+      else if (sim.t >= sim.segEnd) { phase = 'pause'; segment++; renderCard(); $('card').classList.remove('closed'); view.drawPlan(sim); }
+    }
+  }
+  $('timer').textContent = phase === 'fight' ? Math.max(0, sim.segEnd - sim.t).toFixed(1) + 's' : '';
+  view.frame(sim, dt, phase === 'observe' || phase === 'order');
+  requestAnimationFrame(loop);
+}
+newBattle();
+requestAnimationFrame(loop);

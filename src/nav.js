@@ -1,0 +1,100 @@
+// NavGrid 40x40 – jediný zdroj pravdy o průchodnosti. A* + vyhlazení cesty.
+import { N, HALF, CELL, isSolid, RAIL_HALF } from './terrain.js';
+
+export const FREE = 0, WATER = 1, CROSS = 2, BLOCK = 3, BUSH = 4;
+const idx = (i, j) => j * N + i;
+export const toCell = v => Math.max(0, Math.min(N - 1, Math.floor((v + HALF) / CELL)));
+export const toWorld = i => i * CELL - HALF + CELL / 2;
+
+export function makeGrid(world) {
+  const g = new Uint8Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = toWorld(i), z = toWorld(j);
+    let s = FREE;
+    if (world.river && Math.abs(z - world.riverZ(x)) < world.river.w) s = CROSS;
+    if (world.features.some(f => f.type === 'bush' && Math.hypot(f.x - x, f.z - z) < f.radius)) s = BUSH;
+    if (isSolid(world, x, z, 0.33)) s = BLOCK;
+    // tenké zábradlí nesmí „propadnout“ mezi středy buněk
+    if (world.crossings.some(c => c.type === 'bridge' && Math.abs(Math.abs(x - c.x) - c.half) <= 0.5 && Math.abs(z - world.riverZ(c.x)) < RAIL_HALF)) s = BLOCK;
+    g[idx(i, j)] = s;
+  }
+  g.world = world;
+  return g;
+}
+
+export function walkable(g, x, z) {
+  return Math.abs(x) < HALF && Math.abs(z) < HALF && !isSolid(g.world, x, z);
+}
+
+export function nearestFree(g, x, z) {
+  x = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, x));
+  z = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, z));
+  if (walkable(g, x, z)) return { x, z };
+  for (let r = 0.5; r < 12; r += 0.5) for (let a = 0; a < 6.28; a += 0.4) {
+    const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    if (walkable(g, px, pz)) return { x: px, z: pz };
+  }
+  return { x, z };
+}
+
+function clearLine(g, a, b) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z);
+  const nx = d ? -(b.z - a.z) / d * 0.35 : 0, nz = d ? (b.x - a.x) / d * 0.35 : 0;
+  for (let t = 0; t <= d; t += 0.3) {
+    const k = d ? t / d : 0, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k;
+    if (!walkable(g, x, z) || !walkable(g, x + nx, z + nz) || !walkable(g, x - nx, z - nz)) return false;
+  }
+  return true;
+}
+
+function clearStep(g, a, b) {
+  for (let k = 0.2; k <= 1; k += 0.2) if (!walkable(g, a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false;
+  return true;
+}
+
+export function findPath(g, from, to) {
+  const goal = nearestFree(g, to.x, to.z);
+  if (clearLine(g, from, goal)) return [goal];
+  const start = nearestFree(g, from.x, from.z);
+  const s = idx(toCell(start.x), toCell(start.z)), t = idx(toCell(goal.x), toCell(goal.z));
+  const cost = new Float32Array(N * N).fill(Infinity), prev = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N);
+  cost[s] = 0;
+  const open = [[0, s]];
+  const ok = (i, j) => i >= 0 && j >= 0 && i < N && j < N && (g[idx(i, j)] !== BLOCK || idx(i, j) === t);
+  while (open.length) {
+    let m = 0;
+    for (let k = 1; k < open.length; k++) if (open[k][0] < open[m][0]) m = k;
+    const c = open[m][1];
+    open[m] = open[open.length - 1]; open.pop();
+    if (c === t) break;
+    if (done[c]) continue;
+    done[c] = 1;
+    const ci = c % N, cj = (c / N) | 0;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      if (!di && !dj) continue;
+      const i = ci + di, j = cj + dj;
+      if (!ok(i, j) || (di && dj && (!ok(ci + di, cj) || !ok(ci, cj + dj)))) continue;
+      // z buňky těsně u překážky vyrazíme jen tam, kam se dá skutečně dojít
+      if (c === s && g[s] === BLOCK && !clearStep(g, from, { x: toWorld(i), z: toWorld(j) })) continue;
+      const n = idx(i, j), nc = cost[c] + (di && dj ? 1.414 : 1);
+      if (nc < cost[n]) {
+        cost[n] = nc; prev[n] = c;
+        open.push([nc + Math.hypot(i - (t % N), j - ((t / N) | 0)), n]);
+      }
+    }
+  }
+  if (prev[t] < 0 && s !== t) return [];
+  const cells = [];
+  for (let c = t; c !== s && c >= 0; c = prev[c]) cells.push({ x: toWorld(c % N), z: toWorld((c / N) | 0) });
+  cells.reverse();
+  if (cells.length) cells[cells.length - 1] = goal; else cells.push(goal);
+  // vyhlazení: přeskoč body, na které je přímá volná cesta
+  const out = [];
+  let cur = from, k = 0;
+  while (k < cells.length) {
+    let far = k;
+    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m])) { far = m; break; }
+    out.push(cells[far]); cur = cells[far]; k = far + 1;
+  }
+  return out;
+}
