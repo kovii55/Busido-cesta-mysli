@@ -45,3 +45,17 @@ export function layout(f, order = f.order) {
   const o = f.slots[order[0]] ?? { back: 0, side: 0 };
   return order.map((id, i) => f.slots[id] ? { back: f.slots[id].back - o.back, side: f.slots[id].side - o.side } : base[i]);
 }
+
+// Ovál kolem skupiny (vždy obsáhne všechny): střed, osy, natočení
+export function oval(list, margin = 1.5) {
+  if (!list.length) return null;
+  const n = list.length, x = list.reduce((a, u) => a + u.x, 0) / n, z = list.reduce((a, u) => a + u.z, 0) / n;
+  let xx = 0, zz = 0, xz = 0;
+  for (const u of list) { xx += (u.x - x) ** 2; zz += (u.z - z) ** 2; xz += (u.x - x) * (u.z - z); }
+  const turn = Math.atan2(2 * xz, xx - zz) / 2, c = Math.cos(turn), q = Math.sin(turn);
+  const own = list.map(u => [(u.x - x) * c + (u.z - z) * q, (u.z - z) * c - (u.x - x) * q]);
+  let a = Math.max(0.5, ...own.map(p => Math.abs(p[0]))), b = Math.max(0.5, ...own.map(p => Math.abs(p[1])));
+  const k = Math.max(1, ...own.map(p => Math.hypot(p[0] / a, p[1] / b)));
+  return { x, z, a: a * k + margin, b: b * k + margin, turn };
+}
+export const inOval = (o, p) => { const c = Math.cos(o.turn), q = Math.sin(o.turn), dx = p.x - o.x, dz = p.z - o.z; return Math.hypot((dx * c + dz * q) / o.a, (dz * c - dx * q) / o.b) <= 1; };

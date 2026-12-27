@@ -1,7 +1,7 @@
 // Offline český parser rozkazů → DSL plán. Funguje bez klíče a internetu.
 import { ALLIES, stemOf, STEMS } from './plan.js';
 import { SQUADS } from './formations.js';
-import { WEAPONS } from './sim.js';
+import { WEAPONS, formationIn } from './sim.js';
 import { findPlace } from './places.js';
 
 export const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -44,7 +44,16 @@ export function parseOrder(text, sim, only = null) {
 
   const form = parseFormation(t.replace(PEACE, ' '), living, spear);
   const quiet = new Set(), byName = new Set();
+  // „oddíl B ať jde za oddílem A šest metrů“: následování, ne formace
+  const FOLLOW = /\bza (?:oddil\w*|skupin\w*|druzstv\w*) ([abc])\b/;
   for (let c of clauses) {
+    const chase = !only && FOLLOW.exec(c);
+    if (chase) {
+      const ahead = SQUADS.indexOf(chase[1].toUpperCase()), before = c.slice(0, chase.index), own = SQUAD_RE.findIndex(re => re.test(before));
+      const who = own >= 0 ? living.filter(id => squadOf(id) === own) : living.filter(id => stemOf(id).test(before) || (id === 'velitel' && /\bja\b/.test(before)));
+      const gap = +(/(\d+)\s*(m\b|metr|krok)/.exec(c)?.[1] ?? 4), f = own >= 0 && formationIn(sim, own), heads = f ? [f.order.find(id => who.includes(id))] : who;
+      if (heads.length && own !== ahead) { heads.forEach((id, i) => push([id], { type: 'follow_group', who: { squad: ahead }, gap, ...(i ? { side: (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.1 } : {}) })); who.forEach(id => mentioned.add(id)); continue; }
+    }
     const calm = c.search(PEACE) >= 0;
     c = c.replace(PEACE, ' ');
     const named = [];

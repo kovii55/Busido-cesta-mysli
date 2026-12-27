@@ -56,7 +56,7 @@ export function pool(sim) {
   }
   const spy = foes.find(u => u.lurk), at = spy && w.features.filter(f => f.type === 'bush').sort((a, b) => Math.hypot(a.x - spy.x, a.z - spy.z) - Math.hypot(b.x - spy.x, b.z - spy.z))[0];
   const spots = [...new Set([at, ...spySpots(sim)])].filter(Boolean);
-  for (const b of spots.slice(0, 5)) for (const c of clueTo(w, b).slice(0, 1)) put('lecka:' + b.id, `V úkrytu ${quote(b)} (${c.text}, ${half(b)}) číhá skrytý nepřítel.`, { bush: b.id, clue: c, tag: 'léčka', value: 3, hidden: true });
+  for (const b of spots.slice(0, 5)) for (const c of clueTo(w, b).slice(0, 1)) put('lecka:' + b.id, `V úkrytu ${quote(b)} (${c.text}, ${half(b)}) číhá skrytý nepřítel.`, { bush: b.id, clue: c, tag: 'léčka', value: 3, hidden: true, q: 'Kde podle nalezené stopy číhá skrytý nepřítel?', points: [{ label: `u místa ${quote(c.mark)} (${quote(b)})`, yes: anyOf(stem(c.mark), stem(b)) }] });
   for (const b of w.features.filter(f => f.type === 'bush').slice(0, 6)) put('fama:' + b.id, `Falešná fáma o místě ${quote(b)}: nikdo tam není.`, { bush: b.id, clue: clueTo(w, b)[0], tag: 'falešná stopa', value: 2, hidden: true });
   const n = 1 + Math.floor(rng(w.seed + 5)() * foes.length), heavy = foes.find(u => HEAVY.includes(u.weapon));
   put('pocet', `Nepřátel je aspoň ${n}. Přesný počet nikdo neví.`, { tag: 'stopy', say: [`našel v blátě stopy ${n === 1 ? 'aspoň jednoho člověka' : `aspoň ${n} lidí`}.`, `napočítal u vyhaslého ohně ${n} ${n === 1 ? 'misku' : n < 5 ? 'misky' : 'misek'} od rýže.`],
@@ -71,7 +71,7 @@ export function pool(sim) {
   put('jmeno', `Střelec se jmenuje ${gun.name.split(' ')[1]}.`, { enemy: gun.id, tag: 'jméno', minor: true, rare: true, say: [`zaslechl, že jejich střelci říkají ${gun.name.split(' ')[1]}.`], q: 'Jak se jmenuje nepřátelský střelec?', points: [{ label: 'jméno', yes: new RegExp(plain(gun.name.split(' ')[1]).slice(0, 4)) }] });
   return out;
 }
-const PLAN = { kryti_a_palba: 'držet se v krytu a střílet', obchvat: 'poslat někoho po křídle do našeho boku', prepad: 'číhat v porostu a přepadnout nás', drzeni_vysiny: 'držet svá místa a nechat nás přijít', vlny: 'útočit postupně po skupinách', kleste: 'sevřít nás z obou stran', vypad: 'zaútočit hned na začátku' };
+export const PLAN = { kryti_a_palba: 'držet se v krytu a střílet', obchvat: 'poslat někoho po křídle do našeho boku', prepad: 'číhat v porostu a přepadnout nás', drzeni_vysiny: 'držet svá místa a nechat nás přijít', vlny: 'útočit postupně po skupinách', kleste: 'sevřít nás z obou stran', vypad: 'zaútočit hned na začátku' };
 const PLAN_RE = { kryti_a_palba: /ceka|kryt|drz|zpat/, obchvat: /kridl|bok|stran|obch/, prepad: /ciha|prepad|lecc|leck|porost|skry/, drzeni_vysiny: /drz|hlid|ceka|vyhled|zustan/, vlny: /postupn|vln|skupin|jeden po|jeden za/, kleste: /obou|klest|obe|oba|stran/, vypad: /hned|rychl|zacat|rano|netrpe/ };
 const NUM = ['zadn|nula', 'jed(en|na|no|nu|noho)', 'dv(a|e|ou|oj)', 'tri|troj|trem', 'ctyr', '\\bpet|\\bpat', 'sest', 'sedm', 'osm', 'devet|devit', 'deset|deviti|desit'];
 const numberRe = n => new RegExp(`\\b${n}\\b|\\b(${NUM[n] ?? 'xx'})`);
@@ -105,12 +105,13 @@ export function scout(sim) {
 }
 
 // --- hlášení a záměr nepřítele od AI ---
-export function scenarioPrompt(sim, recent = []) {
+export function scenarioPrompt(sim, recent = [], story = null) {
   const items = pool(sim);
   return `Jsi autor bitev ve hře o samurajích, která trénuje paměť a logiku. Připrav pozorování před bojem, pokaždé jiné a zapamatovatelné. Odpověz POUZE jedním JSON objektem.
 FORMÁT: {"title":"název bitvy","briefing":"2 až 3 věty: proč se tu bojuje a co je na místě zvláštního","doctrine":"klíč","ambush":"id úkrytu nebo null","reports":[{"who":"kdo to hlásí","text":"co přesně viděl, slyšel, cítil nebo našel, 1 až 2 věty","items":["id položky"],"reliable":true}]}
 BITVA: ${sim.world.biome}, ${sim.size} na ${sim.size}
-ZÁMĚRY NEPŘÍTELE (doctrine): ${JSON.stringify(PLAN)}
+${story ? `PŘÍBĚH (bitva z něj přímo plyne; title a briefing na něj musí navázat, svědci můžou být postavy z příběhu, doctrine musí být "${sim.doctrine}"): ${JSON.stringify(story)}
+` : ''}ZÁMĚRY NEPŘÍTELE (doctrine): ${JSON.stringify(PLAN)}
 MÍSTA PRO LÉČKU (ambush): ${JSON.stringify(items.filter(i => i.id.startsWith('lecka:')).map(i => ({ id: i.bush, misto: i.truth.match(/„[^“]+“/)[0], poloha: i.clue.text })))}
 POLOŽKY (vše je pravda, jen "fama" je lež): ${JSON.stringify(items.filter(i => i.id !== 'plan').map(i => ({ id: i.id, pravda: i.truth })))}
 PRAVIDLA
@@ -122,7 +123,8 @@ PRAVIDLA
 - Žádná čísla souřadnic, žádná jména nepřátel (kromě položky "jmeno"), žádné zbraně jmenovitě.
 - Svědci ať jsou různí a mluví různě. Nepoužívej znovu tyto nápady z minulých bitev: ${JSON.stringify(recent.slice(-12))}`;
 }
-export function readScenario(json, sim) {
+export function readScenario(json, sim, doctrine = null) {
+  if (doctrine) json = { ...json, doctrine };
   const items = Object.fromEntries(pool(sim).map(i => [i.id, i]));
   const ambush = json.ambush && items['lecka:' + json.ambush] ? json.ambush : null;
   const reports = (Array.isArray(json.reports) ? json.reports : []).filter(q => String(q?.text ?? '').trim().length > 14)

@@ -84,8 +84,22 @@ s nastavitelným odstupem 2–10 m).
 - menu.js + profile.js: domů, režimy, pokrok (dva grafy, hodnosti, odznaky), editor Velitele, záloha bez klíče.
 - Testy navíc: `test/big.test.mjs`, `test/linked.test.mjs`. Adresa `#mapa=123&tym=10` otevře konkrétní bitvu.
 
+## Verze 2.1
+- Seznam kroků: formace, změna tvaru, rozpuštění, oddělení i následování jsou další krok (`form_up`, `break_up`, `signal` se společným `key`, `follow_group`).
+  Má-li někdo rozdělanou práci, koncept drží celý seznam (`d.raw` v planner.js → `plan.raw` → `applyRaw` v sim.js). Bez rozdělané práce platí formace hned jako dřív.
+- 👣 Jít za…: kdo, za kým (oddíl nebo bojovník), vzdálenost 2–12 m, potvrzení; kruh se odmítne. Ovál kolem každé formace pořád (`ovals`, `drawOvals`).
+- Okno formace: jen označení, těla shora v měřítku. Pozdní rozkazy 3/4/5. 🏳 vzdání paměťových úloh (Paměť se nezapočítá).
+- figure.js: nové přilby, čelenka, hřebeny v držáku, znak jako obtisk (`stamp`), civilní postavy.
+- Příběh: story.js (StoryState `busido.pribeh`, výzvy pro AI, následky, stopy → skutečné informace), campaign.js (6 uzlů a 3 konce bez AI),
+  stage.js + stageset.js (režírovaná scénka), storyui.js (karta). Bitva příběhu = `newBattle(size, seed, stav)`.
+- Testy: `test/queue.test.mjs [počet]`, `test/story.test.mjs`, prohlížeč `test/v22.py look|order|story|ai`.
+
+## Až bude hra hotová (přání hráče)
+Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
+jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
+
 ## Další krok (popis od hráče, příloha „hlavní menu a příběh“)
-1. Příběh: StoryState, bitva podle rozhodnutí (scénář už umí záměr, léčku a hlášení), režírovaná 3D scénka, potom volná chůze s joystickem
+1. Příběh, varianta 2: volná chůze za Velitele ve scénce (joystick / WASD, Prozkoumat a Promluvit)
 2. Minihry (paměť, logika, znalosti); brnění v boji; ikona a manifest na plochu
 3. Doladit obtížnost otázek a 10 na 10 podle zkušeností se skutečným Gemini
 

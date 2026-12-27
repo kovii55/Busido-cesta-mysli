@@ -2,7 +2,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { rng, HALF } from './terrain.js';
 import { buildScenery } from './scenery.js';
-import { WEAPONS, seenByTeam, markNo, anon } from './sim.js';
+import { WEAPONS, seenByTeam, markNo, anon, formationIn, awayIn } from './sim.js';
+import { oval, inOval } from './formations.js';
+import { createStage } from './stage.js';
 import { NAMES, COLORS } from './plan.js';
 import { makeFigure, weaponMesh, starMesh } from './figure.js';
 
@@ -128,7 +130,7 @@ export function createView(canvas, labelLayer) {
     labelLayer.innerHTML = ''; views = {}; labels = {}; places = []; blockers = [];
     for (const m of fxMeshes.values()) scene.remove(m);
     fxMeshes.clear();
-    scenery?.dispose();
+    stage.clear(); scenery?.dispose();
     scenery = buildScenery(w, r, worldGroup);
     ground = scenery.ground; blockers = scenery.blockers;
     scene.background = scenery.sky; scene.fog.color.set(scenery.fog);
@@ -175,7 +177,7 @@ export function createView(canvas, labelLayer) {
   }
 
   // Plánovací mapa: trasy, zastávky a kroužky pod vybranými
-  function drawRoutes(sim, routes, selected, circle = null) {
+  function drawRoutes(sim, routes, selected) {
     overlay.traverse(o => o.geometry?.dispose()); overlay.clear();
     const h = sim.world.height;
     for (const r of routes) {
@@ -192,17 +194,6 @@ export function createView(canvas, labelLayer) {
       }
       for (const p of r.stops) overlay.add(mesh(new THREE.SphereGeometry(0.45, 10, 8), m, p.x, h(p.x, p.z) + 0.6, p.z));
     }
-    if (circle) {
-      const pts = [];
-      for (let i = 0; i <= 48; i++) {
-        const a = i / 48 * Math.PI * 2, x = circle.x + Math.cos(a) * circle.r, z = circle.z + Math.sin(a) * circle.r;
-        pts.push(new THREE.Vector3(x, h(x, z) + 0.45, z));
-      }
-      const m = new THREE.MeshBasicMaterial({ color: circle.selected ? '#ffffff' : '#f0d9a0', fog: false });
-      overlay.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, circle.selected ? 0.28 : 0.14, 6), m));
-      const fill = mesh(new THREE.CircleGeometry(circle.r, 40), new THREE.MeshBasicMaterial({ color: '#f0d9a0', transparent: true, opacity: circle.selected ? 0.28 : 0.12, depthTest: false, fog: false }), circle.x, h(circle.x, circle.z) + 0.3, circle.z);
-      fill.rotation.x = -Math.PI / 2; overlay.add(fill);
-    }
     for (const id of selected) {
       const u = sim.byId[id];
       const ring = mesh(new THREE.RingGeometry(1.1, 1.5, 24), new THREE.MeshBasicMaterial({ color: PATH_COLORS[id], side: THREE.DoubleSide, fog: false }), u.x, h(u.x, u.z) + 0.3, u.z);
@@ -210,30 +201,57 @@ export function createView(canvas, labelLayer) {
     }
   }
 
+  // Ovál kolem každé formace leží na zemi pořád: v boji i při plánování
+  const rings = [];
+  function drawOvals(sim, list, map) {
+    const h = sim.world.height, N = 56;
+    for (let k = 0; k < Math.max(rings.length, list.length); k++) {
+      let g = rings[k];
+      if (!g) {
+        const pos = new THREE.BufferAttribute(new Float32Array((N + 1) * 9), 3), idx = [], fill = [];
+        pos.setUsage(THREE.DynamicDrawUsage);
+        for (let i = 0; i < N; i++) { const a = i * 3; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); fill.push(a, a + 3, a + 2); }
+        const make = (index, opacity) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', pos); q.setIndex(index); const m = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.frustumCulled = false; scene.add(m); return m; };
+        g = rings[k] = { pos, line: make(idx, 0.9), fill: make(fill, 0.12) };
+      }
+      const o = list[k]; g.line.visible = !!o; g.fill.visible = !!o && map;
+      if (!o) continue;
+      const w = map ? (o.selected ? 0.5 : 0.28) : 0.09, c = Math.cos(o.turn), s = Math.sin(o.turn), lift = map ? 0.45 : 0.1, my = h(o.x, o.z) + lift;
+      for (let i = 0; i <= N; i++) {
+        const a = i / N * Math.PI * 2;
+        for (const [j, e] of [[0, 0], [1, w]]) { const u = Math.cos(a) * (o.a + e), v = Math.sin(a) * (o.b + e), x = o.x + u * c - v * s, z = o.z + u * s + v * c; g.pos.setXYZ(i * 3 + j, x, h(x, z) + lift, z); }
+        g.pos.setXYZ(i * 3 + 2, o.x, my, o.z);
+      }
+      g.pos.needsUpdate = true;
+      g.line.material.color.set(o.selected ? '#ffffff' : ['#f0d9a0', '#8fd3c4', '#f0a0b6'][o.squad ?? 0]); g.line.material.opacity = map ? 0.95 : 0.6;
+      g.fill.material.color.set(['#f0d9a0', '#8fd3c4', '#f0a0b6'][o.squad ?? 0]); g.fill.material.opacity = o.selected ? 0.3 : 0.12;
+    }
+  }
+  const liveOvals = sim => sim.squads.map((_, k) => {
+    const f = formationIn(sim, k); if (!f) return null;
+    const away = awayIn(sim, k), l = f.order.filter(id => id !== away && sim.byId[id].hp > 0).map(id => views[id]);
+    return l.length > 1 ? { ...oval(l, 1.1), squad: k } : null;
+  }).filter(Boolean);
+
   // Na co hráč ťukl: bojovník, viditelný nepřítel, místo, nebo bod na zemi
-  function pick(sim, clientX, clientY, briefing, circle = null) {
+  function pick(sim, clientX, clientY, briefing, circles = []) {
     const rect = canvas.getBoundingClientRect(), x = clientX - rect.left, y = clientY - rect.top;
     const screen = (px, py, pz) => { const p = new THREE.Vector3(px, py, pz).project(camera); return { x: (p.x + 1) / 2 * rect.width, y: (1 - p.y) / 2 * rect.height }; };
     const h = sim.world.height;
     const gap = (px, py, pz) => { const s = screen(px, py, pz); return Math.hypot(s.x - x, s.y - y); };
     const units = sim.units.filter(u => u.hp > 0 && (u.team === 'ally' || seenByTeam(sim, u, briefing)))
       // tělo i štítek; vlastní mají užší zásah, aby šlo ťuknout i vedle nich do kolečka
-      .map(u => ({ u, d: Math.min(gap(u.x, h(u.x, u.z) + 1.5, u.z), gap(u.x, h(u.x, u.z) + 4.2, u.z)) })).filter(o => o.d < (o.u.team === 'ally' && circle ? 14 : 24)).sort((a, b) => a.d - b.d);
+      .map(u => ({ u, d: Math.min(gap(u.x, h(u.x, u.z) + 1.5, u.z), gap(u.x, h(u.x, u.z) + 4.2, u.z)) })).filter(o => o.d < (o.u.team === 'ally' && circles.length ? 14 : 24)).sort((a, b) => a.d - b.d);
     if (units.length) return units[0].u.team === 'ally' ? { unit: units[0].u.id } : { enemy: units[0].u.id };
-    let inside = false;
-    if (circle) {
-      const cy = h(circle.x, circle.z) + 0.5, c = screen(circle.x, cy, circle.z), e = screen(circle.x + circle.r, cy, circle.z);
-      inside = Math.hypot(c.x - x, c.y - y) <= Math.abs(e.x - c.x);
-    }
-    const flag = hit => inside ? { ...hit, formation: true } : hit;
+    raycaster.setFromCamera(new THREE.Vector2(x / rect.width * 2 - 1, 1 - y / rect.height * 2), camera);
+    const hit = ground && raycaster.intersectObject(ground)[0], inside = hit && circles.find(o => inOval(o, hit.point));
+    const flag = q => inside ? { ...q, formation: true, squad: inside.squad } : q;
     const near = sim.world.features.filter(f => f.type !== 'hill').map(f => {
       const fz = f.type === 'bridge' || f.type === 'ford' ? sim.world.riverZ(f.x) : f.z, fy = h(f.x, fz) + 0.8;
       const a = screen(f.x, fy, fz), b = screen(f.x + Math.max(f.radius, 1.5), fy, fz);
       return { f, k: Math.hypot(a.x - x, a.y - y) / Math.max(16, Math.abs(b.x - a.x)) };
     }).filter(o => o.k <= 1).sort((a, b) => a.k - b.k);
     if (near.length) return flag({ feature: near[0].f });
-    raycaster.setFromCamera(new THREE.Vector2(x / rect.width * 2 - 1, 1 - y / rect.height * 2), camera);
-    const hit = ground && raycaster.intersectObject(ground)[0];
     if (!hit) return flag({});
     const clamp = v => Math.max(-19, Math.min(19, v));
     return flag({ point: { x: +clamp(hit.point.x).toFixed(2), z: +clamp(hit.point.z).toFixed(2) } });
@@ -249,8 +267,8 @@ export function createView(canvas, labelLayer) {
     else sun.castShadow = false;
   }
 
-  const v3 = new THREE.Vector3();
-  function frame(sim, dt, briefing = false, planning = null, area = null) {
+  const v3 = new THREE.Vector3(), stage = createStage({ scene, pose });
+  function frame(sim, dt, briefing = false, planning = null, area = null, ovals = null) {
     lastSim = sim;
     const h = sim.world.height, W = canvas.clientWidth, H = canvas.clientHeight;
     const size = renderer.getSize(new THREE.Vector2());
@@ -258,21 +276,22 @@ export function createView(canvas, labelLayer) {
     const k = 1 - Math.exp(-9 * dt);
     cam.dist += (cam.want - cam.dist) * k; cam.topDist += (cam.topWant - cam.topDist) * k;
     // pohyb i otáčení se mezi kroky simulace dopočítává, aby obraz neškubal
-    const glide = 1 - Math.exp(-16 * dt), lobby = cam.mode === 'lobby' || cam.mode === 'editor';
+    const glide = 1 - Math.exp(-16 * dt), act = cam.mode === 'scene' && stage.on, lobby = cam.mode === 'lobby' || cam.mode === 'editor' || act;
     for (const u of sim.units) {
       const v = views[u.id], far = Math.hypot(u.x - v.x, u.z - v.z) > 3;
       v.x += (u.x - v.x) * (far ? 1 : glide); v.z += (u.z - v.z) * (far ? 1 : glide); v.face += angle(u.face - v.face) * (far ? 1 : glide);
     }
     const who = sim.byId[cam.who], me = { x: views[who.id].x, z: views[who.id].z, crouch: who.crouch };
     const first = cam.mode === 'follow' && cam.dist < 0.6, map = cam.mode === 'plan';
-    scene.fog.near = map ? 250 : cam.mode === 'top' ? 60 : 26; scene.fog.far = map ? 400 : cam.mode === 'top' ? 130 : 78;
+    if (!act) scene.fog.near = map ? 250 : cam.mode === 'top' ? 60 : 26; if (!act) scene.fog.far = map ? 400 : cam.mode === 'top' ? 130 : 78;
     adapt(dt);
     // střed obrazu drží uprostřed volné plochy mezi horní lištou a kartou
     const shift = area ? H / 2 - (area.top + Math.max(area.top + 140, Math.min(H, area.bottom))) / 2 : 0;
     cam.shift = (cam.shift ?? shift) + (shift - (cam.shift ?? shift)) * k;
     camera.setViewOffset(W, H, 0, cam.shift, W, H);
     if (cam.mode === 'top' && !cam.free) { cam.pan.x = me.x; cam.pan.z = me.z; }
-    if (lobby) { // menu: Velitel čelem ke kameře, za ním jeho muži
+    if (act) stage.camera(camera, dt, (x, z) => scenery.visual(x, z), h);
+    else if (lobby) { // menu: Velitel čelem ke kameře, za ním jeho muži
       const near = cam.mode === 'editor' ? 3.5 : 4.7, base = h(0, LOBBY_Z), sway = Math.sin(performance.now() / 4200) * 0.12;
       camera.position.set(sway, Math.max(base + 1.65, scenery.visual(sway, LOBBY_Z - near) + 0.6), LOBBY_Z - near);
       camera.lookAt(0, base + (cam.mode === 'editor' ? 1.2 : 1.25), LOBBY_Z);
@@ -322,6 +341,7 @@ export function createView(canvas, labelLayer) {
       const visible = !enemy || (map ? seenByTeam(sim, u, briefing) : briefing ? sim.glimpsed.includes(u.id) : !u.hidden);
       v.root.visible = visible && !(first && u === who);
       if (lobby) { // sestava do menu
+        if (act) { v.root.visible = false; labels[u.id].style.display = 'none'; continue; }
         const i = Object.keys(LOBBY).indexOf(u.id), spot = LOBBY[u.id];
         v.root.visible = i === 0 || (i > 0 && cam.mode === 'lobby');
         if (!v.root.visible) { labels[u.id].style.display = 'none'; continue; }
@@ -372,6 +392,8 @@ export function createView(canvas, labelLayer) {
       p.el.style.display = show ? '' : 'none';
       if (show) p.el.style.transform = `translate3d(${((v3.x + 1) / 2 * W).toFixed(2)}px,${((1 - v3.y) / 2 * H).toFixed(2)}px,0) translate(-50%,-100%)`;
     }
+    drawOvals(sim, lobby ? [] : ovals ?? liveOvals(sim), map);
+    if (act) stage.tick(dt);
     // střely, kouř, seky
     const live = new Set();
     const fxm = (key, make) => { live.add(key); let m = fxMeshes.get(key); if (!m) { m = make(); fxMeshes.set(key, m); scene.add(m); } return m; };
@@ -410,7 +432,7 @@ export function createView(canvas, labelLayer) {
   const pts = new Map();
   let pinch = 0;
   const zoom = f => {
-    if (cam.mode === 'lobby' || cam.mode === 'editor') return;
+    if (['lobby', 'editor', 'scene'].includes(cam.mode)) return;
     if (cam.mode === 'plan') cam.plan.zoom = Math.max(0.4, Math.min(1.15, cam.plan.zoom * f));
     else if (cam.mode === 'top') cam.topWant = Math.max(14, Math.min(42, cam.topWant * f));
     else { let d = cam.want < 0.6 && f > 1 ? 1.5 : cam.want * f; cam.want = d < 1.3 ? 0 : Math.min(17, d); }
@@ -437,6 +459,7 @@ export function createView(canvas, labelLayer) {
       pinch = d; return;
     }
     const dx = e.clientX - prev.clientX, dy = e.clientY - prev.clientY;
+    if (cam.mode === 'scene') return;
     if (cam.mode === 'lobby' || cam.mode === 'editor') { cam.turn += dx * 0.012; return; }
     if (cam.mode === 'plan') {
       if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 12) return; // chvění prstu není posun
@@ -452,5 +475,14 @@ export function createView(canvas, labelLayer) {
   });
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 0.87); }, { passive: false });
 
-  return { cam, setLook, setWorld, drawPlan, drawRoutes, pick, frame, zoom, set onTap(fn) { onTap = fn; }, reset: () => { cam.plan = { zoom: 1, x: 0, z: 0 }; cam.want = 9; cam.yaw = 0; cam.pitch = 0.35; cam.topWant = 38; cam.pan = { x: 0, z: 7 }; cam.free = false; } };
+  // scénka příběhu: rekvizity a herci na stejném terénu, jiné světlo
+  function playScene(sim, spec) {
+    stage.set(spec, { h: sim.world.height, hero: heroLook, lights: { hemi, sun } });
+    const m = stage.mood; cam.mode = 'scene';
+    scenery.far.traverse(o => o.material?.color.lerp(col(m.sky), { mlha: 1, noc: 1 }[spec.mood] ?? 0.6)); // obzor se ztrácí v oparu
+    scene.background = col(m.sky); scene.fog.color.set(m.sky); scene.fog.near = m.near; scene.fog.far = m.far;
+    hemi.color.set(m.hemi[0]); hemi.intensity = m.hemi[1]; sun.color.set(m.sun[0]); sun.intensity = m.sun[1];
+  }
+  function endScene() { stage.clear(); }
+  return { cam, stage, sim: () => lastSim, playScene, endScene, setLook, setWorld, drawPlan, drawRoutes, pick, frame, zoom, set onTap(fn) { onTap = fn; }, reset: () => { cam.plan = { zoom: 1, x: 0, z: 0 }; cam.want = 9; cam.yaw = 0; cam.pitch = 0.35; cam.topWant = 38; cam.pan = { x: 0, z: 7 }; cam.free = false; } };
 }

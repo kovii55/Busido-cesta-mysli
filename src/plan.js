@@ -2,7 +2,7 @@
 import { plain, findPlace } from './places.js';
 import { SHAPES as FORMS, SQUADS } from './formations.js';
 export const ACTIONS = ['move_to', 'take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until', 'formation_follow',
-  'detach_from_formation', 'flank', 'shield_wall', 'aim_and_fire', 'engage', 'protect_ally', 'feint_and_retreat', 'retreat_to'];
+  'detach_from_formation', 'flank', 'shield_wall', 'aim_and_fire', 'engage', 'protect_ally', 'feint_and_retreat', 'retreat_to', 'follow_group'];
 export const EVENTS = ['arrived', 'after_seconds', 'all_allies_in_position', 'enemy_fires', 'enemy_enters_range', 'ally_hit', 'target_reloading', 'target_eliminated'];
 // Celá sestava; do bitvy jde prvních „size“. Každý má jiné první písmeno (značky na mapě).
 export const ROSTER = ['velitel', 'hattori', 'takeda', 'sanada', 'kiso', 'uesugi', 'mori', 'asano', 'nagao', 'ikeda'];
@@ -26,6 +26,12 @@ function cleanStep(s, id, world, featureIds, warnings) {
     const byName = world.features.find(f => plain(f.name ?? '') === plain(step.feature));
     if (byName) step.feature = byName.id;
     else step.feature = findPlace(plain(step.feature), world, { x: 0, z: 8 })?.feature?.id ?? step.feature;
+  }
+  if (type === 'follow_group') { // za kým: oddíl A/B/C nebo bojovník
+    const t = step.who?.squad ?? step.who?.unit ?? step.who ?? step.squad ?? step.leader, k = typeof t === 'number' ? t : SQUADS.indexOf(String(t ?? '').trim().toUpperCase().replace(/^ODD[IÍ]L\s*/, ''));
+    step.who = k >= 0 && k < SQUADS.length ? { squad: k } : { unit: allyId(t) };
+    step.gap = Math.max(2, Math.min(12, Number(step.gap) || 4));
+    if (step.who.unit !== undefined && (!ALLIES.includes(step.who.unit) || step.who.unit === id)) { warnings.push(`${NAMES[id]}: nevím, za kým jít`); return null; }
   }
   if (step.point && !(Number.isFinite(step.point.x) && Number.isFinite(step.point.z))) delete step.point;
   else if (step.point) step.point = { x: Math.max(-19, Math.min(19, step.point.x)), z: Math.max(-19, Math.min(19, step.point.z)) };
@@ -72,7 +78,7 @@ export function validatePlan(raw, world) {
   for (const [k, f] of Object.entries(raw?.formations ?? {})) if (letter(k) >= 0) per[letter(k)] = { formation: readFormation({ formation: f }, {}) };
   for (const [k, p] of Object.entries(raw?.per ?? {})) per[k] = { formation: readFormation(p, {}), march: readMarch(p), tail: readTail(p) };
   return { summary: String(raw?.summary ?? ''), units, warnings, formation: Object.keys(per).length ? null : readFormation(raw, units), march: readMarch(raw), solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
-    tail: readTail(raw), squads: Object.keys(squads).length ? squads : undefined, per: Object.keys(per).length ? per : undefined, scores: readScores(raw) };
+    tail: readTail(raw), squads: Object.keys(squads).length ? squads : undefined, per: Object.keys(per).length ? per : undefined, scores: readScores(raw), raw: raw?.raw };
 }
 function readMarch(raw) {
   const m = raw?.march;

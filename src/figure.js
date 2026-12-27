@@ -25,15 +25,42 @@ function merge(parts) {
 const box = (a, b, c) => new THREE.BoxGeometry(a, b, c), cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
 const ball = (r, n = 10) => new THREE.SphereGeometry(r, n, Math.max(5, n - 3)), disc = (r, n = 20) => new THREE.CircleGeometry(r, n);
 
-// Znak klanu otočený dozadu (−z), střed x=0, y, z
-function emblem(kind, color, y, z, s = 1) {
-  const f = [0, Math.PI, 0], at = (g, x = 0, dy = 0, rz = 0) => [g, color, x * s, y + dy * s, z, f[0], f[1], rz, s, s, s];
-  if (kind === 'supiny') return [[0, 0.075], [-0.075, -0.055], [0.075, -0.055]].map(([x, d]) => at(new THREE.CircleGeometry(0.085, 3), x, d, Math.PI / 2));
+// Znak klanu jako obtisk: tvar kolem (0,0), potom se přitiskne na záda, na plášť nebo na praporec
+const strip = (w, h) => new THREE.PlaneGeometry(w, h, w > h ? 8 : 1, w > h ? 1 : 8);
+function emblem(kind, color) {
+  const at = (g, x = 0, y = 0, rz = 0) => [g, color, x, y, 0, 0, 0, rz];
+  if (kind === 'supiny') return [[0, 0.075], [-0.075, -0.055], [0.075, -0.055]].map(([x, y]) => at(new THREE.CircleGeometry(0.085, 3), x, y, Math.PI / 2));
   if (kind === 'kvet') return [0, 1, 2, 3, 4].map(i => at(disc(0.055, 10), Math.sin(i * 1.257) * 0.085, Math.cos(i * 1.257) * 0.085)).concat([at(disc(0.035, 8))]);
-  if (kind === 'kriz') return [at(new THREE.PlaneGeometry(0.08, 0.3)), at(new THREE.PlaneGeometry(0.3, 0.08))];
-  if (kind === 'vlna') return [-0.09, 0, 0.09].map(d => at(new THREE.PlaneGeometry(0.3, 0.05), 0, d));
-  if (kind === 'hvezda') return [0, 1, 2].map(i => at(new THREE.PlaneGeometry(0.05, 0.32), 0, 0, i * Math.PI / 3));
+  if (kind === 'kriz') return [at(strip(0.08, 0.3)), at(strip(0.3, 0.08))];
+  if (kind === 'vlna') return [-0.09, 0, 0.09].map(d => at(strip(0.28, 0.05), 0, d));
+  if (kind === 'hvezda') return [0, 1, 2].map(i => at(strip(0.05, 0.32), 0, 0, i * Math.PI / 3));
   return [at(new THREE.RingGeometry(0.085, 0.14, 22)), at(disc(0.045, 12))];
+}
+// Přitiskne znak na zadní stranu sítě: každý vrchol leží těsně nad povrchem, takže nic nevisí ve vzduchu
+function stamp(target, art, x0, y0, s) {
+  const p = art.attributes.position, q = target.attributes.position, V = i => [q.getX(i), q.getY(i), q.getZ(i)], tris = [];
+  for (let i = 0; i < q.count; i += 3) {
+    const [a, b, c] = [V(i), V(i + 1), V(i + 2)];
+    if (Math.min(a[2], b[2], c[2]) < 0 && Math.max(a[1], b[1], c[1]) > y0 - 0.3 && Math.min(a[1], b[1], c[1]) < y0 + 0.3) tris.push([a, b, c]);
+  }
+  for (let i = 0; i < p.count; i++) {
+    const x = x0 - p.getX(i) * s, y = y0 + p.getY(i) * s;
+    let z = 0;
+    for (const [a, b, c] of tris) {
+      const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+      if (u >= -0.001 && v >= -0.001 && u + v <= 1.001) z = Math.min(z, u * a[2] + v * b[2] + (1 - u - v) * c[2]);
+    }
+    p.setXYZ(i, x, y, z - 0.012);
+  }
+  art.computeVertexNormals();
+  return art;
+}
+function join(a, b) {
+  const g = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute([...a.attributes[k].array, ...b.attributes[k].array], 3));
+  a.dispose(); b.dispose(); return g;
 }
 
 export function weaponMesh(type) {
@@ -67,28 +94,59 @@ export function starMesh(s = 1) {
 export function makeFigure(look, { ink = false } = {}) {
   const root = new THREE.Group(), body = new THREE.Group(), skin = '#d8ab82', dark = '#1d1512', A = look.armor, L = look.lace;
   const vc = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const parts = [[cyl(0.26, 0.36, 0.8, 8), A, 0, 0.95], [ball(0.19), skin, 0, 1.53], [box(0.045, 0.02, 0.02), dark, -0.07, 1.545, 0.18], [box(0.045, 0.02, 0.02), dark, 0.07, 1.545, 0.18], [box(0.07, 0.012, 0.02), '#8a5a44', 0, 1.455, 0.175], [box(0.66, 0.14, 0.3), A, 0, 1.28],
-    // šňůrování: pásy na dó a na ramenou
-    [cyl(0.292, 0.3, 0.035, 8), L, 0, 1.12], [cyl(0.33, 0.337, 0.035, 8), L, 0, 0.86], [box(0.68, 0.03, 0.31), L, 0, 1.22], [cyl(0.335, 0.35, 0.09, 8), dark, 0, 0.72]];
-  for (const s of [-1, 1]) parts.push([box(0.2, 0.26, 0.3), A, s * 0.4, 1.2, 0, 0, 0, s * 0.25], [box(0.205, 0.03, 0.305), L, s * 0.42, 1.11, 0, 0, 0, s * 0.25]);
-  if (look.helmet === 'kasa') parts.push([new THREE.ConeGeometry(0.35, 0.24, 12), look.hat ?? dark, 0, 1.73], [cyl(0.352, 0.352, 0.015, 12), L, 0, 1.615]);
-  else if (look.helmet === 'celenka') parts.push([cyl(0.2, 0.2, 0.06, 12), L, 0, 1.6], [box(0.03, 0.02, 0.3), L, -0.05, 1.56, -0.3, 0.5], [box(0.03, 0.02, 0.26), L, 0.05, 1.56, -0.28, 0.4], [ball(0.17), dark, 0, 1.6, -0.03], [cyl(0.05, 0.05, 0.12, 6), dark, 0, 1.8, -0.06]);
+  const gold = '#e3bd62', steel = '#aeb4b8', open = (rt, rb, h, from, len, n = 14) => new THREE.CylinderGeometry(rt, rb, h, n, 1, true, from, len);
+  const parts = [[ball(0.19, 12), skin, 0, 1.53], [box(0.045, 0.02, 0.02), dark, -0.07, 1.545, 0.18], [box(0.045, 0.02, 0.02), dark, 0.07, 1.545, 0.18], [box(0.07, 0.012, 0.02), '#8a5a44', 0, 1.455, 0.175]];
+  if (look.civil) parts.push([cyl(0.2, 0.3, 0.72, 10), A, 0, 1.02], [cyl(0.29, 0.38, 0.62, 10), A, 0, 0.4], [cyl(0.292, 0.3, 0.09, 10), L, 0, 0.78], [box(0.52, 0.13, 0.26), A, 0, 1.3], [box(0.035, 0.32, 0.02), L, -0.06, 1.22, 0.225, -0.12, 0, 0.35], [box(0.035, 0.32, 0.02), L, 0.06, 1.22, 0.225, -0.12, 0, -0.35]);
   else {
-    parts.push([new THREE.SphereGeometry(0.235, 12, 6, 0, 6.283, 0, 1.6), A, 0, 1.58], [cyl(0.24, 0.36, 0.13, 12), dark, 0, 1.55, -0.03], [box(0.3, 0.02, 0.14), dark, 0, 1.6, 0.25, 0.25], [cyl(0.245, 0.245, 0.03, 12), L, 0, 1.6]);
-    if (look.helmet === 'rohata') parts.push([cyl(0.36, 0.46, 0.12, 12), A, 0, 1.47, -0.05], [cyl(0.462, 0.462, 0.02, 12), L, 0, 1.41, -0.05]);
+    parts.push([cyl(0.26, 0.36, 0.8, 8), A, 0, 0.95], [box(0.66, 0.14, 0.3), A, 0, 1.28],
+      // šňůrování: pásy na dó a na ramenou
+      [cyl(0.292, 0.3, 0.035, 8), L, 0, 1.12], [cyl(0.33, 0.337, 0.035, 8), L, 0, 0.86], [box(0.68, 0.03, 0.31), L, 0, 1.22], [cyl(0.335, 0.35, 0.09, 8), dark, 0, 0.72]);
+    for (const s of [-1, 1]) parts.push([box(0.2, 0.26, 0.3), A, s * 0.4, 1.2, 0, 0, 0, s * 0.25], [box(0.205, 0.03, 0.305), L, s * 0.42, 1.11, 0, 0, 0, s * 0.25]);
   }
-  const top = look.helmet === 'kasa' ? 1.74 : 1.72, gold = '#e3bd62', cz = look.helmet === 'kasa' ? 0.12 : 0.23;
-  if (look.crest === 'srpek') parts.push([new THREE.TorusGeometry(0.19, 0.022, 5, 18, Math.PI * 1.15), gold, 0, top + 0.17, cz, 0, 0, Math.PI * 0.925]);
-  if (look.crest === 'kriz') parts.push([box(0.05, 0.36, 0.025), gold, 0, top + 0.18, cz], [box(0.24, 0.05, 0.025), gold, 0, top + 0.22, cz]);
-  if (look.crest === 'rohy') for (const s of [-1, 1]) parts.push([new THREE.ConeGeometry(0.045, 0.42, 6), gold, s * 0.17, top + 0.18, cz, 0, 0, -s * 0.45]);
-  if (look.crest === 'vejir') for (let i = -2; i <= 2; i++) parts.push([box(0.06, 0.32, 0.02), i % 2 ? '#c8323a' : gold, Math.sin(i * 0.33) * 0.16, top + 0.03 + Math.cos(i * 0.33) * 0.16, cz, 0, 0, -i * 0.33]);
-  if (look.crest === 'slunce') { parts.push([disc(0.12), gold, 0, top + 0.18, cz]); for (let i = 0; i < 8; i++) parts.push([box(0.03, 0.12, 0.02), gold, Math.sin(i * 0.785) * 0.18, top + 0.18 + Math.cos(i * 0.785) * 0.18, cz, 0, 0, -i * 0.785]); }
-  if (look.back === 'plast') parts.push([cyl(0.3, 0.5, 1.02, 10, 1), L, 0, 0.83, -0.12, 0.1, 0, 0, 0.92, 1, 0.55], ...emblem(look.mon, look.monColor === L ? A : look.monColor, 1, -0.405, 1.1));
-  else if (look.back === 'prapor') parts.push([cyl(0.018, 0.018, 1.7, 5), dark, 0, 1.7, -0.34], [box(0.42, 0.95, 0.015), L, 0.2, 2.1, -0.34], [box(0.46, 0.02, 0.02), dark, 0.2, 2.58, -0.34], ...emblem(look.mon, look.monColor === L ? A : look.monColor, 2.15, -0.36, 1).map(p => { p[2] += 0.2; return p; }));
-  else if (look.mon) parts.push(...emblem(look.mon, look.monColor, 1.03, -0.34, 0.95));
-  const torso = new THREE.Mesh(merge(parts), vc());
+  // vlasy vzadu a na temeni, obličej zůstává volný
+  const hair = c => [[new THREE.SphereGeometry(0.203, 14, 6, 0, 6.283, 0, 1.05), c, 0, 1.535], [new THREE.SphereGeometry(0.205, 10, 8, Math.PI, Math.PI, 0.7, 1.35), c, 0, 1.535, -0.004]];
+  const kabuto = look.helmet === 'kabuto' || look.helmet === 'rohata';
+  if (look.helmet === 'kasa') parts.push(...hair(look.hair ?? dark), [new THREE.ConeGeometry(0.35, 0.24, 14), look.hat ?? dark, 0, 1.74], [cyl(0.352, 0.352, 0.015, 14), L, 0, 1.625]);
+  else if (look.helmet === 'celenka') { // hačimaki: pásek těsně kolem čela, plech vpředu, uzel a dva cípy vzadu, drdol
+    parts.push(...hair(look.hair ?? dark), [open(0.196, 0.207, 0.05, 0, 6.283, 18), L, 0, 1.61], [box(0.15, 0.052, 0.016), steel, 0, 1.612, 0.2, -0.16], [box(0.012, 0.03, 0.02), gold, 0, 1.612, 0.206, -0.16],
+      [ball(0.032, 7), L, 0, 1.605, -0.21], [box(0.045, 0.2, 0.012), L, -0.035, 1.515, -0.235, 0.22, 0, -0.2], [box(0.045, 0.25, 0.012), L, 0.03, 1.49, -0.24, 0.24, 0, 0.14],
+      [cyl(0.036, 0.05, 0.07, 8), look.hair ?? dark, 0, 1.745, -0.05, -0.35], [cyl(0.026, 0.026, 0.02, 8), L, 0, 1.762, -0.057, -0.35], [cyl(0.04, 0.03, 0.09, 8), look.hair ?? dark, 0, 1.79, -0.03, 0.9]);
+  } else if (look.helmet === 'vlasy') parts.push(...hair(look.hair ?? dark), [ball(0.065, 8), look.hair ?? dark, 0, 1.74, -0.09], [cyl(0.03, 0.03, 0.02, 8), L, 0, 1.71, -0.075, -0.7]);
+  else if (kabuto) { // miska končí nad čelem, kšilt trčí dopředu, plátový límec kryje jen boky a týl
+    parts.push([new THREE.SphereGeometry(0.226, 16, 7, 0, 6.283, 0, 1.45), A, 0, 1.605], [open(0.226, 0.23, 0.035, 0, 6.283, 18), L, 0, 1.632], [cyl(0.028, 0.034, 0.03, 8), gold, 0, 1.838]);
+    for (let i = 0; i < 4; i++) parts.push([new THREE.TorusGeometry(0.227, 0.007, 4, 14, Math.PI), dark, 0, 1.612, 0, 0, i * Math.PI / 4]);
+    parts.push([new THREE.CylinderGeometry(0.228, 0.325, 0.03, 12, 1, false, -0.95, 1.9), dark, 0, 1.628, 0.012], [new THREE.CylinderGeometry(0.326, 0.329, 0.008, 12, 1, false, -0.95, 1.9), gold, 0, 1.61, 0.012]);
+    const big = look.helmet === 'rohata', rows = big ? 4 : 3, wide = big ? 0.062 : 0.04;
+    for (let i = 0; i < rows; i++) {
+      const rt = 0.232 + i * wide, y = 1.605 - i * 0.052, gap = 1.0 + i * 0.06;
+      parts.push([open(rt, rt + wide + 0.012, 0.062, gap, 6.283 - 2 * gap), i % 2 ? dark : A, 0, y], [open(rt + wide + 0.012, rt + wide + 0.014, 0.014, gap, 6.283 - 2 * gap), L, 0, y - 0.034]);
+    }
+    for (const s of [-1, 1]) parts.push([box(big ? 0.1 : 0.07, big ? 0.13 : 0.1, 0.018), A, s * (big ? 0.265 : 0.245), 1.6, 0.15, 0, s * 0.75], [disc(big ? 0.03 : 0.022, 10), gold, s * (big ? 0.272 : 0.25), 1.6, 0.163, 0, s * 0.75]);
+  }
+  // hřeben (maedate) vyrůstá z držáku připevněného k čelu přilby
+  const [cy, cz] = look.helmet === 'kasa' ? [1.725, 0.2] : look.helmet === 'celenka' ? [1.625, 0.215] : [1.665, 0.222];
+  if (look.crest && look.crest !== 'none') parts.push([box(0.075, 0.06, 0.035), gold, 0, cy, cz - 0.008], [box(0.03, 0.075, 0.02), gold, 0, cy + 0.045, cz]);
+  const by = cy + 0.05;
+  if (look.crest === 'srpek') { const R = 0.18; parts.push([new THREE.TorusGeometry(R, 0.024, 6, 22, Math.PI * 1.15), gold, 0, by + R, cz, 0, 0, Math.PI * 0.925, 1, 1, 0.6]); for (const s of [-1, 1]) { const a = 0.075 * Math.PI; parts.push([new THREE.ConeGeometry(0.024, 0.1, 6), gold, s * (R * Math.cos(a) - 0.012), by + R + R * Math.sin(a) + 0.045, cz, 0, 0, s * 0.27, 1, 1, 0.6]); } }
+  if (look.crest === 'kriz') parts.push([box(0.045, 0.32, 0.022), gold, 0, by + 0.15, cz], [box(0.22, 0.045, 0.022), gold, 0, by + 0.19, cz]);
+  if (look.crest === 'rohy') for (const s of [-1, 1]) { // dvě ploché větve z držáku: nejdřív do stran, potom vzhůru
+    let x = s * 0.02, y = by - 0.02;
+    for (const [a, len, r0, r1] of [[1.05, 0.13, 0.034, 0.032], [0.62, 0.14, 0.032, 0.026], [0.18, 0.17, 0.026, 0.004]]) {
+      const dx = Math.sin(a) * len * s, dy = Math.cos(a) * len;
+      parts.push([cyl(r1, r0, len * 1.06, 7), gold, x + dx / 2, y + dy / 2, cz, 0, 0, -s * a, 1, 1, 0.45]); x += dx; y += dy;
+    }
+  }
+  if (look.crest === 'vejir') for (let i = -2; i <= 2; i++) parts.push([cyl(0.052, 0.012, 0.3, 4), i % 2 ? '#c8323a' : gold, Math.sin(i * 0.36) * 0.15, by - 0.03 + Math.cos(i * 0.36) * 0.15, cz + Math.abs(i) * 0.002, 0, 0, -i * 0.36, 1, 1, 0.22]);
+  if (look.crest === 'slunce') { const y = by + 0.17; parts.push([cyl(0.1, 0.1, 0.022, 20), gold, 0, y, cz, Math.PI / 2]); for (let i = 0; i < 12; i++) parts.push([new THREE.ConeGeometry(0.022, 0.09, 4), gold, Math.sin(i * 0.5236) * 0.142, y + Math.cos(i * 0.5236) * 0.142, cz, 0, 0, -i * 0.5236, 1, 1, 0.45]); }
+  const flag = look.back === 'prapor', cape = look.back === 'plast', ink2 = look.monColor === L ? A : look.monColor;
+  if (cape) parts.push([cyl(0.3, 0.5, 1.02, 14, 1), L, 0, 0.83, -0.16, 0.12, 0, 0, 0.95, 1, 0.62], [box(0.5, 0.05, 0.1), L, 0, 1.33, -0.17]);
+  if (flag) parts.push([box(0.12, 0.3, 0.09), dark, 0, 1.12, -0.29], [cyl(0.018, 0.018, 1.62, 6), dark, 0, 1.76, -0.34], [box(0.42, 0.95, 0.015), L, 0.215, 2.08, -0.34], [box(0.46, 0.022, 0.022), dark, 0.21, 2.56, -0.34]);
+  let shell = merge(parts);
+  if (look.mon && !look.civil) shell = join(shell, stamp(shell, merge(emblem(look.mon, cape || flag ? ink2 : look.monColor)), flag ? 0.215 : 0, flag ? 2.12 : cape ? 1.02 : 1.0, flag ? 1 : cape ? 1.05 : 0.8));
+  const torso = new THREE.Mesh(shell, vc());
   if (ink) torso.add(new THREE.LineSegments(new THREE.EdgesGeometry(torso.geometry, 40), new THREE.LineBasicMaterial({ color: 0x1c130d, transparent: true, opacity: 0.6 })));
-  const leg = x => { const g = new THREE.Group(); g.position.set(x, 0.62, 0); g.add(new THREE.Mesh(merge([[box(0.17, 0.62, 0.19), dark, 0, -0.31], [box(0.185, 0.24, 0.205), A, 0, -0.42], [box(0.18, 0.07, 0.27), '#3a2a1e', 0, -0.6, 0.04]]), vc())); return g; };
+  const pants = look.civil ? '#3a2f28' : A;
+  const leg = x => { const g = new THREE.Group(); g.position.set(x, 0.62, 0); g.add(new THREE.Mesh(merge([[box(0.17, 0.62, 0.19), dark, 0, -0.31], [box(0.185, 0.24, 0.205), pants, 0, -0.42], [box(0.18, 0.07, 0.27), '#3a2a1e', 0, -0.6, 0.04]]), vc())); return g; };
   const armOf = x => { // ruka otočná v rameni, dlaň na konci
     const arm = new THREE.Group(), hand = new THREE.Group(); arm.position.set(x, 1.3, 0); hand.position.y = -0.56;
     arm.add(new THREE.Mesh(merge([[cyl(0.085, 0.07, 0.52, 6), A, 0, -0.27], [cyl(0.082, 0.082, 0.04, 6), L, 0, -0.42], [ball(0.075, 6), skin, 0, -0.56]]), vc()), hand);

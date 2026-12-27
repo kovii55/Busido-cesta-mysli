@@ -342,7 +342,7 @@ export function buildScenery(w, r, group) {
   const fall = new THREE.Points(pg, new THREE.PointsMaterial({ color: L.fall[0], size: L.fall[2] })); fall.frustumCulled = false; group.add(fall);
 
   const sky = skyTexture(L.sky); own.push(sky);
-  return { ground, blockers, visual, sky, fog: L.fog, light: L.light,
+  return { ground, far, blockers, visual, sky, fog: L.fog, light: L.light,
     dispose() { for (const o of own) o.dispose(); },
     tick(dt, camera, horizon) {
       far.visible = horizon;

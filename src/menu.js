@@ -1,6 +1,7 @@
 // Hlavní menu: domů, výběr režimu, pokrok, editor Velitele, minihry a data.
 import * as store from './profile.js';
 import { NAMES } from './plan.js';
+import * as story from './story.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const MODES = {
@@ -10,7 +11,9 @@ export const MODES = {
 };
 const SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 }; // místa, kde má tábor volný výhled
 
-export function createMenu({ root, view, start, showSettings, scene }) {
+export const campOf = theme => SCENES[theme] ?? 3;
+
+export function createMenu({ root, view, start, startStory, showSettings, scene }) {
   let screen = null, size = store.lastMode(), tab = 'helmet', sure = false, note = '';
   const api = {
     get open() { return screen !== null; },
@@ -27,20 +30,30 @@ export function createMenu({ root, view, start, showSettings, scene }) {
   const back = title => `<div class="mhead"><button data-go="home">‹ Zpět</button><h2>${title}</h2></div>`;
   const pct = v => v === null || v === undefined ? '–' : Math.round(v) + ' %';
 
+  const tale = () => { const s = story.load(), on = s && s.step !== 'done'; return `<button class="mode tale" data-go="story"><span class="ico">📜</span><span><b>${on ? 'Pokračovat v příběhu' : 'Začít příběh'}</b><small>${on ? story.heading(s) : 'Rozhodnutí, stopy a bitvy, které z nich plynou'}</small></span><em>▸</em></button>`; };
   const pages = {
+    story() {
+      const s = story.load(), on = s && s.step !== 'done', f = s ?? story.fresh();
+      return `<div class="page">${back('Příběh')}<h3>${on || s ? esc(story.heading(f)) : 'Tažení proti klanu Kurogane'}</h3>
+        <p class="small">${on ? f.step === 'battle' ? `Čeká tě bitva „${esc(f.battle.title)}“ (${f.battle.size} na ${f.battle.size}).` : 'Čeká tě další scénka.' : 'Šest scének, šest bitev a tři různé konce. Porážkou příběh nekončí, jen se změní.'}</p>
+        <button class="seal play" data-story>${on ? 'POKRAČOVAT' : 'ZAČÍT'}</button>
+        ${s ? `<div class="stat"><p><b>Čest</b> ${Math.round(f.honor)} – ${story.honorWord(f.honor)}</p><div class="bar"><i style="width:${f.honor}%"></i></div><p class="small">Pověst: ${story.styleOf(f)} · výhry ${f.wins}, prohry ${f.losses}</p></div>
+        <div class="stat">${['hattori', 'takeda'].map(id => `<p><b>${NAMES[id]}</b> <span class="small">${story.trustWord(f.allies[id].trust)}${f.allies[id].hurt ? ', raněný (−10 životů)' : ''}</span></p><div class="bar"><i style="width:${f.allies[id].trust}%"></i></div>`).join('')}</div>
+        ${f.log.length ? `<h3>Co se stalo</h3><ul class="small">${f.log.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}<button class="shout" data-restart>${sure ? 'Opravdu smazat rozehraný příběh?' : 'Začít příběh od začátku'}</button>` : ''}</div>`;
+    },
     home() {
       const p = store.profile(), r = store.rank(), [n, vs, , icon] = MODES[size];
       return `<div class="mtop"><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
           <div class="who"><b>${esc(p.name || NAMES.velitel)}</b><span>${r.name}</span></div>
           <div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${store.todayLine()}</p></div>
-        <div class="mbot"><button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small>${vs}</small></span><em>změnit ▸</em></button>
+        <div class="mbot">${tale()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small>${vs}</small></span><em>změnit ▸</em></button>
           <button class="seal play" data-play>HRÁT</button>
           <div class="grid"><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
     },
     modes() {
       const soon = (i, n, t) => `<button class="big-mode" disabled><span class="ico">${i}</span><span><b>${n}</b><small>${t}</small></span><em>Brzy</em></button>`;
       return `<div class="sheet mbot">${back('Vyber režim')}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === size ? ' on' : ''}" data-size="${k}"><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join('')}
-        ${soon('📜', 'Příběh', 'Větvené tažení se scénkami mezi bitvami.')}${soon('🧩', 'Minihry', 'Krátký trénink paměti, logiky a znalostí.')}</div>`;
+        <button class="big-mode" data-go="story"><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>${soon('🧩', 'Minihry', 'Krátký trénink paměti, logiky a znalostí.')}</div>`;
     },
     stats() {
       const l = store.battles(), r = store.rank(l);
@@ -62,7 +75,7 @@ export function createMenu({ root, view, start, showSettings, scene }) {
         <h3>Zlepšení</h3><p class="small">Průměr všech bitev od posledního vynulování.</p>${store.CATS.map(box).join('')}<button class="shout" data-reset>${sure ? 'Opravdu začít počítat od nuly?' : 'Vynulovat zlepšení'}</button>
         <h3>Postup</h3><p class="small">Dnešní průměr násobený součtem průměrů z předchozích dnů, dokud řada není přerušená.</p>${store.CATS.map(prog).join('')}
         <h3>Odznaky</h3><div class="badges">${Object.entries(store.BADGES).map(([k, [i, n, t]]) => `<div class="${store.hasBadge(k, l) ? '' : 'off'}"><span>${i}</span><b>${n}</b><small>${t}</small></div>`).join('')}</div>
-        <h3>Poslední bitvy</h3>${l.length ? `<table>${l.slice(-12).reverse().map(b => `<tr><td>${+b.d.slice(8)}. ${+b.d.slice(5, 7)}.</td><td>${b.size} na ${b.size}</td><td>${b.win === null ? '' : b.win ? 'výhra' : 'prohra'}</td><td>P ${pct(b.memory)}</td><td>L ${pct(b.logic)}</td><td>${b.top ? '−50 %' : ''}</td></tr>`).join('')}</table>` : '<p class="small">Zatím žádná.</p>'}</div>`;
+        <h3>Poslední bitvy</h3>${l.length ? `<table>${l.slice(-12).reverse().map(b => `<tr><td>${+b.d.slice(8)}. ${+b.d.slice(5, 7)}.</td><td>${b.story ? '📜 ' : ''}${b.size} na ${b.size}</td><td>${b.win === null ? '' : b.win ? 'výhra' : 'prohra'}</td><td>P ${pct(b.memory)}</td><td>L ${pct(b.logic)}</td><td>${b.top ? '−50 %' : ''}</td></tr>`).join('')}</table>` : '<p class="small">Zatím žádná.</p>'}</div>`;
     },
     editor() {
       const p = store.profile(), l = store.battles(), part = store.PARTS[tab];
@@ -77,7 +90,7 @@ export function createMenu({ root, view, start, showSettings, scene }) {
     },
     data() {
       return `<div class="page">${back('Nastavení')}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
-        <h3>Záloha postupu</h3><p class="small">Výsledky, odznaky a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
+        <h3>Záloha postupu</h3><p class="small">Výsledky, odznaky, příběh a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
         <button class="shout" data-export>⬇ Uložit zálohu (JSON)</button><button class="shout" data-import>⬆ Nahrát zálohu</button><input type="file" id="file" accept=".json,application/json" hidden><p class="small" id="dataNote">${esc(note)}</p></div>`;
     },
   };
@@ -89,7 +102,8 @@ export function createMenu({ root, view, start, showSettings, scene }) {
     root.dataset.last = screen;
     const on = (q, fn) => root.querySelectorAll(q).forEach(b => b.onclick = () => fn(b));
     on('[data-go]', b => { note = ''; api.show(b.dataset.go); });
-    on('[data-play]', () => start(size));
+    on('[data-play]', () => start(size)); on('[data-story]', startStory);
+    on('[data-restart]', () => { if (!sure) { sure = true; return draw(); } sure = false; story.save(null); draw(); });
     on('[data-size]', b => { size = +b.dataset.size; store.saveMode(size); api.show('home'); });
     on('[data-reset]', () => { if (!sure) { sure = true; return draw(); } sure = false; store.resetImprovement(); draw(); });
     on('[data-tab]', b => { tab = b.dataset.tab; view.cam.turn = ['back', 'mon', 'monColor'].includes(tab) ? Math.PI + 0.35 : 0.35; draw(); });

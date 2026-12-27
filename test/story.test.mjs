@@ -1,0 +1,38 @@
+// Příběh bez AI: každá cesta dojde na konec, volby mají následky, stopy se v bitvě vyplní pravdou
+const mem = {}; globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+const S = await import('../src/story.js'), M = await import('../src/memory.js'), P = await import('../src/profile.js');
+const { makeWorld } = await import('../src/terrain.js'), { makeSim, applyPlan, step } = await import('../src/sim.js'), { validatePlan } = await import('../src/plan.js');
+const { MOODS, ROLES, PROPS } = await import('../src/stageset.js'), { CAMPAIGN, ENDINGS } = await import('../src/campaign.js');
+const fail = {}, bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] < 4) console.log(k, ...x); };
+for (const n of [...CAMPAIGN, ...ENDINGS]) { if (!MOODS[n.mood]) bad('nalada', n.title); for (const p of n.props) if (!PROPS[p]) bad('rekvizita', p); for (const p of n.npcs) if (!ROLES[p.role]) bad('role', p); }
+let q = 7; const r = () => (q = (q * 48271) % 2147483647) / 2147483647, ends = {}, twists = {}, stats = {};
+for (let g = 0; g < 80; g++) {
+  let s = S.fresh(), n = 0;
+  while (s.step !== 'done' && n++ < 20) {
+    s.scene = S.readScene(S.localScene(s), s); if (JSON.stringify(S.readScene(s.scene, s)) !== JSON.stringify(s.scene)) bad('scenka-neni-stala', s.scene.title);
+    if (s.scene.ending) { ends[s.scene.ending] = (ends[s.scene.ending] ?? 0) + 1; s.step = 'done'; break; }
+    if (s.scene.clues.length !== 3 || s.scene.decision.options.length < 2) bad('malo-voleb', s.node, s.scene.clues.length);
+    s.found = [Math.floor(r() * 3)]; s.found.push((s.found[0] + 1) % 3);
+    const o = s.scene.decision.options[Math.floor(r() * s.scene.decision.options.length)]; S.decide(s, o); S.save(s);
+    const L = S.load(); if (Object.keys(s.battle).some(k => L.battle[k] !== s.battle[k]) || L.intel.length !== s.intel.length) bad('ulozeni', L.battle, s.battle); s = L;
+    const w = makeWorld(s.battle.seed, { size: s.battle.size }); if (w.theme !== s.battle.theme) bad('krajina', w.theme, s.battle.theme);
+    const sim = makeSim(w); S.applyStory(sim, s); M.scout(sim); S.carryIntel(sim, s); twists[s.battle.twist] = (twists[s.battle.twist] ?? 0) + 1;
+    if (sim.doctrine !== s.battle.doctrine) bad('zamer');
+    const got = sim.startFacts.filter(f => f.cat === 'stopa z příběhu'); if (got.length !== s.intel.length) bad('stopa-chybi', s.intel, got.map(f => f.heard));
+    if (got.some(f => /undefined|null/.test(f.heard + f.text))) bad('text', got);
+    for (const f of got) if (f.points) { const Q = { question: f.q, facts: [f], points: f.points, weight: 1 }; if (M.localGrade(sim, Q, f.text).score < 50) bad('otazka-ze-stopy', f.heard, f.points.map(p => p.label)); }
+    M.localQuestion(sim, [], M.brief(sim, [])); M.scenarioPrompt(sim, [], S.storyContext(s)); S.ownPrompt(s, 'Zapálíme jim stan');
+    if (g < 12) { applyPlan(sim, validatePlan({ units: { all: { steps: [{ type: 'engage', target: 'nearest' }] } } }, w)); for (let t = 0; t < 2400 && !sim.over; t++) step(sim); const k = s.battle.size + ' ' + s.battle.twist; (stats[k] ??= [0, 0])[sim.over === 'win' ? 0 : 1]++; } else sim.over = r() < 0.5 ? 'win' : 'loss';
+    if (!sim.over) sim.over = 'loss';
+    S.battleDone(s, sim); S.scenePrompt(s);
+  }
+  if (s.step !== 'done') bad('nedohrano');
+}
+// AI: neúplné scénky se odmítnou, cizí klíče se nahradí
+const s = S.fresh(), ok = { ...S.localScene(s), theme: 'mars', mood: 'x', props: ['ufo', 'stan'], npcs: [{ id: 'n1', name: 'Jan', role: 'pilot' }] }, A = S.readScene(ok, s);
+if (A.theme !== 'ryze' || A.props.join() !== 'stan' || A.npcs[0].role !== 'rolnik') bad('oprava', A);
+for (const x of [{}, { lines: ok.lines }, { lines: ok.lines, decision: { options: [ok.decision.options[0]] } }]) try { S.readScene(x, s); bad('prijato', x); } catch {}
+for (const x of [null, {}, { v: 1, node: 99, step: 'scene' }, { v: 1, node: 2, step: 'battle' }]) { const c = S.clean(x); if (c && c.step === 'battle') bad('ciste', c); }
+s.honor = 77; S.save(s); const z = P.exportData(); S.save(null); P.importData(z); if (S.load()?.honor !== 77) bad('zaloha');
+console.log('Konce', ends, 'okolnosti', twists, 'bitvy (výhra, prohra)', stats);
+console.log('Selhání:', fail);

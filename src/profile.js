@@ -1,5 +1,6 @@
+import { clean } from './story.js';
 // Uložený postup hráče: vzhled Velitele, výsledky bitev, hodnost, odznaky, grafy a záloha. API klíč sem nepatří.
-const K = { look: 'busido.velitel', battles: 'busido.bitvy', reset: 'busido.zlepseni.od', mode: 'busido.rezim', old: 'busido.pamet', ideas: 'busido.napady' };
+const K = { look: 'busido.velitel', battles: 'busido.bitvy', reset: 'busido.zlepseni.od', mode: 'busido.rezim', old: 'busido.pamet', ideas: 'busido.napady', story: 'busido.pribeh' };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 export const dayOf = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
@@ -94,15 +95,16 @@ export const recentIdeas = () => read(K.ideas, []);
 export const saveIdeas = l => write(K.ideas, [...recentIdeas(), ...l].slice(-24));
 
 // --- záloha ---
-export const exportData = () => JSON.stringify({ hra: 'BUŠIDÓ: Cesta mysli', verze: 1, vytvoreno: new Date().toISOString(), velitel: read(K.look, null), bitvy: battles(), zlepseniOd: read(K.reset, 0), rezim: lastMode() }, null, 1);
+export const exportData = () => JSON.stringify({ hra: 'BUŠIDÓ: Cesta mysli', verze: 1, vytvoreno: new Date().toISOString(), velitel: read(K.look, null), bitvy: battles(), zlepseniOd: read(K.reset, 0), rezim: lastMode(), pribeh: read(K.story, null) }, null, 1);
 export function importData(text) {
   let j;
   try { j = JSON.parse(text); } catch { throw new Error('Soubor není platná záloha (JSON).'); }
   if (!Array.isArray(j?.bitvy)) throw new Error('V souboru chybí výsledky bitev.');
   const num = v => Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : null;
-  const list = j.bitvy.filter(b => /^\d{4}-\d\d-\d\d$/.test(b?.d)).map(b => ({ d: b.d, size: [3, 5, 10].includes(b.size) ? b.size : 3, win: typeof b.win === 'boolean' ? b.win : null, memory: num(b.memory), logic: num(b.logic), top: !!b.top }));
+  const list = j.bitvy.filter(b => /^\d{4}-\d\d-\d\d$/.test(b?.d)).map(b => ({ d: b.d, size: [3, 5, 10].includes(b.size) ? b.size : 3, win: typeof b.win === 'boolean' ? b.win : null, memory: num(b.memory), logic: num(b.logic), top: !!b.top, ...(b.story ? { story: true } : {}) }));
   write(K.battles, list.slice(-1000));
   write(K.reset, Math.max(0, Math.min(list.length, Number(j.zlepseniOd) || 0)));
   if (j.velitel && typeof j.velitel === 'object') { const p = { ...DEFAULT }; for (const k in DEFAULT) if (typeof j.velitel[k] === 'string') p[k] = j.velitel[k].slice(0, 24); write(K.look, p); }
+  const tale = clean(j.pribeh); if (tale) write(K.story, tale);
   return list.length;
 }

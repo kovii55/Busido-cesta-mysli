@@ -13,7 +13,7 @@ export function snapshot(sim, inputType) {
   const r = v => +v.toFixed(1);
   const form = k => { const f = formationIn(sim, k); return f ? { shape: f.shape, order: f.order, spacing: f.spacing, onlyForThisMarch: !!f.temp, leaderAway: awayIn(sim, k) === f.order[0] } : null; };
   const used = SQUADS.map((_, k) => k).filter(k => membersOf(sim, k).some(id => sim.byId[id].hp > 0));
-  const standing = u => u.queue.slice(u.step).map(({ type, feature, point, side, target, until, peace, tail }) => ({ type, feature, point, side, target, until, peace, tail }));
+  const standing = u => u.queue.slice(u.step).map(({ type, feature, point, side, target, until, peace, tail, who, gap }) => ({ type, feature, point, side, target, until, peace, tail, who, gap }));
   return {
     inputType,
     features: sim.world.features.map(({ id, name, type, side, x, z, radius }) => ({ id, name, type, side, x, z, radius })),
@@ -62,6 +62,8 @@ FORMACE
 - Z formace člen odejde jen krokem detach_from_formation ("oddělte se") nebo zrušením. Jiný vlastní úkol člena je odbočka, po ní se vrátí.
 - Rozkaz jen jednomu jmenovanému, i vedoucímu = přidej "solo":["id"]; formace na vedoucího počká. Rozkaz celé formaci dej prvnímu bez "solo".
 - "Hattori ať jde za formací" (není její součástí) = "tail":{"ids":["hattori"],"gap":metry 2 až 10}.
+- "oddíl B ať jde za oddílem A, 6 metrů" nebo "Hattori ať jde za Takedou" (není to formace) = krok {"type":"follow_group","who":"A" nebo "takeda","gap":metry 2 až 12} tomu, kdo jde vzadu (u formace jejímu prvnímu). Je to další krok seznamu, předchozí kroky nech.
+- Kroky form_up a break_up ve standingSteps jsou už domluvené společné kroky, neopisuj je; hra je zachová.
 BEZ BOJE
 - "bez boje", "neútočte", "utečte" = krokům pohybu dej "peace":true a nepoužij engage ani aim_and_fire. Formace jen pro tu cestu patří do "march"; po příchodu se obnoví původní.
 MÍSTA
