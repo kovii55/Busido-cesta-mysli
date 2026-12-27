@@ -79,9 +79,9 @@ export function parseOrder(text, sim) {
     } else if (/oddel/.test(c)) { push(subj, { type: 'detach_from_formation' }); did = true; }
 
     goThere();
-    if (!landmark && /balvan|kryt|skal|za kamen|schovej(te)? se za/.test(c)) { push(subj, { type: 'take_cover', side, feature: type === 'boulder' && (place.q.left || place.q.right || place.q.middle) ? place.feature.id : undefined }); did = true; }
-    else if (/\bker\b|kere|keri|krov|zarost|lecc|leck/.test(c)) {
-      push(subj, { type: 'hide_in_bush', side, feature: type === 'bush' && (place.q.left || place.q.right || place.q.middle) ? place.feature.id : undefined });
+    if (!landmark && /balvan|kryt|skal|za kamen|\bstoh|\bslam|\bzed\b|\bzdi\b|zidk|ruin|trosk|schovej(te)? se za/.test(c)) { push(subj, { type: 'take_cover', side, feature: type === 'boulder' && (place.kind || place.q.left || place.q.right || place.q.middle) ? place.feature.id : undefined }); did = true; }
+    else if (/\bker\b|kere|keri|krov|zarost|bambus|\bhaj(e|i|em|ku)?\b|\btrav|rakos|lecc|leck/.test(c)) {
+      push(subj, { type: 'hide_in_bush', side, feature: type === 'bush' && (place.kind || place.q.left || place.q.right || place.q.middle) ? place.feature.id : undefined });
       push(subj, { type: 'ambush_in_bush' }); did = true;
     }
     if (flanking) {

@@ -1,6 +1,7 @@
 // 3D zobrazení a dvě kamery. Jen čte stav simulace.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { rng, HALF } from './terrain.js';
+import { buildScenery } from './scenery.js';
 import { WEAPONS, seenByTeam } from './sim.js';
 import { markNo } from './planner.js';
 import { NAMES } from './plan.js';
@@ -17,13 +18,16 @@ export function createView(canvas, labelLayer) {
   const scene = new THREE.Scene();
   scene.background = col('#4e3d2b');
   scene.fog = new THREE.Fog('#4e3d2b', 30, 85);
-  scene.add(new THREE.HemisphereLight(0xffe6c4, 0x2a2018, 1.5));
-  const sun = new THREE.DirectionalLight(0xffb37a, 1.3); sun.position.set(-15, 18, 10); scene.add(sun);
+  const hemi = new THREE.HemisphereLight(0xffe6c4, 0x3a2c20, 1.5); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffb37a, 1.3); sun.position.set(-20, 26, 14); scene.add(sun);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+  Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 80 });
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 200);
   const cam = { mode: 'follow', who: 'velitel', dist: 9, want: 9, yaw: 0, pitch: 0.35, topDist: 38, topWant: 38, pan: { x: 0, z: 7 }, plan: { zoom: 1, x: 0, z: 0 } };
   let ground = null, lastSim = null, onTap = null;
   const raycaster = new THREE.Raycaster();
-  let worldGroup = new THREE.Group(), actors = new THREE.Group(), overlay = new THREE.Group(), petals, views = {}, labels = {}, places = [];
+  let worldGroup = new THREE.Group(), actors = new THREE.Group(), overlay = new THREE.Group(), scenery = null, views = {}, labels = {}, places = [];
   let blockers = [];
   scene.add(worldGroup, actors, overlay);
   const fxMeshes = new Map();
@@ -126,6 +130,7 @@ export function createView(canvas, labelLayer) {
       mesh(new THREE.ConeGeometry(0.33, 0.24, 10), dark, 0, 1.73, 0),
       mesh(new THREE.BoxGeometry(0.66, 0.14, 0.3), armor, 0, 1.28, 0));
     root.add(body);
+    body.traverse(o => { if (o.isMesh) o.castShadow = true; });
     actors.add(root);
     const el = document.createElement('div'); el.className = 'label ' + u.team; labelLayer.append(el);
     labels[u.id] = el;
@@ -138,72 +143,12 @@ export function createView(canvas, labelLayer) {
     labelLayer.innerHTML = ''; views = {}; labels = {}; places = []; blockers = [];
     for (const m of fxMeshes.values()) scene.remove(m);
     fxMeshes.clear();
-    const geo = new THREE.PlaneGeometry(52, 52, 156, 156); geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position, colors = [];
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i), y = w.height(x, z);
-      pos.setY(i, y);
-      const c = col('#6e573e').lerp(col('#8a7050'), Math.min(1, Math.max(0, y / 2)));
-      if (y > 2.2) c.lerp(col('#8d8478'), Math.min(1, (y - 2.2) / 2)); // skalnaté vrcholy
-      const band = Math.abs(((y * 2.5 + 100.5) % 1) - 0.5);
-      if (y > 0.12 && band < 0.07) c.multiplyScalar(0.62); // vrstevnice
-      if (y < -0.12) c.set('#43342a');
-      if (Math.abs(x) > HALF || Math.abs(z) > HALF) c.multiplyScalar(0.72);
-      c.multiplyScalar(0.94 + r() * 0.1);
-      colors.push(c.r, c.g, c.b);
-    }
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); geo.computeVertexNormals();
-    ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
-    worldGroup.add(ground);
-    const at = (o, x, z, dy = 0) => { o.position.set(x, w.height(x, z) + dy, z); worldGroup.add(o); return o; };
-    if (w.river) {
-      for (let x = -26; x < 26; x += 0.5) {
-        const a = w.riverZ(x), b = w.riverZ(x + 0.5);
-        const s = mesh(new THREE.BoxGeometry(Math.hypot(0.5, b - a) + 0.05, 0.05, w.river.w * 2), mat('#2f4a52', { transparent: true, opacity: 0.9 }), x + 0.25, -0.27, (a + b) / 2);
-        s.rotation.y = -Math.atan2(b - a, 0.5); worldGroup.add(s);
-      }
-      for (const c of w.crossings) {
-        const zc = w.riverZ(c.x);
-        if (c.type === 'bridge') {
-          for (let dz = -2.8; dz <= 2.81; dz += 0.4) at(inked(mesh(new THREE.BoxGeometry(c.half * 2, 0.1, 0.36), mat('#7a3326'))), c.x, zc + dz, 0.05);
-          for (const sx of [-1, 1]) {
-            for (let dz = -2.8; dz <= 2.81; dz += 0.7) at(mesh(new THREE.BoxGeometry(0.13, 0.75, 0.13), mat('#9e1b24')), c.x + sx * c.half, zc + dz, 0.4);
-            for (let dz = -2.45; dz <= 2.46; dz += 0.7) at(mesh(new THREE.BoxGeometry(0.1, 0.1, 0.75), mat('#9e1b24')), c.x + sx * c.half, zc + dz, 0.72);
-          }
-        } else for (let i = 0; i < 16; i++) at(mesh(new THREE.DodecahedronGeometry(0.22), mat('#8b8073')), c.x + (r() - 0.5) * c.half * 1.8, zc + (r() - 0.5) * 2.8, -0.04);
-      }
-    }
-    for (const f of w.features) {
-      if (f.type === 'boulder') { const b = inked(mesh(new THREE.DodecahedronGeometry(f.radius, 0), mat('#6b625a', { flatShading: true }))); b.scale.y = 0.95; b.rotation.y = r() * 6; at(b, f.x, f.z, f.radius * 0.45); blockers.push({ x: f.x, z: f.z, r: f.radius + 0.2, o: b, min: 0.35 }); }
-      if (f.type === 'bush') for (let i = 0; i < 11; i++) {
-        const a = r() * 6.28, d = Math.sqrt(r()) * f.radius * 0.8, s = 0.35 + r() * 0.3;
-        at(mesh(new THREE.IcosahedronGeometry(s, 0), mat(i % 3 ? '#3f4a2a' : '#56602f', { flatShading: true, transparent: true, opacity: 0.85 })), f.x + Math.cos(a) * d, f.z + Math.sin(a) * d, s * 0.7);
-      }
-      if (f.type === 'torii') {
-        const red = mat('#9e1b24'), t = new THREE.Group();
-        for (const s of [-1.3, 1.3]) t.add(mesh(new THREE.CylinderGeometry(0.17, 0.2, 3.4, 8), red, s, 1.7, 0));
-        t.add(mesh(new THREE.BoxGeometry(3.9, 0.28, 0.4), red, 0, 3.45, 0), mesh(new THREE.BoxGeometry(4.2, 0.14, 0.5), mat('#1d1512'), 0, 3.66, 0), mesh(new THREE.BoxGeometry(3, 0.18, 0.2), red, 0, 2.8, 0));
-        at(t, f.x, f.z);
-        for (const s of [-2.6, 2.6]) {
-          const l = new THREE.Group(), st = mat('#776c60');
-          l.add(mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.8, 6), st, 0, 0.4, 0), mesh(new THREE.BoxGeometry(0.42, 0.34, 0.42), mat('#ffb75a', { emissive: '#a35a18' }), 0, 0.97, 0), mesh(new THREE.ConeGeometry(0.45, 0.28, 4), st, 0, 1.28, 0));
-          at(l, f.x + s, f.z + 1);
-        }
-      }
-    }
-    for (const t of w.trees) {
-      const g = new THREE.Group(), s = t.size, cs = t.red ? ['#9e1b24', '#c82d38'] : ['#e87a96', '#f4a4b8'];
-      g.add(mesh(new THREE.CylinderGeometry(0.13 * s, 0.26 * s, 2.2 * s, 6), mat('#2b1b12'), 0, 1.1 * s, 0));
-      [[0, 2.3, 0, 1.1], [-0.6, 2.75, 0.2, 0.75], [0.55, 2.95, -0.2, 0.65], [0.05, 3.35, 0, 0.5]].forEach(([x, y, z, rad], i) => {
-        const c = mesh(new THREE.IcosahedronGeometry(rad * s, 0), mat(cs[i % 2], { flatShading: true }), x * s, y * s, z * s); c.scale.y = 0.6; g.add(c);
-      });
-      at(g, t.x, t.z);
-      blockers.push({ x: t.x, z: t.z, r: 1.5 * s + 0.4, o: g, min: 0.16 });
-    }
-    const p = new Float32Array(600);
-    for (let i = 0; i < 200; i++) p.set([(r() - 0.5) * 40, r() * 7, (r() - 0.5) * 40], i * 3);
-    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    petals = new THREE.Points(pg, new THREE.PointsMaterial({ color: '#f4a4b8', size: 0.11 })); worldGroup.add(petals);
+    scenery?.dispose();
+    scenery = buildScenery(w, r, worldGroup);
+    ground = scenery.ground; blockers = scenery.blockers;
+    scene.background = scenery.sky; scene.fog.color.set(scenery.fog);
+    hemi.color.set(scenery.light[0]); hemi.intensity = scenery.light[1];
+    sun.color.set(scenery.light[2]); sun.intensity = scenery.light[3];
     for (const u of sim.units) soldier(u);
     for (const f of w.features) if (['bridge', 'ford', 'torii'].includes(f.type)) {
       const el = document.createElement('div'); el.className = 'label place'; el.textContent = f.name; labelLayer.append(el);
@@ -309,6 +254,16 @@ export function createView(canvas, labelLayer) {
     return flag({ point: { x: +clamp(hit.point.x).toFixed(2), z: +clamp(hit.point.z).toFixed(2) } });
   }
 
+  // Když telefon nestíhá, ubere rozlišení a potom stíny
+  let tickNo = 0, slow = 0, quality = location.hash.includes('hq') ? 9 : 2;
+  function adapt(dt) {
+    slow = dt > 0.042 ? slow + dt : Math.max(0, slow - dt * 2);
+    if (slow < 2.5 || quality > 2 || quality <= 0) return;
+    slow = 0; quality--;
+    if (quality === 1) { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); }
+    else sun.castShadow = false;
+  }
+
   const v3 = new THREE.Vector3();
   function frame(sim, dt, briefing = false, planning = null, area = null) {
     lastSim = sim;
@@ -319,7 +274,8 @@ export function createView(canvas, labelLayer) {
     cam.dist += (cam.want - cam.dist) * k; cam.topDist += (cam.topWant - cam.topDist) * k;
     let me = sim.byId[cam.who];
     const first = cam.mode === 'follow' && cam.dist < 0.6, map = cam.mode === 'plan';
-    scene.fog.near = map ? 250 : 30; scene.fog.far = map ? 400 : 85;
+    scene.fog.near = map ? 250 : cam.mode === 'top' ? 60 : 26; scene.fog.far = map ? 400 : cam.mode === 'top' ? 130 : 78;
+    adapt(dt);
     // střed obrazu drží uprostřed volné plochy mezi horní lištou a kartou
     const shift = area ? H / 2 - (area.top + Math.max(area.top + 140, Math.min(H, area.bottom))) / 2 : 0;
     cam.shift = (cam.shift ?? shift) + (shift - (cam.shift ?? shift)) * k;
@@ -334,7 +290,7 @@ export function createView(canvas, labelLayer) {
       } else {
         const d = cam.dist, horiz = Math.cos(cam.pitch) * d;
         const x = me.x - fx * horiz, z = me.z - fz * horiz;
-        camera.position.set(x, Math.max(eye + Math.sin(cam.pitch) * d, h(x, z) + 0.5), z);
+        camera.position.set(x, Math.max(eye + Math.sin(cam.pitch) * d, scenery.visual(x, z) + 0.5), z);
         camera.lookAt(me.x, eye - 0.3, me.z);
       }
     } else if (map) {
@@ -351,10 +307,10 @@ export function createView(canvas, labelLayer) {
     const sx = me.x - camera.position.x, sz = me.z - camera.position.z, l2 = sx * sx + sz * sz || 1;
     for (const b of blockers) {
       const t = ((b.x - camera.position.x) * sx + (b.z - camera.position.z) * sz) / l2;
-      const hides = cam.mode === 'follow' && !first && t > 0 && t < 0.96 && Math.hypot(camera.position.x + sx * t - b.x, camera.position.z + sz * t - b.z) < b.r;
+      const hides = cam.mode === 'follow' && !first && ((t > 0 && t < 0.96 && Math.hypot(camera.position.x + sx * t - b.x, camera.position.z + sz * t - b.z) < b.r) || (b.tall && Math.hypot(me.x - b.x, me.z - b.z) < b.r));
       if (hides !== !!b.faded) {
         b.faded = hides;
-        b.o.traverse(m => { if (!m.material) return; m.material.transparent = hides; m.material.opacity = hides ? b.min : 1; m.material.depthWrite = !hides; m.material.needsUpdate = true; });
+        b.o.traverse(m => { if (!m.material) return; const base = m.material.userData.base ??= { o: m.material.opacity, t: m.material.transparent }; m.material.transparent = hides || base.t; m.material.opacity = hides ? Math.min(b.min, base.o) : base.o; m.material.depthWrite = !hides; m.material.needsUpdate = true; });
       }
     }
     for (const u of sim.units) {
@@ -370,6 +326,7 @@ export function createView(canvas, labelLayer) {
       const visible = !enemy || (map ? seenByTeam(sim, u, briefing) : briefing ? sim.glimpsed.includes(u.id) : !u.hidden);
       v.root.visible = visible && !(first && u === me);
       v.weapon.visible = !enemy || (!briefing && !map);
+      if (v.cone) v.cone.visible = v.weapon.visible; // kužel štítu nesmí prozradit zbraň
       v.root.scale.setScalar(map ? 1.8 : 1);
       const y = h(u.x, u.z);
       v.root.position.set(u.x, y, u.z); v.root.rotation.y = u.face;
@@ -434,11 +391,8 @@ export function createView(canvas, labelLayer) {
       m.scale.setScalar(f.type === 'smoke' ? 1 + age * 1.5 : 0.6); m.material.opacity = f.type === 'smoke' ? 0.7 * (1 - age / 3) : 0.8;
     }
     for (const [key, m] of fxMeshes) if (!live.has(key)) { scene.remove(m); fxMeshes.delete(key); }
-    if (petals) {
-      const a = petals.geometry.attributes.position;
-      for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 0.45; if (y < 0 || Math.hypot(a.getX(i) - camera.position.x, y - camera.position.y, a.getZ(i) - camera.position.z) < 4) y = 7; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(y * 3 + i) * dt * 0.3); }
-      a.needsUpdate = true;
-    }
+    scenery.tick(dt, camera, cam.mode === 'follow');
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = tickNo++ % 3 === 0; // stíny stačí obnovovat každý třetí snímek
     renderer.render(scene, camera);
   }
 

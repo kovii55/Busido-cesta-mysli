@@ -4,6 +4,7 @@ Při pokračování: přiložit celý ZIP (nebo repozitář) a napsat, co upravi
 ## Moduly (src/)
 - terrain.js – generování mapy · nav.js – NavGrid + A* · plan.js – DSL a jeho kontrola
 - sim.js – stepQueue, zbraně, nepřátelé · parser.js – offline čeština · ai.js – Gemini/Gemma/OpenAI
+- scenery.js – vzhled krajiny
 - planner.js – rozkazy z mapy
 - render.js – 3D a kamery · main.js – fáze a UI · index.html – vzhled
 Sestavení: `npm i && node build.mjs` → dist/index.html · Test: `node test/sim.test.mjs`
@@ -51,13 +52,20 @@ Kolečko vybírá formaci jen bez označených; rozkaz celé formaci ≠ rozkaz 
 vrátí); tlačítko „Zrušit označení“; k formaci lze přidat bojovníka (tvar = stane se členem, bez tvaru jde za ní
 s nastavitelným odstupem 2–10 m).
 
-## Zbývá z fáze 1
-1. Ověřit Gemini/Gemma se skutečným klíčem a doladit prompt
-2. Paměťové otázky v lichých pauzách, klasické pauzy v sudých, jednorázový pokřik
-3. Bodování, localStorage, oba grafy (vč. -50 % za pohled shora)
-4. Reakce (reactions[]) – zatím se ukládají, ale nevykonávají; brnění; chytřejší nepřátelské doktríny
-5. Zpravodajství ve snapshotu (co hráč opravdu viděl); plánované trasy přesněji podle A*
-6. Ikona a manifest pro „přidat na plochu“
+## Verze 1.0
+- Psát / Klikat na mapě / Bez boje na místo: každý režim má vlastní koncept, potvrzením platí jen aktivní; výbava v 1. kole ve všech.
+- Klín: první úder má čelo (`waitsForLead` v sim.js); ostatní dřív jen po zásahu, střelci smějí pálit při obraně.
+- AI (ai.js): nová šablona se všemi taktikami (solo, tail, march, reakce, rozestupy), snapshot jen s tím, co hráč ví,
+  `extractAndRepairJson`, opakování při 5xx/síti, záložní model i při nepoužitelném plánu, vlastní endpoint, skóre AI v 🧠
+  (zatím se nezapočítává). Reakce `{when, do}` se vykonávají. Test bez sítě: `node test/ai.test.mjs`
+- Terén: scenery.js (textury, voda, stíny, obzor), 5 krajin (THEMES), tvary kopců dome/mesa/ridge, druhy úkrytů
+  bamboo/grass a krytů hay/ruin (jména v places.js). `#mapa=123` v adrese otevře konkrétní bojiště, `#hq` vypne úsporný režim.
+
+## Další krok (přání hráče, „můžeš později“)
+1. 10 bojovníků na každé straně (dnes je trojice natvrdo v ALLIES, HUD, barvách, AI šabloně), víc formací a zbraní, stejné zbraně vícekrát
+2. Zapamatovávání: návrh od Gemini = liché pauzy paměťová otázka se 4 možnostmi z telemetrie, sudé jen Velitel, pokřik 2× za bitvu,
+   bodování Logika/Paměť, −50 % za pohled shora, grafy v localStorage. Hráč se ještě přesně nerozhodl – předem se domluvit.
+3. Ověřit Gemini/Gemma se skutečným klíčem; brnění; chytřejší nepřátelské doktríny; ikona a manifest na plochu
 
 ## Známé meze
 Keř + obchvat: offline parser rozumí běžným obratům, ne libovolné větě.

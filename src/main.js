@@ -284,5 +284,5 @@ function loop(now) {
     { top: $('hud').offsetHeight, bottom: $('card').getBoundingClientRect().top });
   requestAnimationFrame(loop);
 }
-newBattle();
+newBattle(+(/mapa=(\d+)/.exec(location.hash)?.[1] ?? 0) || undefined); // #mapa=123 otevře konkrétní bojiště
 requestAnimationFrame(loop);

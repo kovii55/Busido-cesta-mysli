@@ -12,9 +12,20 @@ export function rng(seed) {
   };
 }
 
+// Krajiny: vzhled a to, co v nich roste a stojí (druh keře = léčka, druh balvanu = kryt)
+export const THEMES = {
+  sakura: { label: 'Sakurový soumrak', bushes: ['bush'], rocks: ['rock'] },
+  podzim: { label: 'Javorový podzim', bushes: ['grass', 'bush'], rocks: ['rock', 'ruin'] },
+  zima: { label: 'Zasněžený kraj', bushes: ['bush'], rocks: ['rock'] },
+  bambus: { label: 'Bambusové údolí', bushes: ['bamboo', 'bush'], rocks: ['rock', 'ruin'] },
+  ryze: { label: 'Zlatá pole', bushes: ['grass'], rocks: ['hay', 'rock'] },
+};
+
 export function makeWorld(seed = Date.now()) {
   const r = rng(seed);
   const between = (a, b) => a + r() * (b - a);
+  const look = rng(seed + 101), themeKeys = Object.keys(THEMES);
+  const theme = themeKeys[Math.floor(look() * themeKeys.length)], style = THEMES[theme];
   const hasRiver = r() < 0.65;
   const mountain = r() < 0.4;
   const biome = mountain ? (hasRiver ? 'Horská řeka' : 'Hornatý kraj')
@@ -23,7 +34,11 @@ export function makeWorld(seed = Date.now()) {
   const hillCount = mountain ? 6 : biome === 'Kamenitá pláň' ? 2 : 4;
   for (let i = 0; i < hillCount; i++) {
     const h = mountain ? between(2.6, 5) : between(0.7, biome === 'Kopce a údolí' ? 2.4 : 1.5);
-    hills.push({ x: between(-17, 17), z: (i % 2 ? 1 : -1) * between(mountain ? 7 : 5, 18), h, s: between(mountain ? 4.2 : 3.5, 6) });
+    const hill = { x: between(-17, 17), z: (i % 2 ? 1 : -1) * between(mountain ? 7 : 5, 18), h, s: between(mountain ? 4.2 : 3.5, 6), shape: 'dome', a: look() * Math.PI };
+    const kind = look(); // stolová hora s rovným vrškem, dlouhý hřeben, nebo oblý kopec
+    if (kind < 0.3) { hill.shape = 'mesa'; hill.h = Math.min(h, 2.3); }
+    else if (kind < 0.55) { hill.shape = 'ridge'; hill.h = Math.min(h, 2.8); }
+    hills.push(hill);
   }
   const river = hasRiver ? { amp: between(1, 2.5), f: between(0.15, 0.28), p: between(0, 6.28), w: 1.5 } : null;
   const riverZ = x => river ? river.amp * Math.sin(x * river.f + river.p) : 0;
@@ -43,6 +58,8 @@ export function makeWorld(seed = Date.now()) {
     const key = `${type}_${side}`;
     counters[key] = (counters[key] || 0) + 1;
     const f = { id: `${key}_${counters[key]}`, type, side, x: +x.toFixed(2), z: +z.toFixed(2), radius: +radius.toFixed(2) };
+    if (type === 'bush') f.kind = style.bushes[Math.floor(look() * style.bushes.length)];
+    if (type === 'boulder') f.kind = look() < 0.5 ? style.rocks[0] : style.rocks.at(-1);
     features.push(f);
     return f;
   };
@@ -60,8 +77,9 @@ export function makeWorld(seed = Date.now()) {
   for (const s of [1, -1]) {
     for (const bx of [-6, 0, 6]) add('boulder', bx + between(-1.5, 1.5), s * between(7.2, 9.2), between(1.15, 1.5));
   }
-  scatter('bush', 3, -12, 12, 4, 13, 1.1, 1.5);
-  scatter('bush', 3, -12, 12, -13, -4, 1.1, 1.5);
+  const wide = style.bushes[0] === 'bush' ? 0 : 0.5; // háje a vysoká tráva jsou rozlehlejší
+  scatter('bush', 3, -12, 12, 4, 13, 1.1, 1.5 + wide);
+  scatter('bush', 3, -12, 12, -13, -4, 1.1, 1.5 + wide);
   const gateRoll = r();
   for (const gx of gateRoll < 0.3 ? [0] : gateRoll < 0.75 ? [-10, 10] : [-12, 0, 12]) add('torii', gx + between(-1.5, 1.5), between(-17, -14), 1.5);
   scatter('boulder', 3, -17, 17, -17, 17, 0.8, 1.2);
@@ -88,7 +106,12 @@ export function makeWorld(seed = Date.now()) {
 
   const baseH = (x, z) => {
     let y = 0;
-    for (const h of hills) y += h.h * Math.exp(-((x - h.x) ** 2 + (z - h.z) ** 2) / (h.s * h.s * 0.6));
+    for (const h of hills) {
+      const dx = x - h.x, dz = z - h.z;
+      if (h.shape === 'mesa') { const k = Math.max(0, Math.min(1, (h.s * 1.15 - Math.hypot(dx, dz)) / (h.s * 0.65))); y += h.h * k * k * (3 - 2 * k); }
+      else if (h.shape === 'ridge') { const u = (dx * Math.cos(h.a) + dz * Math.sin(h.a)) / 1.7, v = (dz * Math.cos(h.a) - dx * Math.sin(h.a)) / 0.75; y += h.h * Math.exp(-(u * u + v * v) / (h.s * h.s * 0.6)); }
+      else y += h.h * Math.exp(-(dx * dx + dz * dz) / (h.s * h.s * 0.6));
+    }
     return y;
   };
   const height = (x, z) => {
@@ -107,7 +130,18 @@ export function makeWorld(seed = Date.now()) {
     return y;
   };
   nameFeatures(features);
-  return { seed, biome, mountain, hills, river, riverZ, crossings, features, trees, solids, height };
+  // Cesty z našeho tábora přes nejbližší přechod k branám (jen vzhled)
+  const roads = features.filter(f => f.type === 'torii').map(g => {
+    const c = [...crossings].sort((a, b) => Math.abs(a.x - g.x) - Math.abs(b.x - g.x))[0];
+    const mid = c ? [[c.x, riverZ(c.x) + 3.5], [c.x, riverZ(c.x) - 3.5]] : [[g.x * 0.5 + (look() - 0.5) * 5, 1]];
+    const raw = [[0, 26], [0, 13], ...mid, [g.x, g.z + 2], [g.x, g.z - 12]], pts = [];
+    for (let i = 1; i < raw.length; i++) for (let k = 0; k < 6; k++) { // oblé zatáčky (Catmull–Rom)
+      const [p0, p1, p2, p3] = [raw[Math.max(0, i - 2)], raw[i - 1], raw[i], raw[Math.min(raw.length - 1, i + 1)]], t = k / 6;
+      pts.push([0, 1].map(d => 0.5 * (2 * p1[d] + (p2[d] - p0[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t * t + (3 * p1[d] - p0[d] - 3 * p2[d] + p3[d]) * t * t * t)));
+    }
+    return [...pts, raw.at(-1)];
+  });
+  return { seed, theme, roads, biome: `${style.label} – ${biome.toLowerCase()}`, mountain, hills, river, riverZ, crossings, features, trees, solids, height };
 }
 
 export const BODY = 0.3, RAIL_HALF = 2.8;
