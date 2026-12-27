@@ -46,6 +46,11 @@ po splnění se vrací; u krytu, keře a „drž“ čeká na místě do nového
 Na mapě kolečko kolem formace (ťuknutí dovnitř = celá, na člověka = jen on). Rozkaz formaci (i kryt, keř a další
 trasa) plní všichni spolu: kryjí se u stejného balvanu, vedoucí počká, znovu se seřadí a jdou. Test: `node test/together.test.mjs`
 
+## Verze 0.9
+Kolečko vybírá formaci jen bez označených; rozkaz celé formaci ≠ rozkaz samotnému vedoucímu (formace počká, on se
+vrátí); tlačítko „Zrušit označení“; k formaci lze přidat bojovníka (tvar = stane se členem, bez tvaru jde za ní
+s nastavitelným odstupem 2–10 m).
+
 ## Zbývá z fáze 1
 1. Ověřit Gemini/Gemma se skutečným klíčem a doladit prompt
 2. Paměťové otázky v lichých pauzách, klasické pauzy v sudých, jednorázový pokřik

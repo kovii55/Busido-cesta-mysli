@@ -24,7 +24,7 @@ export function parseOrder(text, sim) {
   let subj = living.slice(), mentioned = new Set();
 
   const form = parseFormation(t.replace(PEACE, ' '), living, spear);
-  const quiet = new Set();
+  const quiet = new Set(), byName = new Set();
   for (let c of clauses) {
     const calm = c.search(PEACE) >= 0;
     c = c.replace(PEACE, ' ');
@@ -39,6 +39,7 @@ export function parseOrder(text, sim) {
         named.push(...(others.length ? others : living));
       }
     }
+    if (!/\b(vsichni|vsem|spolecne|cely tym|tym|formac\w*)\b/.test(c)) named.forEach(id => byName.add(id));
     const formationTail = /za nim|za kopim|ve formaci|formac|prvni/.test(c);
     if (named.length && !(formationTail && subj.length === living.length)) subj = [...new Set(named)].filter(id => living.includes(id));
     if (!subj.length) continue;
@@ -122,7 +123,8 @@ export function parseOrder(text, sim) {
   // formace vyslovená u pochodu bez boje platí jen pro tu cestu
   if (quiet.size && form && form !== 'none') return { summary: 'Offline výklad rozkazu', units, notes, formation: null, march: form, quiet: [...quiet], ask };
   if (!form && !Object.keys(units).length && !ask.length) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
-  return { summary: 'Offline výklad rozkazu', units, notes, formation: form, quiet: [...quiet], ask };
+  return { summary: 'Offline výklad rozkazu', units, notes, formation: form, quiet: [...quiet], ask,
+    solo: !form && byName.size < living.length ? [...byName] : [] };
 }
 
 // „Seřaďte se za sebou, Takeda první, Hattori druhý a já třetí“

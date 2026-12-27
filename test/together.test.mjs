@@ -35,6 +35,31 @@ for (let seed = 1; seed <= 100; seed++) {
   applyPlan(sim, validatePlan({ units: {}, formation: { shape: 'column', order: ids } }, world));
   const d = P.newDraft();
   P.tap(sim, d, { unit: 'hattori' }); if (d.sel.join() !== 'hattori') bad('jeden');
-  if (P.formationCircle(sim, d)) { P.tap(sim, d, { formation: true, point: { x: 0, z: 0 } }); if (d.sel.join() !== ids.join() || Object.keys(d.units).length) bad('kolecko'); }
+  if (P.formationCircle(sim, d)) { P.action(sim, d, 'deselect'); P.tap(sim, d, { formation: true, point: { x: 0, z: 0 } }); if (d.sel.join() !== ids.join() || Object.keys(d.units).length) bad('kolecko'); }
+}
+for (let seed = 1; seed <= 100; seed++) {
+  const world = makeWorld(seed), plan = d => validatePlan(P.buildPlan(d), world);
+  const form = () => { const sim = makeSim(world); applyPlan(sim, validatePlan({ units: {}, formation: { shape: 'column', order: ['velitel', 'hattori'] } }, world)); go(sim, 8); return sim; };
+  // vedoucí sám: ostatní stojí, on dojde a vrátí se
+  let sim = form(), d = P.newDraft();
+  const goal = { x: sim.byId.velitel.x > 0 ? -9 : 9, z: 14 }, stay = { x: sim.byId.hattori.x, z: sim.byId.hattori.z };
+  P.tap(sim, d, { unit: 'velitel' }); P.tap(sim, d, { point: goal }); applyPlan(sim, plan(d));
+  let there = false, moved = 0;
+  for (let t = 0; t < 60; t += 0.25) { go(sim, 0.25); there ||= d2(sim.byId.velitel, goal) < 2.5; if (sim.away) moved = Math.max(moved, d2(sim.byId.hattori, stay)); }
+  if (!there) bad('vedouci-nedosel');
+  if (moved > 1.5) bad('formace-sla-za-nim');
+  if (sim.away || d2(sim.byId.velitel, sim.byId.hattori) > 5) bad('nevratil');
+  // formace + třetí: bez tvaru jde za ní, s tvarem se přidá
+  sim = form(); d = P.newDraft();
+  P.tap(sim, d, { formation: true, point: goal }); P.tap(sim, d, { unit: 'takeda' });
+  if (d.sel.join() !== 'velitel,hattori,takeda') bad('pridat');
+  P.action(sim, d, 'gapmore'); P.action(sim, d, 'gapmore'); P.tap(sim, d, { point: goal }); applyPlan(sim, plan(d)); go(sim, 45);
+  const rear = d2(sim.byId.takeda, sim.byId.hattori);
+  if (sim.formation?.order.join() !== 'velitel,hattori' || rear < 2.5 || rear > 9) bad('za-formaci');
+  d = P.newDraft(); P.selectAll(sim, d); P.action(sim, d, 'deselect'); if (d.sel.length) bad('zrusit');
+  P.tap(sim, d, { unit: 'takeda' }); P.tap(sim, d, { formation: true, point: stay }); if (d.sel.join() !== 'takeda' || !d.units.takeda) bad('poslat-k-formaci');
+  sim = form(); d = P.newDraft();
+  P.tap(sim, d, { formation: true, point: goal }); P.tap(sim, d, { unit: 'takeda' }); P.action(sim, d, 'wedge'); applyPlan(sim, plan(d));
+  if (sim.formation?.order.join() !== 'velitel,hattori,takeda') bad('pripojit');
 }
 console.log('Selhání (100 map):', fail);
