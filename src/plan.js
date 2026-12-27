@@ -6,41 +6,64 @@ export const EVENTS = ['arrived', 'after_seconds', 'all_allies_in_position', 'en
 export const ALLIES = ['velitel', 'hattori', 'takeda'];
 export const NAMES = { velitel: 'Velitel', hattori: 'Hattori', takeda: 'Takeda' };
 
+function cleanStep(s, id, world, featureIds, warnings) {
+  const type = s?.type ?? s?.action;
+  if (!ACTIONS.includes(type)) { warnings.push(`${NAMES[id]}: neznámá akce „${type}“`); return null; }
+  const step = { ...s, type };
+  delete step.action;
+  if (step.peace) step.peace = true; else delete step.peace;
+  if (step.leader) step.leader = allyId(step.leader) ?? step.leader;
+  if (step.ally) step.ally = allyId(step.ally) ?? 'velitel';
+  if (step.feature && !featureIds.has(step.feature)) { // AI občas pošle jméno místo id
+    const byName = world.features.find(f => plain(f.name ?? '') === plain(step.feature));
+    if (byName) step.feature = byName.id;
+  }
+  if (step.point && !(Number.isFinite(step.point.x) && Number.isFinite(step.point.z))) delete step.point;
+  if (typeof step.until === 'string') step.until = { event: step.until };
+  if (step.when && !step.until) step.until = typeof step.when === 'string' ? { event: step.when } : step.when;
+  if (step.until && !EVENTS.includes(step.until.event)) { warnings.push(`${NAMES[id]}: neznámý spouštěč „${step.until.event}“`); delete step.until; }
+  if (type === 'wait_until' && !step.until) return null;
+  if (step.feature && !featureIds.has(step.feature)) { warnings.push(`${NAMES[id]}: terénní prvek „${step.feature}“ neexistuje, vybírám nejbližší`); delete step.feature; }
+  if (type === 'formation_follow' && (!ALLIES.includes(step.leader) || step.leader === id)) { warnings.push(`${NAMES[id]}: formace bez platného vůdce`); return null; }
+  return step;
+}
+
 // Vrátí čistý plán; neznámé věci zahodí a zapíše do warnings.
 export function validatePlan(raw, world) {
   const warnings = [];
   const units = {};
   const featureIds = new Set(world.features.map(f => f.id));
+  // AI někdy vrátí „plans“, seznam místo objektu nebo jména s velkým písmenem
+  const src = raw?.units ?? raw?.plans ?? raw ?? {}, given = {};
+  for (const [k, v] of Array.isArray(src) ? src.map(o => [o?.id ?? o?.unit ?? '', o]) : Object.entries(src)) { const id = ['velitel', 'hattori', 'takeda'].includes(plain(k)) ? plain(k) : null; if (id) given[id] ??= v; }
   for (const id of ALLIES) {
-    const u = raw?.units?.[id] ?? raw?.[id];
+    const u = given[id];
     if (!u) continue;
     const list = Array.isArray(u) ? u : u.steps ?? u.stepQueue;
     if (!Array.isArray(list)) continue;
-    const steps = [];
-    for (const s of list.slice(0, 10)) {
-      if (!ACTIONS.includes(s?.type)) { warnings.push(`${NAMES[id]}: neznámá akce „${s?.type}“`); continue; }
-      const step = { ...s };
-      if (step.peace) step.peace = true; else delete step.peace;
-      if (step.leader) step.leader = allyId(step.leader) ?? step.leader;
-      if (step.feature && !featureIds.has(step.feature)) { // AI občas pošle jméno místo id
-        const byName = world.features.find(f => plain(f.name ?? '') === plain(step.feature));
-        if (byName) step.feature = byName.id;
-      }
-      if (step.point && !(Number.isFinite(step.point.x) && Number.isFinite(step.point.z))) delete step.point;
-      if (typeof step.until === 'string') step.until = { event: step.until };
-      if (step.when && !step.until) step.until = typeof step.when === 'string' ? { event: step.when } : step.when;
-      if (step.until && !EVENTS.includes(step.until.event)) { warnings.push(`${NAMES[id]}: neznámý spouštěč „${step.until.event}“`); delete step.until; }
-      if (step.type === 'wait_until' && !step.until) continue;
-      if (step.feature && !featureIds.has(step.feature)) { warnings.push(`${NAMES[id]}: terénní prvek „${step.feature}“ neexistuje, vybírám nejbližší`); delete step.feature; }
-      if (step.type === 'formation_follow' && (!ALLIES.includes(step.leader) || step.leader === id)) { warnings.push(`${NAMES[id]}: formace bez platného vůdce`); continue; }
-      steps.push(step);
-    }
-    if (steps.length) units[id] = { steps, reactions: Array.isArray(u.reactions) ? u.reactions.slice(0, 4) : [] };
+    const steps = list.slice(0, 10).map(s => cleanStep(s, id, world, featureIds, warnings)).filter(Boolean);
+    // reakce: {when: událost, do: krok}
+    const reactions = (Array.isArray(u.reactions) ? u.reactions : []).slice(0, 4).map(r => {
+      let when = r?.when ?? r?.trigger ?? r?.event, todo = r?.do ?? r?.then ?? r?.action;
+      if (typeof when === 'string') when = { event: when, value: r.value };
+      if (typeof todo === 'string') todo = { type: todo };
+      const step = EVENTS.includes(when?.event) && todo && cleanStep(todo, id, world, featureIds, warnings);
+      if (!step || step.type === 'wait_until') { warnings.push(`${NAMES[id]}: nesrozumitelná reakce`); return null; }
+      return { when, do: step };
+    }).filter(Boolean);
+    if (steps.length) units[id] = { steps, reactions };
   }
   const m = raw?.march, order = Array.isArray(m?.order) ? [...new Set(m.order.map(allyId).filter(Boolean))] : [];
   const march = m && typeof m === 'object' ? { shape: m.shape === 'triangle' ? 'wedge' : SHAPES.includes(m.shape) ? m.shape : undefined, order, spacing: m.spacing } : undefined;
-  return { summary: String(raw?.summary ?? ''), units, warnings, formation: readFormation(raw, units), march, solo: Array.isArray(raw?.solo) ? raw.solo.filter(id => ALLIES.includes(id)) : [],
-    tail: Array.isArray(raw?.tail?.ids) ? { ids: raw.tail.ids.map(allyId).filter(Boolean), gap: Number(raw.tail.gap) || 3 } : undefined };
+  return { summary: String(raw?.summary ?? ''), units, warnings, formation: readFormation(raw, units), march, solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
+    tail: Array.isArray(raw?.tail?.ids) ? { ids: raw.tail.ids.map(allyId).filter(Boolean), gap: Number(raw.tail.gap) || 3 } : undefined,
+    scores: readScores(raw) };
+}
+
+function readScores(raw) {
+  const one = k => Number.isFinite(raw?.[k + 'Score']) ? { value: Math.round(Math.max(0, Math.min(100, raw[k + 'Score']))), why: String(raw[k + 'Reason'] ?? '') } : null;
+  const logic = one('logic'), memory = one('memory');
+  return logic || memory ? { logic, memory } : undefined;
 }
 
 const SHAPES = ['column', 'line', 'wedge'];

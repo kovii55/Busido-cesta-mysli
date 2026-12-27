@@ -7,6 +7,8 @@ const SHAPE = { wedge: 'klín ▲', column: 'zástup', line: 'řada' };
 const living = sim => ALLIES.filter(id => sim.byId[id].hp > 0);
 
 export const newDraft = () => ({ units: {}, formation: undefined, march: undefined, quiet: false, command: null, gap: 3, tail: undefined, sel: [], used: false, msg: '' });
+// samostatný režim „Bez boje na místo“
+export function quietDraft(sim) { const d = { ...newDraft(), only: true }; action(sim, d, 'quiet'); return d; }
 export const formationOf = (sim, d) => d.formation === undefined ? sim.formation : d.formation === 'none' ? null : d.formation;
 export const buildPlan = d => ({ units: Object.fromEntries(Object.entries(d.units).map(([id, steps]) => [id, { steps }])), formation: d.formation,
   solo: Object.keys(d.units).filter(id => id !== d.command && !d.detached?.includes(id)),
@@ -144,7 +146,7 @@ export function action(sim, d, name) {
   else if (name === 'undo') {
     for (const id of d.sel) { d.units[id]?.pop(); if (!d.units[id]?.length) delete d.units[id]; }
     d.msg = 'Poslední pokyn vybraných zrušen.';
-  } else if (name === 'reset') Object.assign(d, newDraft(), { msg: 'Vše smazáno, platí dosavadní rozkazy.' });
+  } else if (name === 'reset') Object.assign(d, newDraft(), { detached: undefined, quiet: !!d.only, msg: 'Vše smazáno, platí dosavadní rozkazy.' });
   else if (['wedge', 'column', 'line'].includes(name)) {
     const ids = d.sel.length >= 2 && (!d.used || !f || whole(f, d.sel)) ? d.sel : f?.order ?? d.sel;
     if (ids.length < 2) { d.msg = 'Vyber aspoň dva bojovníky v pořadí, v jakém mají jít.'; return; }
@@ -229,9 +231,9 @@ export function cardHtml(sim, d, first) {
     return `<button data-pick="${id}" class="u-${id}${i >= 0 ? ' on' : ''}">${i >= 0 && d.sel.length > 1 ? `<b>${i + 1}.</b> ` : ''}${NAMES[id]}</button>`;
   };
   const b = (a, t) => `<button data-act="${a}">${t}</button>`;
-  return `<div class="chips">${living(sim).map(chip).join('')}<button data-all>Všichni</button><button data-act="quiet" class="${d.quiet ? 'on' : ''}">🏃 Bez boje</button></div>
+  return `<div class="chips">${living(sim).map(chip).join('')}<button data-all>Všichni</button>${d.only ? '' : `<button data-act="quiet" class="${d.quiet ? 'on' : ''}">🏃 Další pokyn bez boje</button>`}</div>
     <p class="small hint">${d.msg || 'Vyber bojovníka (víc = v pořadí formace) a ťukni na zem, místo nebo nepřítele. Více ťuknutí = trasa.'}</p>
-    <div class="chips">${b('attack', '⚔ Útok')}${b('hold', '✋ Drž')}${b('wait', '⏳ Čekat na výstřel')}${b('undo', '↶ Zpět')}${b('reset', '🗑 Smazat')}${d.sel.length ? b('deselect', '✕ Zrušit označení') : ''}</div>
+    <div class="chips">${d.only ? '' : b('attack', '⚔ Útok') + b('hold', '✋ Drž') + b('wait', '⏳ Čekat na výstřel')}${b('undo', '↶ Zpět')}${b('reset', '🗑 Smazat')}${d.sel.length ? b('deselect', '✕ Zrušit označení') : ''}</div>
     <div class="chips">${b('wedge', '▲ Klín')}${b('column', '⋮ Zástup')}${b('line', '⋯ Řada')}${f || d.quiet ? `${b('tighter', '− blíž')}${b('wider', '+ dál')}${d.quiet ? '' : b('detach', 'Oddělit') + b('disband', 'Rozpustit')}` : ''}</div>
     ${tailOf(sim, d).length || (whole(f, d.sel) && d.sel.length > f.order.length) ? `<div class="chips"><span class="small">Odstup za formací: ${d.gap} m</span>${b('gapless', '− blíž')}${b('gapmore', '+ dál')}</div>` : ''}
     <ul class="small">${describe(sim, d).map(t => `<li>${t}</li>`).join('')}</ul>
