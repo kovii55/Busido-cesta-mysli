@@ -37,7 +37,10 @@ spolubojovníka opraveno. Testy: `node test/order.test.mjs`, `node test/planner.
 Přesun bez boje (mapa i psaní) s dočasnou formací a obnovou té předchozí; popis zbraní (🗡); kamera drží sledovaného
 uprostřed volné plochy a překážky před ním zprůhlední; kryt na jihu / odvráceně od viděných střelců;
 vedoucí jde při řazení ostatním naproti. Test: `node test/escape.test.mjs`
-Rozhodnutí: kdo sám odejde z formace bez boje, zůstane v cíli (nevrací se za vedoucím).
+
+## Verze 0.7
+Přání hráče: z formace vede jen „Oddělit“/„oddělte se“ nebo rozpuštění. Samostatný úkol člena (i bez boje) je odbočka,
+po splnění se vrací; u krytu, keře a „drž“ čeká na místě do nového rozkazu velitele formace.
 
 ## Zbývá z fáze 1
 1. Ověřit Gemini/Gemma se skutečným klíčem a doladit prompt

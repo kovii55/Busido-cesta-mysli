@@ -127,19 +127,32 @@ const resetUnit = (u, queue, reactions = []) => {
   u.step = 0; u.stepT = 0; u.path = []; u.goal = null; u.waiting = false; u.crouch = false; u.route = null; u.spot = null; u.lockId = null; u.foe = null;
 };
 const TRAVEL = ['move_to', 'retreat_to', 'flank'];
+// Vlastní úkol člena formace je jen odbočka: po splnění se vrací. Z formace vede jen oddělení nebo rozpuštění.
+const detaches = steps => steps?.some(s => s.type === 'detach_from_formation');
+function excursion(steps, leader) {
+  const own = steps.filter(s => s.type !== 'formation_follow').map(s => ({ ...s }));
+  // kryt a keř znamenají „zůstaň tam“, dokud formace nedostane nový rozkaz
+  if (['take_cover', 'hide_in_bush'].includes(own.at(-1)?.type)) own.push({ type: 'hold_position' });
+  return [...own, { type: 'formation_follow', leader }];
+}
 
-// Konec pochodu bez boje: dočasná formace zmizí a vrátí se to, co platilo před ním
+// Konec pochodu bez boje: dočasná formace zmizí a všichni se vrátí do té, která platila před ním
 export function endMarch(sim) {
   const m = sim.march;
   if (!m) return;
   sim.march = null; sim.muster = null;
-  const ids = m.ids.filter(id => sim.byId[id].hp > 0);
-  const order = (m.restore?.order ?? []).filter(id => ids.includes(id));
-  sim.formation = order.length > 1 ? { ...m.restore, order } : null;
-  // obnovená formace se seřadí v cíli (její velitel tam ještě dojde), ne o kus zpátky
-  for (const id of ids) resetUnit(sim.byId[id], sim.formation && order.indexOf(id) > 0 ? [{ type: 'formation_follow', leader: order[0] }]
-    : [...(sim.formation && m.goal ? [{ type: 'move_to', point: m.goal, peace: true }] : []), { type: 'hold_position' }]);
-  if (sim.formation) { startTrail(sim, sim.byId[order[0]], []); sim.formUp = 0; }
+  const marched = id => m.ids.includes(id);
+  const order = (m.restore?.order ?? []).filter(id => sim.byId[id].hp > 0);
+  const formed = order.length > 1;
+  sim.formation = formed ? { ...m.restore, order } : null;
+  if (formed) {
+    const [head, ...rest] = order;
+    // šel-li velitel formace taky, seřadí se v cíli; jinak se ostatní vrátí za ním
+    if (marched(head)) resetUnit(sim.byId[head], [...(m.goal ? [{ type: 'move_to', point: m.goal, peace: true }] : []), { type: 'hold_position' }]);
+    for (const id of rest) resetUnit(sim.byId[id], [{ type: 'formation_follow', leader: head }]);
+    if (marched(head)) { startTrail(sim, sim.byId[head], []); sim.formUp = 0; }
+  }
+  for (const id of m.ids) if (sim.byId[id].hp > 0 && !order.includes(id)) resetUnit(sim.byId[id], [{ type: 'hold_position' }]);
 }
 
 // Víc bojovníků se stejným cílem bez boje utvoří na tu cestu vlastní formaci
@@ -173,9 +186,14 @@ export function applyPlan(sim, plan) {
     if (plan.formation || plan.march || (sim.formation && plan.units[sim.formation.order[0]])) endMarch(sim);
     else sim.march.ids = sim.march.ids.filter(id => !plan.units[id]);
   }
-  const old = sim.formation;
+  let old = sim.formation;
   const next = {};
   for (const id of alive) if (plan.units[id]) next[id] = plan.units[id].steps.map(s => ({ ...s }));
+  if (old && detaches(next[old.order[0]])) { // oddělí-li se velitel formace, vede další v pořadí
+    const [gone, ...rest] = old.order;
+    old = sim.formation = rest.length > 1 ? { ...old, order: rest } : null;
+    for (const id of rest) if (!next[id]) resetUnit(sim.byId[id], [old && id !== rest[0] ? { type: 'formation_follow', leader: rest[0] } : { type: 'hold_position' }]);
+  }
   const quiet = id => next[id]?.some(s => s.peace);
   // vyrazí-li bez boje velitel formace, jde s ním celá
   const head = old?.order[0];
@@ -207,6 +225,7 @@ export function applyPlan(sim, plan) {
     if (!next[leader] && old?.order[0] === leader) lead = sim.byId[leader].queue.slice(sim.byId[leader].step).filter(s => s.type !== 'formation_follow').map(s => ({ ...s }));
     for (const id of rest) {
       const mine = next[id] ?? [];
+      if (plan.solo?.includes(id) && mine.length) { next[id] = excursion(mine, leader); continue; }
       // přípravné kroky (kryt, čekání) zůstanou, pohyb a útok nahradí následování
       const before = mine.findIndex(s => ['formation_follow', 'engage', 'move_to'].includes(s.type));
       next[id] = [...mine.slice(0, before < 0 ? mine.length : before).filter(s => ['take_cover', 'wait_until'].includes(s.type)), { type: 'formation_follow', leader }];
@@ -223,7 +242,10 @@ export function applyPlan(sim, plan) {
       if (!f || sim.byId[f.leader].hp <= 0) continue;
       const mine = next[id], theirs = next[f.leader];
       const together = !mine || (theirs && signature(mine) === signature(theirs) && mine.every(s => MOVES.includes(s.type)));
-      if (together) next[id] = [{ type: 'formation_follow', leader: f.leader }];
+      // kdo je zrovna na odbočce, vrací se hned jen tehdy, když velitel dostane nový rozkaz
+      const away = sim.byId[id].queue[sim.byId[id].step]?.type !== 'formation_follow';
+      if (together) { if (mine || theirs || !away) next[id] = [{ type: 'formation_follow', leader: f.leader }]; }
+      else if (mine && !detaches(mine)) next[id] = excursion(mine, f.leader);
     }
   }
 

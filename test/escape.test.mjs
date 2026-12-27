@@ -41,8 +41,18 @@ for (let seed = 1; seed <= 100; seed++) {
   sim = makeSim(world);
   run(sim, { units: {}, formation: { shape: 'column', order: ids } });
   run(sim, { units: { takeda: { steps: [{ type: 'move_to', point: home, peace: true }] } } });
+  let there = false;
+  go(sim, 90, () => { there ||= near(sim.byId.takeda, home, 2); });
+  if (!there || sim.formation?.order.join() !== ids.join() || !near(sim.byId.takeda, sim.byId.velitel, 6)) bad('sam-zpet', seed, there, sim.formation?.order, sim.byId.takeda.status);
+  // jen oddělení z formace opravdu odděluje
+  run(sim, { units: { takeda: { steps: [{ type: 'detach_from_formation' }, { type: 'move_to', point: home }] } } });
   go(sim, 45);
-  if (sim.formation?.order.join() !== 'velitel,hattori' || !near(sim.byId.takeda, home, 2)) bad('sam', seed, sim.formation?.order, sim.byId.takeda.status);
+  if (sim.formation?.order.join() !== 'velitel,hattori' || !near(sim.byId.takeda, home, 2)) bad('oddeleni', seed, sim.formation?.order, sim.byId.takeda.status);
+  // dva uteknou bez velitele a vrátí se za ním
+  run(sim, { units: {}, formation: { shape: 'column', order: ids } });
+  run(sim, { units: Object.fromEntries(['hattori', 'takeda'].map(id => [id, { steps: [{ type: 'move_to', point: home, peace: true }] }])) });
+  go(sim, 90);
+  if (sim.march || sim.formation?.order.join() !== ids.join() || !near(sim.byId.takeda, sim.byId.velitel, 6)) bad('dva-zpet', seed, sim.formation?.order, sim.byId.takeda.status);
 
   // vlastní formace na cestu a nový rozkaz uprostřed cesty
   sim = makeSim(world);

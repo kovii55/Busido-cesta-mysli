@@ -9,6 +9,7 @@ const living = sim => ALLIES.filter(id => sim.byId[id].hp > 0);
 export const newDraft = () => ({ units: {}, formation: undefined, march: undefined, quiet: false, sel: [], used: false, msg: '' });
 export const formationOf = (sim, d) => d.formation === undefined ? sim.formation : d.formation === 'none' ? null : d.formation;
 export const buildPlan = d => ({ units: Object.fromEntries(Object.entries(d.units).map(([id, steps]) => [id, { steps }])), formation: d.formation,
+  solo: Object.keys(d.units).filter(id => !d.detached?.includes(id)),
   march: d.march && Object.values(d.units).some(s => s.some(q => q.peace)) ? d.march : undefined });
 export const isEmpty = d => !Object.keys(d.units).length && d.formation === undefined;
 
@@ -53,7 +54,7 @@ function give(sim, d, steps, label, individual = false) {
   if (!individual && f && ids.includes(f.order[0])) { // formaci velí první, ostatní jdou za ním
     followed = ids.some(id => id !== f.order[0] && f.order.includes(id));
     ids = ids.filter(id => id === f.order[0] || !f.order.includes(id));
-  } else leaveFormation(sim, d, ids);
+  }
   ids.forEach((id, i) => {
     const list = d.units[id] ??= [];
     while (['hold_position', 'ambush_in_bush'].includes(list.at(-1)?.type)) list.pop(); // nový pokyn nahradí „stůj“
@@ -120,6 +121,7 @@ export function action(sim, d, name) {
     if (!f || !d.sel.some(id => f.order.includes(id))) { d.msg = 'Vyber člena formace, kterého chceš oddělit.'; return; }
     if (d.sel.length === f.order.length) { d.msg = 'Vyber jen ty, které chceš oddělit, ne celou formaci.'; return; }
     const out = [...d.sel];
+    d.detached = [...(d.detached ?? []), ...out];
     leaveFormation(sim, d, out);
     for (const id of out) d.units[id] ??= [{ type: 'hold_position' }];
     d.used = true;
@@ -146,7 +148,8 @@ export function describe(sim, d) {
     const n = f ? f.order.indexOf(id) : -1, pre = n >= 0 ? `${n + 1}. ` : '';
     if (d.march?.order.includes(id) && d.units[id]) return `${d.march.order.indexOf(id) + 1}. ${NAMES[id]}: ${d.units[id].map(s => stepText(sim, s)).join(' → ')} (${SHAPE[d.march.shape]} jen na cestu)`;
     if (n > 0 && !d.units[id]) return `${pre}${NAMES[id]}: jde za: ${NAMES[f.order[0]]} (${SHAPE[f.shape]}, ${f.spacing} m)`;
-    return `${pre}${NAMES[id]}: ${d.units[id] ? d.units[id].map(s => stepText(sim, s)).join(' → ') : 'beze změny (' + sim.byId[id].status + ')'}`;
+    const back = n > 0 && d.units[id] ? ' → zpět do formace' : '';
+    return `${pre}${NAMES[id]}: ${d.units[id] ? d.units[id].map(s => stepText(sim, s)).join(' → ') + back : 'beze změny (' + sim.byId[id].status + ')'}`;
   });
 }
 

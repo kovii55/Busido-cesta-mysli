@@ -39,7 +39,7 @@ export function validatePlan(raw, world) {
   }
   const m = raw?.march, order = Array.isArray(m?.order) ? [...new Set(m.order.map(allyId).filter(Boolean))] : [];
   const march = m && typeof m === 'object' ? { shape: m.shape === 'triangle' ? 'wedge' : SHAPES.includes(m.shape) ? m.shape : undefined, order, spacing: m.spacing } : undefined;
-  return { summary: String(raw?.summary ?? ''), units, warnings, formation: readFormation(raw, units), march };
+  return { summary: String(raw?.summary ?? ''), units, warnings, formation: readFormation(raw, units), march, solo: Array.isArray(raw?.solo) ? raw.solo.filter(id => ALLIES.includes(id)) : [] };
 }
 
 const SHAPES = ['column', 'line', 'wedge'];
