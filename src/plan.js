@@ -20,6 +20,7 @@ export function validatePlan(raw, world) {
     for (const s of list.slice(0, 10)) {
       if (!ACTIONS.includes(s?.type)) { warnings.push(`${NAMES[id]}: neznámá akce „${s?.type}“`); continue; }
       const step = { ...s };
+      if (step.peace) step.peace = true; else delete step.peace;
       if (step.leader) step.leader = allyId(step.leader) ?? step.leader;
       if (step.feature && !featureIds.has(step.feature)) { // AI občas pošle jméno místo id
         const byName = world.features.find(f => plain(f.name ?? '') === plain(step.feature));
@@ -36,7 +37,9 @@ export function validatePlan(raw, world) {
     }
     if (steps.length) units[id] = { steps, reactions: Array.isArray(u.reactions) ? u.reactions.slice(0, 4) : [] };
   }
-  return { summary: String(raw?.summary ?? ''), units, warnings, formation: readFormation(raw, units) };
+  const m = raw?.march, order = Array.isArray(m?.order) ? [...new Set(m.order.map(allyId).filter(Boolean))] : [];
+  const march = m && typeof m === 'object' ? { shape: m.shape === 'triangle' ? 'wedge' : SHAPES.includes(m.shape) ? m.shape : undefined, order, spacing: m.spacing } : undefined;
+  return { summary: String(raw?.summary ?? ''), units, warnings, formation: readFormation(raw, units), march };
 }
 
 const SHAPES = ['column', 'line', 'wedge'];

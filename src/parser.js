@@ -4,6 +4,10 @@ import { findPlace } from './places.js';
 
 export const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+// „bez boje“, „neútočte“, „utečte“…
+const PEACE = /\b(bez (boje|bojovani|utoku|utoceni|utocit)|(na nikoho )?neutoc\w*|neboju\w*|nebojovat|nenapad\w*|nestril\w*|utec\w*|utik\w*|prchn\w*|utek)\b/g;
+const STILL = ['move_to', 'retreat_to', 'take_cover', 'hide_in_bush', 'flank'];
+
 export function parseOrder(text, sim) {
   let t = norm(text);
   // „v této formaci“ = nech seřazení, jak je
@@ -19,8 +23,11 @@ export function parseOrder(text, sim) {
   const weAt = [...t.matchAll(/ a my ([^,.;]*)/g)].map(m => m[1].trim().slice(0, 12));
   let subj = living.slice(), mentioned = new Set();
 
-  const form = parseFormation(t, living, spear);
-  for (const c of clauses) {
+  const form = parseFormation(t.replace(PEACE, ' '), living, spear);
+  const quiet = new Set();
+  for (let c of clauses) {
+    const calm = c.search(PEACE) >= 0;
+    c = c.replace(PEACE, ' ');
     const named = [];
     if (/\b(vsichni|vsem|spolecne|cely tym|tym)\b/.test(c)) named.push(...living);
     else {
@@ -36,6 +43,7 @@ export function parseOrder(text, sim) {
     if (named.length && !(formationTail && subj.length === living.length)) subj = [...new Set(named)].filter(id => living.includes(id));
     if (!subj.length) continue;
     const touch = () => subj.forEach(id => mentioned.add(id));
+    if (calm) { subj.forEach(id => quiet.add(id)); touch(); }
 
     const ref = sim.byId[subj[0]];
     const place = findPlace(c, sim.world, ref);
@@ -49,6 +57,7 @@ export function parseOrder(text, sim) {
     const type = place?.feature?.type;
     const landmark = ['bridge', 'ford', 'torii', 'hill'].includes(type);
     const attackWords = /utoc|zautoc|vyraz|napad|znic|zabi|sejmi|vrhn/.test(c);
+    if (attackWords && !calm) subj.forEach(id => quiet.delete(id));
     if (place && !place.feature) notes.push('Takové místo na tomto bojišti není.');
     if (landmark && place.ambiguous) notes.push(`Takových míst je tu víc, beru „${place.feature.name}“. Upřesni: levý, pravý, prostřední.`);
     const goThere = () => {
@@ -100,12 +109,20 @@ export function parseOrder(text, sim) {
     if (/strilej|strelej|vystrel(te|)\b|mir(te)? na/.test(c)) { push(subj, { type: 'aim_and_fire', target: 'shooter' }); did = true; }
     if (/stit|pavez/.test(c)) { push(subj, { type: 'shield_wall' }); did = true; }
     if (/chran|kryj/.test(c)) { push(subj, { type: 'protect_ally', ally: /takedu/.test(c) ? 'takeda' : /hattoriho/.test(c) ? 'hattori' : 'velitel' }); did = true; }
-    if (/ustup|stahn|zpatky|couvn/.test(c)) { push(subj, { type: 'retreat_to', point: { x: 0, z: 14 } }); did = true; }
+    if (!did && /ustup|stahn|zpatky|couvn/.test(c)) { push(subj, { type: 'retreat_to', point: { x: 0, z: 14 } }); did = true; }
     if (!did && /drz|stuj|zustan|necho|cekejte|vyckej/.test(c)) { push(subj, { type: 'hold_position' }); did = true; }
     if (did) touch();
   }
-  if (!form && !Object.keys(units).length) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
-  return { summary: 'Offline výklad rozkazu', units, notes, formation: form };
+  const ask = [];
+  for (const id of quiet) {
+    const u = units[id] ??= { steps: [], reactions: [] };
+    u.steps = u.steps.filter(s => STILL.includes(s.type) || s.type === 'hold_position').map(s => STILL.includes(s.type) ? { ...s, peace: true } : s);
+    if (!u.steps.some(s => s.peace)) { delete units[id]; ask.push(id); }
+  }
+  // formace vyslovená u pochodu bez boje platí jen pro tu cestu
+  if (quiet.size && form && form !== 'none') return { summary: 'Offline výklad rozkazu', units, notes, formation: null, march: form, quiet: [...quiet], ask };
+  if (!form && !Object.keys(units).length && !ask.length) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
+  return { summary: 'Offline výklad rozkazu', units, notes, formation: form, quiet: [...quiet], ask };
 }
 
 // „Seřaďte se za sebou, Takeda první, Hattori druhý a já třetí“

@@ -24,6 +24,7 @@ FORMACE: pro seřazení přidej nahoru do JSON "formation":{"shape":"column"(za 
 Krok: {"type":T, "feature":id, "point":{"x":0,"z":0}, "side":"left"|"right"|"south"|"north", "target":"shooter"|"nearest"|"weakest"|id nepřítele, "leader":id spojence, "slot":{"back":1.6,"side":1.2}, "until":{"event":E,"value":číslo}, "label":"krátký český popis"} (vyplň jen potřebné)
 T: ${ACTIONS.join(', ')}
 E: ${EVENTS.join(', ')}
+BEZ BOJE: "bez boje", "neútočte", "nebojujte", "utečte" = kroky pohybu dostanou "peace":true a žádný engage ani aim_and_fire. Řekne-li hráč pro tu cestu formaci, dej ji do "march":{"shape","order","spacing"} (ne do "formation") – po příchodu se sama obnoví to, co platilo předtím.
 Pravidla: kroky se vykonávají po pořadě. "schovejte se za balvany, až střelec vystřelí zaútočte" = take_cover, wait_until{event:"enemy_fires"}, pak útok. Formace: vůdce má engage, ostatní formation_follow s leader=vůdce a potom engage. "s kopím" = bojovník se zbraní jari/naginata. Léčka v keři = hide_in_bush, ambush_in_bush. Obchvat = flank se side left/right, potom engage.
 MÍSTA: hráč se dívá na sever. "levý/vlevo" = menší x (západ), "pravý/vpravo" = větší x (východ), "prostřední" = nejblíž x=0, "vzdálený/jejich" = sever, "náš/bližší" = jih. Každý prvek v SITUACI má pole name ("levý most", "pravá brána") – podle něj vyber id. Nikdy nezaměňuj levý a pravý.
 "přes most/brod" = move_to s feature a "cross":true. "obejděte zprava přes pravý most" = flank, side:"right", feature: id toho mostu. "braňte/držte X" = move_to feature, pak hold_position.

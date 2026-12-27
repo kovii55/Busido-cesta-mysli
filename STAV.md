@@ -33,6 +33,12 @@ Pořadí ve formaci přesně podle rozkazu (i přes AI), klín = trojúhelník, 
 bez AI): cíle a trasy, kryt, keř, útok na viditelného nepřítele, formace, oddělení. Zaseknutí o stojícího
 spolubojovníka opraveno. Testy: `node test/order.test.mjs`, `node test/planner.test.mjs`
 
+## Verze 0.6
+Přesun bez boje (mapa i psaní) s dočasnou formací a obnovou té předchozí; popis zbraní (🗡); kamera drží sledovaného
+uprostřed volné plochy a překážky před ním zprůhlední; kryt na jihu / odvráceně od viděných střelců;
+vedoucí jde při řazení ostatním naproti. Test: `node test/escape.test.mjs`
+Rozhodnutí: kdo sám odejde z formace bez boje, zůstane v cíli (nevrací se za vedoucím).
+
 ## Zbývá z fáze 1
 1. Ověřit Gemini/Gemma se skutečným klíčem a doladit prompt
 2. Paměťové otázky v lichých pauzách, klasické pauzy v sudých, jednorázový pokřik

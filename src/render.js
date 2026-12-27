@@ -24,6 +24,7 @@ export function createView(canvas, labelLayer) {
   let ground = null, lastSim = null, onTap = null;
   const raycaster = new THREE.Raycaster();
   let worldGroup = new THREE.Group(), actors = new THREE.Group(), overlay = new THREE.Group(), petals, views = {}, labels = {}, places = [];
+  let blockers = [];
   scene.add(worldGroup, actors, overlay);
   const fxMeshes = new Map();
 
@@ -134,7 +135,7 @@ export function createView(canvas, labelLayer) {
   function setWorld(sim) {
     const w = sim.world, r = rng(w.seed + 3);
     for (const g of [worldGroup, actors, overlay]) { g.traverse(o => o.geometry?.dispose()); g.clear(); }
-    labelLayer.innerHTML = ''; views = {}; labels = {}; places = [];
+    labelLayer.innerHTML = ''; views = {}; labels = {}; places = []; blockers = [];
     for (const m of fxMeshes.values()) scene.remove(m);
     fxMeshes.clear();
     const geo = new THREE.PlaneGeometry(52, 52, 156, 156); geo.rotateX(-Math.PI / 2);
@@ -173,7 +174,7 @@ export function createView(canvas, labelLayer) {
       }
     }
     for (const f of w.features) {
-      if (f.type === 'boulder') { const b = inked(mesh(new THREE.DodecahedronGeometry(f.radius, 0), mat('#6b625a', { flatShading: true }))); b.scale.y = 0.95; b.rotation.y = r() * 6; at(b, f.x, f.z, f.radius * 0.45); }
+      if (f.type === 'boulder') { const b = inked(mesh(new THREE.DodecahedronGeometry(f.radius, 0), mat('#6b625a', { flatShading: true }))); b.scale.y = 0.95; b.rotation.y = r() * 6; at(b, f.x, f.z, f.radius * 0.45); blockers.push({ x: f.x, z: f.z, r: f.radius + 0.2, o: b, min: 0.35 }); }
       if (f.type === 'bush') for (let i = 0; i < 11; i++) {
         const a = r() * 6.28, d = Math.sqrt(r()) * f.radius * 0.8, s = 0.35 + r() * 0.3;
         at(mesh(new THREE.IcosahedronGeometry(s, 0), mat(i % 3 ? '#3f4a2a' : '#56602f', { flatShading: true, transparent: true, opacity: 0.85 })), f.x + Math.cos(a) * d, f.z + Math.sin(a) * d, s * 0.7);
@@ -197,6 +198,7 @@ export function createView(canvas, labelLayer) {
         const c = mesh(new THREE.IcosahedronGeometry(rad * s, 0), mat(cs[i % 2], { flatShading: true }), x * s, y * s, z * s); c.scale.y = 0.6; g.add(c);
       });
       at(g, t.x, t.z);
+      blockers.push({ x: t.x, z: t.z, r: 1.5 * s + 0.4, o: g, min: 0.16 });
     }
     const p = new Float32Array(600);
     for (let i = 0; i < 200; i++) p.set([(r() - 0.5) * 40, r() * 7, (r() - 0.5) * 40], i * 3);
@@ -290,7 +292,7 @@ export function createView(canvas, labelLayer) {
   }
 
   const v3 = new THREE.Vector3();
-  function frame(sim, dt, briefing = false, planning = null) {
+  function frame(sim, dt, briefing = false, planning = null, area = null) {
     lastSim = sim;
     const h = sim.world.height, W = canvas.clientWidth, H = canvas.clientHeight;
     const size = renderer.getSize(new THREE.Vector2());
@@ -300,9 +302,11 @@ export function createView(canvas, labelLayer) {
     let me = sim.byId[cam.who];
     const first = cam.mode === 'follow' && cam.dist < 0.6, map = cam.mode === 'plan';
     scene.fog.near = map ? 250 : 30; scene.fog.far = map ? 400 : 85;
-    if (map !== !!camera.view?.enabled || (map && (camera.view.fullWidth !== W || camera.view.fullHeight !== H))) {
-      if (map) camera.setViewOffset(W, H, 0, H * 0.2, W, H); else camera.clearViewOffset();
-    }
+    // střed obrazu drží uprostřed volné plochy mezi horní lištou a kartou
+    const shift = area ? H / 2 - (area.top + Math.max(area.top + 140, Math.min(H, area.bottom))) / 2 : 0;
+    cam.shift = (cam.shift ?? shift) + (shift - (cam.shift ?? shift)) * k;
+    camera.setViewOffset(W, H, 0, cam.shift, W, H);
+    if (cam.mode === 'top' && !cam.free) { cam.pan.x = me.x; cam.pan.z = me.z; }
     if (cam.mode === 'follow') {
       const eye = h(me.x, me.z) + (me.crouch ? 1.05 : 1.65);
       const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
@@ -310,10 +314,10 @@ export function createView(canvas, labelLayer) {
         camera.position.set(me.x, eye, me.z);
         camera.lookAt(me.x + fx * 5, eye - (cam.pitch - 0.35) * 5, me.z + fz * 5);
       } else {
-        const d = cam.dist, horiz = Math.cos(cam.pitch) * d, shoulder = Math.min(0.7, d / 4);
-        const x = me.x - fx * horiz - fz * shoulder, z = me.z - fz * horiz + fx * shoulder;
+        const d = cam.dist, horiz = Math.cos(cam.pitch) * d;
+        const x = me.x - fx * horiz, z = me.z - fz * horiz;
         camera.position.set(x, Math.max(eye + Math.sin(cam.pitch) * d, h(x, z) + 0.5), z);
-        camera.lookAt(me.x - fz * shoulder, eye, me.z + fx * shoulder);
+        camera.lookAt(me.x, eye - 0.3, me.z);
       }
     } else if (map) {
       // celá mapa na šířku obrazovky, posunutá nad kartu
@@ -324,6 +328,16 @@ export function createView(canvas, labelLayer) {
       const tilt = 1.08, { x, z } = cam.pan;
       camera.position.set(x, Math.sin(tilt) * cam.topDist, z + Math.cos(tilt) * cam.topDist);
       camera.lookAt(x, 0, z);
+    }
+    // stromy a balvany mezi kamerou a sledovaným bojovníkem zprůhlední
+    const sx = me.x - camera.position.x, sz = me.z - camera.position.z, l2 = sx * sx + sz * sz || 1;
+    for (const b of blockers) {
+      const t = ((b.x - camera.position.x) * sx + (b.z - camera.position.z) * sz) / l2;
+      const hides = cam.mode === 'follow' && !first && t > 0 && t < 0.96 && Math.hypot(camera.position.x + sx * t - b.x, camera.position.z + sz * t - b.z) < b.r;
+      if (hides !== !!b.faded) {
+        b.faded = hides;
+        b.o.traverse(m => { if (!m.material) return; m.material.transparent = hides; m.material.opacity = hides ? b.min : 1; m.material.depthWrite = !hides; m.material.needsUpdate = true; });
+      }
     }
     for (const u of sim.units) {
       const v = views[u.id];
@@ -446,6 +460,7 @@ export function createView(canvas, labelLayer) {
       cam.plan.x = Math.max(-16, Math.min(16, cam.plan.x - dx * s));
       cam.plan.z = Math.max(-16, Math.min(16, cam.plan.z - dy * s));
     } else if (cam.mode === 'top') {
+      cam.free = true;
       const s = cam.topDist / 600;
       cam.pan.x = Math.max(-HALF + 5, Math.min(HALF - 5, cam.pan.x - dx * s));
       cam.pan.z = Math.max(-HALF + 5, Math.min(HALF - 5, cam.pan.z - dy * s));
@@ -453,5 +468,5 @@ export function createView(canvas, labelLayer) {
   });
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 0.87); }, { passive: false });
 
-  return { cam, setWorld, drawPlan, drawRoutes, pick, frame, zoom, set onTap(fn) { onTap = fn; }, reset: () => { cam.plan = { zoom: 1, x: 0, z: 0 }; cam.want = 9; cam.yaw = 0; cam.pitch = 0.35; cam.topWant = 38; cam.pan = { x: 0, z: 7 }; } };
+  return { cam, setWorld, drawPlan, drawRoutes, pick, frame, zoom, set onTap(fn) { onTap = fn; }, reset: () => { cam.plan = { zoom: 1, x: 0, z: 0 }; cam.want = 9; cam.yaw = 0; cam.pitch = 0.35; cam.topWant = 38; cam.pan = { x: 0, z: 7 }; cam.free = false; } };
 }

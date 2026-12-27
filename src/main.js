@@ -57,7 +57,7 @@ function renderCard() {
     <p class="small">Místa: ${sim.world.features.filter(f => ['bridge', 'ford', 'torii'].includes(f.type)).map(f => f.name).join(', ')}</p>`;
   if (phase === 'observe') {
     $('cardTitle').textContent = 'Pozorování bojiště';
-    c.innerHTML = `<p class="small">Verze 0.5 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><p class="small"><b>Tvoje zbraně:</b> ${loadout()}</p><ul>${intel().map(t => `<li>${t}</li>`).join('')}</ul>
+    c.innerHTML = `<p class="small">Verze 0.6 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><p class="small"><b>Tvoje zbraně:</b> ${loadout()}</p><ul>${intel().map(t => `<li>${t}</li>`).join('')}</ul>
       <button class="seal" id="go">Vydat první rozkaz</button>`;
     $('go').onclick = () => { phase = 'order'; renderCard(); };
   } else if (phase === 'order' || phase === 'pause') {
@@ -66,13 +66,14 @@ function renderCard() {
     const gear = first ? `<details><summary>Výbava – ${loadout()}</summary>${ALLIES.map(id => `<label>${NAMES[id]}<select data-w="${id}">${Object.entries(WEAPONS).map(([k, w]) => `<option value="${k}" ${sim.byId[id].weapon === k ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>`).join('')}</details>` : '';
     const log = first ? '' : `<ul class="small">${sim.log.slice(-4).map(e => `<li>${esc(e.text)}</li>`).join('') || '<li>Zatím klid.</li>'}</ul>`;
     const standing = first ? '' : `<p class="small"><b>Platí:</b> ${ALLIES.filter(id => sim.byId[id].hp > 0).map(id => `${NAMES[id]} – ${esc(sim.byId[id].status)}`).join(' · ')}</p>`;
-    const modes = `<div class="chips"><button class="on">✍️ Psát</button><button id="mapMode">👆 Klikat na mapě</button></div>`;
+    const modes = `<div class="chips"><button class="on">✍️ Psát</button><button id="mapMode">👆 Klikat na mapě</button><button id="quietMode">🏃 Bez boje na místo…</button></div>`;
     c.innerHTML = modes + gear + log + standing + orderBox(first ? 'Napiš rozkaz celému týmu…' : 'Nový rozkaz (nebo nech prázdné a pokračuj)') +
       `<div id="err" class="err"></div><button class="seal" id="send">${first ? 'Do boje' : 'Pokračovat'}</button>`;
     c.querySelectorAll('[data-w]').forEach(s => s.onchange = () => { setWeapon(sim, s.dataset.w, s.value); renderCard(); document.querySelector('#cardBody details').open = true; });
     c.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => $('order').value = examples()[b.dataset.ex][1]);
     $('send').onclick = send;
-    $('mapMode').onclick = enterPlan;
+    $('mapMode').onclick = () => enterPlan();
+    $('quietMode').onclick = () => { const d = planner.newDraft(); planner.action(sim, d, 'quiet'); enterPlan(d); };
   } else if (phase === 'fight') {
     $('cardTitle').textContent = 'Boj';
     c.innerHTML = `<p class="small">Sleduj bojiště.</p>`;
@@ -86,8 +87,8 @@ function renderCard() {
 
 // --- rozkazy ťukáním do mapy ---
 const briefing = () => phase === 'observe' || phase === 'order';
-function enterPlan() {
-  planning = planner.newDraft();
+function enterPlan(draft = planner.newDraft()) {
+  planning = draft;
   view.cam.mode = 'plan'; view.cam.plan = { zoom: 1, x: 0, z: 0 };
   $('top').classList.remove('on'); $('sent').textContent = '';
   refreshPlan();
@@ -148,17 +149,35 @@ async function send() {
     } catch (e) { plan = null; note = ['AI selhala, použit offline parser.', e.message]; }
   }
   if (mine !== gen) return;
-  if (!plan) { const raw = parseOrder(text, sim); plan = validatePlan(raw, sim.world); note.push(...raw.notes); }
+  const local = parseOrder(text, sim);
+  if (!plan) { plan = validatePlan(local, sim.world); note.push(...local.notes); }
+  else for (const id of local.quiet) { // „bez boje“ hlídáme i po AI
+    const u = plan.units[id];
+    if (!u || u.steps.some(s => s.peace)) continue;
+    u.steps = u.steps.filter(s => !['engage', 'aim_and_fire', 'ambush_in_bush'].includes(s.type)).map(s => ['move_to', 'retreat_to', 'take_cover', 'hide_in_bush', 'flank'].includes(s.type) ? { ...s, peace: true } : s);
+  }
   busy = false;
   // pořadí, které hráč výslovně napsal („druhý“, „třetí“), má přednost před tím, co odhadne AI
   const spear = ALLIES.find(id => sim.byId[id].hp > 0 && ['jari', 'naginata'].includes(sim.byId[id].weapon));
   const said = parseFormation(norm(text), ALLIES.filter(id => sim.byId[id].hp > 0), spear);
-  if (said && said !== 'none' && said.explicit && plan.formation !== 'none')
-    plan.formation = { shape: said.shapeGiven ? said.shape : plan.formation?.shape ?? said.shape, order: said.order, spacing: said.spacing ?? plan.formation?.spacing };
+  if (said && said !== 'none' && said.explicit && plan.formation !== 'none') {
+    const key = local.quiet.length ? 'march' : 'formation';
+    plan[key] = { shape: said.shapeGiven ? said.shape : plan[key]?.shape ?? said.shape, order: said.order, spacing: said.spacing ?? plan[key]?.spacing };
+    if (key === 'march') plan.formation = null;
+  }
   lastPlan = { order: text, source, plan, note };
   $('sent').textContent = `📜 ${text}`;
   const warn = note.filter(n => n.startsWith('Takových') || n.startsWith('Takové'));
   if (warn.length) $('sent').textContent += ` · ${warn[0]}`;
+  const ask = local.ask.filter(id => !plan.units[id]?.steps.some(s => s.peace));
+  if (ask.length) { // „utečte“ bez místa: cíl hráč ukáže ťuknutím
+    const d = planner.newDraft();
+    d.units = Object.fromEntries(Object.entries(plan.units).map(([id, u]) => [id, u.steps]));
+    d.formation = plan.formation ?? undefined; d.march = plan.march?.order?.length ? plan.march : undefined;
+    d.quiet = true; d.sel = ask; d.msg = 'Kam mají bez boje dojít? Ťukni na místo.';
+    $('sent').textContent = '';
+    return enterPlan(d);
+  }
   if (!Object.keys(plan.units).length && !plan.formation) { renderCard(); $('order').value = text; $('err').textContent = note.join('\n'); return; }
   applyPlan(sim, plan);
   (sim.orders ??= []).push(text);
@@ -196,17 +215,29 @@ function showSettings() {
   $('dlg').showModal();
 }
 
+function follow(id) {
+  view.cam.who = id; view.cam.mode = 'follow'; view.cam.free = false; $('top').classList.remove('on');
+  document.querySelectorAll('[data-who]').forEach(o => o.classList.toggle('on', o.dataset.who === id));
+}
 document.querySelectorAll('[data-who]').forEach(b => b.onclick = () => {
   if (planning) { planner.toggle(sim, planning, b.dataset.who); return refreshPlan(); }
-  view.cam.who = b.dataset.who; view.cam.mode = 'follow'; $('top').classList.remove('on');
-  document.querySelectorAll('[data-who]').forEach(o => o.classList.toggle('on', o === b));
+  follow(b.dataset.who);
 });
 $('top').onclick = () => {
   if (planning) return;
   const top = view.cam.mode !== 'top';
-  view.cam.mode = top ? 'top' : 'follow'; $('top').classList.toggle('on', top);
+  view.cam.mode = top ? 'top' : 'follow'; view.cam.free = false; $('top').classList.toggle('on', top);
   if (top) cheated = true;
 };
+function showWeapons() {
+  $('dlgTitle').textContent = 'Zbraně';
+  $('dlgBody').innerHTML = Object.entries(WEAPONS).map(([k, w]) => {
+    const who = ALLIES.filter(id => sim.byId[id].weapon === k).map(id => NAMES[id]).join(', ');
+    return `<p class="weapon"><b>${w.name}</b>${who ? ` · <i>má ${who}</i>` : ''}<br>${w.info}<br><span>dosah ${w.range} m · zranění ${w.dmg} · ${w.ranged ? 'nabíjení' : 'prodleva'} ${w.cd} s</span></p>`;
+  }).join('') + '<p class="small">Každý bojovník má 100 životů. Každá zbraň je v týmu nejvýš jednou.</p>';
+  $('dlg').showModal();
+}
+$('arms').onclick = showWeapons;
 $('zin').onclick = () => view.zoom(0.75);
 $('zout').onclick = () => view.zoom(1.33);
 $('zc').onclick = () => view.reset();
@@ -228,7 +259,12 @@ function loop(now) {
     }
   }
   $('timer').textContent = phase === 'fight' ? Math.max(0, sim.segEnd - sim.t).toFixed(1) + 's' : '';
-  view.frame(sim, dt, briefing(), planning && { sel: planning.sel, order: planner.formationOf(sim, planning)?.order });
+  if (sim.byId[view.cam.who].hp <= 0 && view.cam.mode === 'follow') { // padlého nesledujeme
+    const next = ALLIES.find(id => sim.byId[id].hp > 0);
+    if (next) follow(next);
+  }
+  view.frame(sim, dt, briefing(), planning && { sel: planning.sel, order: planning.march?.order ?? planner.formationOf(sim, planning)?.order },
+    { top: $('hud').offsetHeight, bottom: $('card').getBoundingClientRect().top });
   requestAnimationFrame(loop);
 }
 newBattle();
