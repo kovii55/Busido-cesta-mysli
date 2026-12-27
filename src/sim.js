@@ -114,7 +114,6 @@ export function canSee(sim, viewer, target) {
 // Kdo právě (nebo po splnění dřívějších kroků) jde ve formaci a za kým
 export const followStep = u => u.queue.slice(u.step).find(s => s.type === 'formation_follow');
 const signature = steps => JSON.stringify(steps.filter(s => !['formation_follow', 'detach_from_formation'].includes(s.type)).map(s => [s.type, s.feature, s.side, !!s.cross, s.point]));
-const MOVES = ['move_to', 'retreat_to', 'engage', 'hold_position', 'wait_until'];
 const spacingFrom = (value, old = 1.7) => Math.max(1.2, Math.min(4, value === 'wider' ? old + 0.8 : value === 'tighter' ? old - 0.5 : Number(value) || old));
 
 // Vidí nepřítele někdo z týmu? (před rozkazem jen ti zahlédnutí)
@@ -122,7 +121,7 @@ export const seenByTeam = (sim, e, briefing) => briefing ? sim.glimpsed.includes
   : !e.hidden && sim.units.some(a => a.team === 'ally' && a.hp > 0 && canSee(sim, a, e));
 
 const resetUnit = (u, queue, reactions = []) => {
-  if (queue.some(s => !['wait_until', 'hold_position'].includes(s.type))) u.hide = null;
+  if (queue.some(s => !['wait_until', 'hold_position'].includes(s.type))) { u.hide = null; u.bush = null; }
   u.queue = queue; u.reactions = reactions;
   u.step = 0; u.stepT = 0; u.path = []; u.goal = null; u.waiting = false; u.crouch = false; u.route = null; u.spot = null; u.lockId = null; u.foe = null;
 };
@@ -241,7 +240,7 @@ export function applyPlan(sim, plan) {
       const f = followStep(sim.byId[id]);
       if (!f || sim.byId[f.leader].hp <= 0) continue;
       const mine = next[id], theirs = next[f.leader];
-      const together = !mine || (theirs && signature(mine) === signature(theirs) && mine.every(s => MOVES.includes(s.type)));
+      const together = !mine || (theirs && signature(mine) === signature(theirs));
       // kdo je zrovna na odbočce, vrací se hned jen tehdy, když velitel dostane nový rozkaz
       const away = sim.byId[id].queue[sim.byId[id].step]?.type !== 'formation_follow';
       if (together) { if (mine || theirs || !away) next[id] = [{ type: 'formation_follow', leader: f.leader }]; }
@@ -603,7 +602,7 @@ function runStep(sim, u, dt) {
     u.status = 'Jde naproti – řadí formaci'; u.waiting = false; u.stepT = 0;
     goTo(sim, u, sim.muster, true); move(sim, u, dt); strikeInReach(sim, u); return;
   }
-  if (['move_to', 'retreat_to', 'flank', 'engage', 'hide_in_bush'].includes(s.type)) u.hide = null;
+  if (['move_to', 'retreat_to', 'flank', 'engage', 'hide_in_bush'].includes(s.type)) { u.hide = null; if (s.type !== 'hide_in_bush') u.bush = null; }
   switch (s.type) {
     case 'move_to': case 'retreat_to': case 'hold_position': case 'take_cover': case 'hide_in_bush': case 'flank': case 'shield_wall': {
       let p = null;
@@ -628,6 +627,15 @@ function runStep(sim, u, dt) {
       if (s.type === 'hold_position' && !p) keepCover(sim, u, dt);
       if (s.type === 'shield_wall' && arrived) { const g = pickTarget(sim, u, 'shooter'); if (g) u.face = Math.atan2(g.x - u.x, g.z - u.z); }
       if (s.type === 'flank' || (s.cross && s.feature)) return;
+      if (s.type === 'take_cover' || s.type === 'hide_in_bush') {
+        if (s.type === 'hide_in_bush') u.bush = findFeature(sim, u, s, 'bush')?.id;
+        const mates = followersOf(sim, u);
+        if (arrived && mates.length) {
+          const hidden = o => s.type === 'take_cover' ? o.hide && o.waiting : o.inBush;
+          if (u.stepT < 10 && !mates.every(hidden)) { u.waiting = true; return; }
+          if (u.queue[u.step + 1]) sim.formUp = sim.t + 6;
+        }
+      }
       if (s.until && s.until.event !== 'arrived') { if (eventMet(sim, u, s)) done(); }
       else if (arrived && !['hold_position', 'shield_wall'].includes(s.type)) done();
       else u.waiting = arrived;
@@ -674,6 +682,24 @@ function runStep(sim, u, dt) {
       const threat = foesOf(sim, u).filter(f => dist(u, f) <= 3.8 && canSee(sim, u, f)).sort((a, b) => dist(a, u) - dist(b, u))[0];
       const tgt = threat ?? busy ?? (locked && dist(lead, locked) < 4.5 ? locked : null);
       if (tgt && !s.peace) { u.waiting = false; u.status = `Bojuje ve formaci: ${tgt.name}`; attack(sim, u, tgt, dt); return; }
+      // vedoucí se kryje nebo leží v keři: formace udělá totéž u stejného místa
+      const still = !leadStep || ['take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until'].includes(leadStep.type);
+      const rock = still && lead.hide && sim.world.features.find(f => f.id === lead.hide.id);
+      if (rock) {
+        updateCover(sim, u, rock); keepCover(sim, u, dt);
+        u.waiting = dist(u, u.hide) < 0.5; u.status = `V krytu s: ${lead.name}`;
+        if (!s.peace) strikeInReach(sim, u);
+        return;
+      }
+      u.hide = null;
+      const bush = still && lead.bush && sim.world.features.find(f => f.id === lead.bush);
+      if (bush) {
+        const off = rankOf(sim, u, s.leader) ? 0.7 : -0.7, q = nearestFree(sim.grid, bush.x + off, bush.z);
+        u.status = `V keři s: ${lead.name}`; u.waiting = dist(u, q) < 0.5; u.crouch = u.waiting;
+        if (!u.waiting) { goTo(sim, u, q, true); move(sim, u, dt); } else u.path = [];
+        if (!s.peace) strikeInReach(sim, u);
+        return;
+      }
       const p = slotPoint(sim, u, s.leader);
       const d = dist(u, p);
       u.waiting = d < 0.6;

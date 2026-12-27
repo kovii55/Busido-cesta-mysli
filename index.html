@@ -574,11 +574,13 @@ function canSee(sim2, viewer, target) {
 }
 var followStep = (u) => u.queue.slice(u.step).find((s) => s.type === "formation_follow");
 var signature = (steps) => JSON.stringify(steps.filter((s) => !["formation_follow", "detach_from_formation"].includes(s.type)).map((s) => [s.type, s.feature, s.side, !!s.cross, s.point]));
-var MOVES = ["move_to", "retreat_to", "engage", "hold_position", "wait_until"];
 var spacingFrom = (value, old = 1.7) => Math.max(1.2, Math.min(4, value === "wider" ? old + 0.8 : value === "tighter" ? old - 0.5 : Number(value) || old));
 var seenByTeam = (sim2, e, briefing2) => briefing2 ? sim2.glimpsed.includes(e.id) : !e.hidden && sim2.units.some((a) => a.team === "ally" && a.hp > 0 && canSee(sim2, a, e));
 var resetUnit = (u, queue, reactions = []) => {
-  if (queue.some((s) => !["wait_until", "hold_position"].includes(s.type))) u.hide = null;
+  if (queue.some((s) => !["wait_until", "hold_position"].includes(s.type))) {
+    u.hide = null;
+    u.bush = null;
+  }
   u.queue = queue;
   u.reactions = reactions;
   u.step = 0;
@@ -704,7 +706,7 @@ function applyPlan(sim2, plan) {
       const f = followStep(sim2.byId[id]);
       if (!f || sim2.byId[f.leader].hp <= 0) continue;
       const mine = next[id], theirs = next[f.leader];
-      const together = !mine || theirs && signature(mine) === signature(theirs) && mine.every((s) => MOVES.includes(s.type));
+      const together = !mine || theirs && signature(mine) === signature(theirs);
       const away = sim2.byId[id].queue[sim2.byId[id].step]?.type !== "formation_follow";
       if (together) {
         if (mine || theirs || !away) next[id] = [{ type: "formation_follow", leader: f.leader }];
@@ -1121,7 +1123,10 @@ function runStep(sim2, u, dt) {
     strikeInReach(sim2, u);
     return;
   }
-  if (["move_to", "retreat_to", "flank", "engage", "hide_in_bush"].includes(s.type)) u.hide = null;
+  if (["move_to", "retreat_to", "flank", "engage", "hide_in_bush"].includes(s.type)) {
+    u.hide = null;
+    if (s.type !== "hide_in_bush") u.bush = null;
+  }
   switch (s.type) {
     case "move_to":
     case "retreat_to":
@@ -1169,6 +1174,18 @@ function runStep(sim2, u, dt) {
         if (g) u.face = Math.atan2(g.x - u.x, g.z - u.z);
       }
       if (s.type === "flank" || s.cross && s.feature) return;
+      if (s.type === "take_cover" || s.type === "hide_in_bush") {
+        if (s.type === "hide_in_bush") u.bush = findFeature(sim2, u, s, "bush")?.id;
+        const mates = followersOf(sim2, u);
+        if (arrived && mates.length) {
+          const hidden = (o) => s.type === "take_cover" ? o.hide && o.waiting : o.inBush;
+          if (u.stepT < 10 && !mates.every(hidden)) {
+            u.waiting = true;
+            return;
+          }
+          if (u.queue[u.step + 1]) sim2.formUp = sim2.t + 6;
+        }
+      }
       if (s.until && s.until.event !== "arrived") {
         if (eventMet(sim2, u, s)) done();
       } else if (arrived && !["hold_position", "shield_wall"].includes(s.type)) done();
@@ -1232,6 +1249,30 @@ function runStep(sim2, u, dt) {
         u.waiting = false;
         u.status = `Bojuje ve formaci: ${tgt.name}`;
         attack(sim2, u, tgt, dt);
+        return;
+      }
+      const still = !leadStep || ["take_cover", "hide_in_bush", "ambush_in_bush", "hold_position", "wait_until"].includes(leadStep.type);
+      const rock = still && lead.hide && sim2.world.features.find((f) => f.id === lead.hide.id);
+      if (rock) {
+        updateCover(sim2, u, rock);
+        keepCover(sim2, u, dt);
+        u.waiting = dist(u, u.hide) < 0.5;
+        u.status = `V krytu s: ${lead.name}`;
+        if (!s.peace) strikeInReach(sim2, u);
+        return;
+      }
+      u.hide = null;
+      const bush = still && lead.bush && sim2.world.features.find((f) => f.id === lead.bush);
+      if (bush) {
+        const off = rankOf(sim2, u, s.leader) ? 0.7 : -0.7, q = nearestFree(sim2.grid, bush.x + off, bush.z);
+        u.status = `V keři s: ${lead.name}`;
+        u.waiting = dist(u, q) < 0.5;
+        u.crouch = u.waiting;
+        if (!u.waiting) {
+          goTo(sim2, u, q, true);
+          move(sim2, u, dt);
+        } else u.path = [];
+        if (!s.peace) strikeInReach(sim2, u);
         return;
       }
       const p = slotPoint(sim2, u, s.leader);
@@ -1626,7 +1667,7 @@ function leaveFormation(sim2, d, ids) {
   const order = f.order.filter((id) => !ids.includes(id));
   d.formation = order.length > 1 ? { ...f, order } : "none";
 }
-function give(sim2, d, steps, label, individual = false) {
+function give(sim2, d, steps, label) {
   if (!d.sel.length) {
     d.msg = "Nejdřív vyber bojovníka (nahoře v kartě nebo ťuknutím na něj).";
     return;
@@ -1640,8 +1681,9 @@ function give(sim2, d, steps, label, individual = false) {
     d.msg = `${ids.map((id) => NAMES[id]).join(", ")}: bez boje – ${label}`;
     return;
   }
-  if (!individual && f && ids.includes(f.order[0])) {
+  if (f && ids.includes(f.order[0])) {
     followed = ids.some((id) => id !== f.order[0] && f.order.includes(id));
+    for (const id of ids) if (id !== f.order[0] && f.order.includes(id)) delete d.units[id];
     ids = ids.filter((id) => id === f.order[0] || !f.order.includes(id));
   }
   ids.forEach((id, i) => {
@@ -1654,16 +1696,40 @@ function give(sim2, d, steps, label, individual = false) {
   d.used = true;
   d.msg = `${ids.map((id) => NAMES[id]).join(", ")}: ${label}${followed ? " (formace jde za ním)" : ""}`;
 }
+function formationCircle(sim2, d) {
+  const f = formationOf(sim2, d);
+  if (!f) return null;
+  const head = sim2.byId[f.order[0]];
+  const near = f.order.map((id) => sim2.byId[id]).filter((u) => u.hp > 0 && Math.hypot(u.x - head.x, u.z - head.z) < 9);
+  if (near.length < 2) return null;
+  const x = near.reduce((a, u) => a + u.x, 0) / near.length, z = near.reduce((a, u) => a + u.z, 0) / near.length;
+  return { x, z, r: Math.max(...near.map((u) => Math.hypot(u.x - x, u.z - z))) + 2.4, selected: f.order.every((id) => d.sel.includes(id)) && !d.used };
+}
 function tap(sim2, d, hit) {
-  if (hit.unit) return toggle(sim2, d, hit.unit);
+  const f0 = formationOf(sim2, d);
+  if (hit.unit) {
+    if (f0?.order.includes(hit.unit)) {
+      d.sel = [hit.unit];
+      d.used = false;
+      d.msg = `Vybrán jen ${NAMES[hit.unit]}.`;
+      return;
+    }
+    return toggle(sim2, d, hit.unit);
+  }
+  if (hit.formation && !(f0.order.every((id) => d.sel.includes(id)) && !d.used)) {
+    d.sel = [...f0.order];
+    d.used = false;
+    d.msg = "Vybrána celá formace. Ťukni, kam má jít.";
+    return;
+  }
   if (hit.enemy && d.quiet) {
     d.msg = "V režimu „Bez boje“ se neútočí. Ťukni na místo.";
     return;
   }
   if (hit.enemy) return give(sim2, d, [{ type: "engage", target: hit.enemy }], `útok na nepřítele ${markNo(sim2, hit.enemy)}`);
   const f = hit.feature;
-  if (f?.type === "boulder") return give(sim2, d, [{ type: "take_cover", feature: f.id }], `do krytu (${f.name})`, true);
-  if (f?.type === "bush") return give(sim2, d, [{ type: "hide_in_bush", feature: f.id }, ...d.quiet ? [] : [{ type: "ambush_in_bush" }]], `${d.quiet ? "úkryt" : "léčka"} (${f.name})`, true);
+  if (f?.type === "boulder") return give(sim2, d, [{ type: "take_cover", feature: f.id }], `do krytu (${f.name})`);
+  if (f?.type === "bush") return give(sim2, d, [{ type: "hide_in_bush", feature: f.id }, ...d.quiet ? [] : [{ type: "ambush_in_bush" }]], `${d.quiet ? "úkryt" : "léčka"} (${f.name})`);
   if (f) return give(sim2, d, [{ type: "move_to", feature: f.id }], f.name);
   if (hit.point) give(sim2, d, [{ type: "move_to", point: hit.point }], "přesun na vybrané místo");
 }
@@ -2221,7 +2287,7 @@ function createView(canvas, labelLayer) {
       }
     }
   }
-  function drawRoutes(sim2, routes2, selected) {
+  function drawRoutes(sim2, routes2, selected, circle = null) {
     overlay.traverse((o) => o.geometry?.dispose());
     overlay.clear();
     const h = sim2.world.height;
@@ -2242,6 +2308,18 @@ function createView(canvas, labelLayer) {
       }
       for (const p of r.stops) overlay.add(mesh(new THREE.SphereGeometry(0.45, 10, 8), m, p.x, h(p.x, p.z) + 0.6, p.z));
     }
+    if (circle) {
+      const pts2 = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = i / 48 * Math.PI * 2, x = circle.x + Math.cos(a) * circle.r, z = circle.z + Math.sin(a) * circle.r;
+        pts2.push(new THREE.Vector3(x, h(x, z) + 0.45, z));
+      }
+      const m = new THREE.MeshBasicMaterial({ color: circle.selected ? "#ffffff" : "#f0d9a0", fog: false });
+      overlay.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2), 96, circle.selected ? 0.28 : 0.14, 6), m));
+      const fill = mesh(new THREE.CircleGeometry(circle.r, 40), new THREE.MeshBasicMaterial({ color: "#f0d9a0", transparent: true, opacity: circle.selected ? 0.28 : 0.12, depthTest: false, fog: false }), circle.x, h(circle.x, circle.z) + 0.3, circle.z);
+      fill.rotation.x = -Math.PI / 2;
+      overlay.add(fill);
+    }
     for (const id of selected) {
       const u = sim2.byId[id];
       const ring = mesh(new THREE.RingGeometry(1.1, 1.5, 24), new THREE.MeshBasicMaterial({ color: PATH_COLORS[id], side: THREE.DoubleSide, fog: false }), u.x, h(u.x, u.z) + 0.3, u.z);
@@ -2249,7 +2327,7 @@ function createView(canvas, labelLayer) {
       overlay.add(ring);
     }
   }
-  function pick(sim2, clientX, clientY, briefing2) {
+  function pick(sim2, clientX, clientY, briefing2, circle = null) {
     const rect = canvas.getBoundingClientRect(), x = clientX - rect.left, y = clientY - rect.top;
     const screen = (px, py, pz) => {
       const p = new THREE.Vector3(px, py, pz).project(camera);
@@ -2260,19 +2338,25 @@ function createView(canvas, labelLayer) {
       const s = screen(px, py, pz);
       return Math.hypot(s.x - x, s.y - y);
     };
-    const units = sim2.units.filter((u) => u.hp > 0 && (u.team === "ally" || seenByTeam(sim2, u, briefing2))).map((u) => ({ u, d: gap(u.x, h(u.x, u.z) + 1.5, u.z) })).filter((o) => o.d < 24).sort((a, b) => a.d - b.d);
+    const units = sim2.units.filter((u) => u.hp > 0 && (u.team === "ally" || seenByTeam(sim2, u, briefing2))).map((u) => ({ u, d: Math.min(gap(u.x, h(u.x, u.z) + 1.5, u.z), gap(u.x, h(u.x, u.z) + 4.2, u.z)) })).filter((o) => o.d < (o.u.team === "ally" && circle ? 14 : 24)).sort((a, b) => a.d - b.d);
     if (units.length) return units[0].u.team === "ally" ? { unit: units[0].u.id } : { enemy: units[0].u.id };
+    let inside = false;
+    if (circle) {
+      const cy = h(circle.x, circle.z) + 0.5, c = screen(circle.x, cy, circle.z), e = screen(circle.x + circle.r, cy, circle.z);
+      inside = Math.hypot(c.x - x, c.y - y) <= Math.abs(e.x - c.x);
+    }
+    const flag = (hit2) => inside ? { ...hit2, formation: true } : hit2;
     const near = sim2.world.features.filter((f) => f.type !== "hill").map((f) => {
       const fz = f.type === "bridge" || f.type === "ford" ? sim2.world.riverZ(f.x) : f.z, fy = h(f.x, fz) + 0.8;
       const a = screen(f.x, fy, fz), b = screen(f.x + Math.max(f.radius, 1.5), fy, fz);
       return { f, k: Math.hypot(a.x - x, a.y - y) / Math.max(16, Math.abs(b.x - a.x)) };
     }).filter((o) => o.k <= 1).sort((a, b) => a.k - b.k);
-    if (near.length) return { feature: near[0].f };
+    if (near.length) return flag({ feature: near[0].f });
     raycaster.setFromCamera(new THREE.Vector2(x / rect.width * 2 - 1, 1 - y / rect.height * 2), camera);
     const hit = ground && raycaster.intersectObject(ground)[0];
-    if (!hit) return {};
+    if (!hit) return flag({});
     const clamp = (v) => Math.max(-19, Math.min(19, v));
-    return { point: { x: +clamp(hit.point.x).toFixed(2), z: +clamp(hit.point.z).toFixed(2) } };
+    return flag({ point: { x: +clamp(hit.point.x).toFixed(2), z: +clamp(hit.point.z).toFixed(2) } });
   }
   const v3 = new THREE.Vector3();
   function frame(sim2, dt, briefing2 = false, planning2 = null, area = null) {
@@ -2585,7 +2669,7 @@ function renderCard() {
     <p class="small">Místa: ${sim.world.features.filter((f) => ["bridge", "ford", "torii"].includes(f.type)).map((f) => f.name).join(", ")}</p>`;
   if (phase === "observe") {
     $("cardTitle").textContent = "Pozorování bojiště";
-    c.innerHTML = `<p class="small">Verze 0.7 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><p class="small"><b>Tvoje zbraně:</b> ${loadout()}</p><ul>${intel().map((t) => `<li>${t}</li>`).join("")}</ul>
+    c.innerHTML = `<p class="small">Verze 0.8 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><p class="small"><b>Tvoje zbraně:</b> ${loadout()}</p><ul>${intel().map((t) => `<li>${t}</li>`).join("")}</ul>
       <button class="seal" id="go">Vydat první rozkaz</button>`;
     $("go").onclick = () => {
       phase = "order";
@@ -2639,7 +2723,7 @@ function leavePlan() {
 }
 function refreshPlan() {
   renderCard();
-  view.drawRoutes(sim, routes(sim, planning, briefing()), planning.sel);
+  view.drawRoutes(sim, routes(sim, planning, briefing()), planning.sel, formationCircle(sim, planning));
 }
 function renderPlanner(c) {
   const first = phase === "order", top = c.scrollTop;
@@ -2683,7 +2767,7 @@ function confirmPlan() {
 }
 view.onTap = (x, y) => {
   if (!planning) return;
-  tap(sim, planning, view.pick(sim, x, y, briefing()));
+  tap(sim, planning, view.pick(sim, x, y, briefing(), formationCircle(sim, planning)));
   refreshPlan();
 };
 async function send() {

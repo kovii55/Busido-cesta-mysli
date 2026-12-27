@@ -57,7 +57,7 @@ function renderCard() {
     <p class="small">Místa: ${sim.world.features.filter(f => ['bridge', 'ford', 'torii'].includes(f.type)).map(f => f.name).join(', ')}</p>`;
   if (phase === 'observe') {
     $('cardTitle').textContent = 'Pozorování bojiště';
-    c.innerHTML = `<p class="small">Verze 0.7 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><p class="small"><b>Tvoje zbraně:</b> ${loadout()}</p><ul>${intel().map(t => `<li>${t}</li>`).join('')}</ul>
+    c.innerHTML = `<p class="small">Verze 0.8 · ${sim.world.biome}. Rozhlédni se a zapamatuj si, co vidíš.</p><p class="small"><b>Tvoje zbraně:</b> ${loadout()}</p><ul>${intel().map(t => `<li>${t}</li>`).join('')}</ul>
       <button class="seal" id="go">Vydat první rozkaz</button>`;
     $('go').onclick = () => { phase = 'order'; renderCard(); };
   } else if (phase === 'order' || phase === 'pause') {
@@ -94,7 +94,7 @@ function enterPlan(draft = planner.newDraft()) {
   refreshPlan();
 }
 function leavePlan() { planning = null; view.cam.mode = 'follow'; view.drawPlan(sim); renderCard(); }
-function refreshPlan() { renderCard(); view.drawRoutes(sim, planner.routes(sim, planning, briefing()), planning.sel); }
+function refreshPlan() { renderCard(); view.drawRoutes(sim, planner.routes(sim, planning, briefing()), planning.sel, planner.formationCircle(sim, planning)); }
 
 function renderPlanner(c) {
   const first = phase === 'order', top = c.scrollTop;
@@ -125,7 +125,7 @@ function confirmPlan() {
 
 view.onTap = (x, y) => {
   if (!planning) return;
-  planner.tap(sim, planning, view.pick(sim, x, y, briefing()));
+  planner.tap(sim, planning, view.pick(sim, x, y, briefing(), planner.formationCircle(sim, planning)));
   refreshPlan();
 };
 

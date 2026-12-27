@@ -42,6 +42,10 @@ vedoucí jde při řazení ostatním naproti. Test: `node test/escape.test.mjs`
 Přání hráče: z formace vede jen „Oddělit“/„oddělte se“ nebo rozpuštění. Samostatný úkol člena (i bez boje) je odbočka,
 po splnění se vrací; u krytu, keře a „drž“ čeká na místě do nového rozkazu velitele formace.
 
+## Verze 0.8
+Na mapě kolečko kolem formace (ťuknutí dovnitř = celá, na člověka = jen on). Rozkaz formaci (i kryt, keř a další
+trasa) plní všichni spolu: kryjí se u stejného balvanu, vedoucí počká, znovu se seřadí a jdou. Test: `node test/together.test.mjs`
+
 ## Zbývá z fáze 1
 1. Ověřit Gemini/Gemma se skutečným klíčem a doladit prompt
 2. Paměťové otázky v lichých pauzách, klasické pauzy v sudých, jednorázový pokřik

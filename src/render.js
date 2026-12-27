@@ -245,7 +245,7 @@ export function createView(canvas, labelLayer) {
   }
 
   // Plánovací mapa: trasy, zastávky a kroužky pod vybranými
-  function drawRoutes(sim, routes, selected) {
+  function drawRoutes(sim, routes, selected, circle = null) {
     overlay.traverse(o => o.geometry?.dispose()); overlay.clear();
     const h = sim.world.height;
     for (const r of routes) {
@@ -262,6 +262,17 @@ export function createView(canvas, labelLayer) {
       }
       for (const p of r.stops) overlay.add(mesh(new THREE.SphereGeometry(0.45, 10, 8), m, p.x, h(p.x, p.z) + 0.6, p.z));
     }
+    if (circle) {
+      const pts = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = i / 48 * Math.PI * 2, x = circle.x + Math.cos(a) * circle.r, z = circle.z + Math.sin(a) * circle.r;
+        pts.push(new THREE.Vector3(x, h(x, z) + 0.45, z));
+      }
+      const m = new THREE.MeshBasicMaterial({ color: circle.selected ? '#ffffff' : '#f0d9a0', fog: false });
+      overlay.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, circle.selected ? 0.28 : 0.14, 6), m));
+      const fill = mesh(new THREE.CircleGeometry(circle.r, 40), new THREE.MeshBasicMaterial({ color: '#f0d9a0', transparent: true, opacity: circle.selected ? 0.28 : 0.12, depthTest: false, fog: false }), circle.x, h(circle.x, circle.z) + 0.3, circle.z);
+      fill.rotation.x = -Math.PI / 2; overlay.add(fill);
+    }
     for (const id of selected) {
       const u = sim.byId[id];
       const ring = mesh(new THREE.RingGeometry(1.1, 1.5, 24), new THREE.MeshBasicMaterial({ color: PATH_COLORS[id], side: THREE.DoubleSide, fog: false }), u.x, h(u.x, u.z) + 0.3, u.z);
@@ -270,25 +281,32 @@ export function createView(canvas, labelLayer) {
   }
 
   // Na co hráč ťukl: bojovník, viditelný nepřítel, místo, nebo bod na zemi
-  function pick(sim, clientX, clientY, briefing) {
+  function pick(sim, clientX, clientY, briefing, circle = null) {
     const rect = canvas.getBoundingClientRect(), x = clientX - rect.left, y = clientY - rect.top;
     const screen = (px, py, pz) => { const p = new THREE.Vector3(px, py, pz).project(camera); return { x: (p.x + 1) / 2 * rect.width, y: (1 - p.y) / 2 * rect.height }; };
     const h = sim.world.height;
     const gap = (px, py, pz) => { const s = screen(px, py, pz); return Math.hypot(s.x - x, s.y - y); };
     const units = sim.units.filter(u => u.hp > 0 && (u.team === 'ally' || seenByTeam(sim, u, briefing)))
-      .map(u => ({ u, d: gap(u.x, h(u.x, u.z) + 1.5, u.z) })).filter(o => o.d < 24).sort((a, b) => a.d - b.d);
+      // tělo i štítek; vlastní mají užší zásah, aby šlo ťuknout i vedle nich do kolečka
+      .map(u => ({ u, d: Math.min(gap(u.x, h(u.x, u.z) + 1.5, u.z), gap(u.x, h(u.x, u.z) + 4.2, u.z)) })).filter(o => o.d < (o.u.team === 'ally' && circle ? 14 : 24)).sort((a, b) => a.d - b.d);
     if (units.length) return units[0].u.team === 'ally' ? { unit: units[0].u.id } : { enemy: units[0].u.id };
+    let inside = false;
+    if (circle) {
+      const cy = h(circle.x, circle.z) + 0.5, c = screen(circle.x, cy, circle.z), e = screen(circle.x + circle.r, cy, circle.z);
+      inside = Math.hypot(c.x - x, c.y - y) <= Math.abs(e.x - c.x);
+    }
+    const flag = hit => inside ? { ...hit, formation: true } : hit;
     const near = sim.world.features.filter(f => f.type !== 'hill').map(f => {
       const fz = f.type === 'bridge' || f.type === 'ford' ? sim.world.riverZ(f.x) : f.z, fy = h(f.x, fz) + 0.8;
       const a = screen(f.x, fy, fz), b = screen(f.x + Math.max(f.radius, 1.5), fy, fz);
       return { f, k: Math.hypot(a.x - x, a.y - y) / Math.max(16, Math.abs(b.x - a.x)) };
     }).filter(o => o.k <= 1).sort((a, b) => a.k - b.k);
-    if (near.length) return { feature: near[0].f };
+    if (near.length) return flag({ feature: near[0].f });
     raycaster.setFromCamera(new THREE.Vector2(x / rect.width * 2 - 1, 1 - y / rect.height * 2), camera);
     const hit = ground && raycaster.intersectObject(ground)[0];
-    if (!hit) return {};
+    if (!hit) return flag({});
     const clamp = v => Math.max(-19, Math.min(19, v));
-    return { point: { x: +clamp(hit.point.x).toFixed(2), z: +clamp(hit.point.z).toFixed(2) } };
+    return flag({ point: { x: +clamp(hit.point.x).toFixed(2), z: +clamp(hit.point.z).toFixed(2) } });
   }
 
   const v3 = new THREE.Vector3();

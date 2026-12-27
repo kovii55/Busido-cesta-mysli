@@ -40,7 +40,7 @@ function leaveFormation(sim, d, ids) {
   d.formation = order.length > 1 ? { ...f, order } : 'none';
 }
 
-function give(sim, d, steps, label, individual = false) {
+function give(sim, d, steps, label) {
   if (!d.sel.length) { d.msg = 'Nejdřív vyber bojovníka (nahoře v kartě nebo ťuknutím na něj).'; return; }
   const f = formationOf(sim, d);
   let ids = d.sel.filter(id => sim.byId[id].hp > 0), followed = false;
@@ -51,8 +51,9 @@ function give(sim, d, steps, label, individual = false) {
     d.msg = `${ids.map(id => NAMES[id]).join(', ')}: bez boje – ${label}`;
     return;
   }
-  if (!individual && f && ids.includes(f.order[0])) { // formaci velí první, ostatní jdou za ním
+  if (f && ids.includes(f.order[0])) { // formaci velí první, ostatní dělají všechno s ním
     followed = ids.some(id => id !== f.order[0] && f.order.includes(id));
+    for (const id of ids) if (id !== f.order[0] && f.order.includes(id)) delete d.units[id];
     ids = ids.filter(id => id === f.order[0] || !f.order.includes(id));
   }
   ids.forEach((id, i) => {
@@ -66,13 +67,32 @@ function give(sim, d, steps, label, individual = false) {
   d.msg = `${ids.map(id => NAMES[id]).join(', ')}: ${label}${followed ? ' (formace jde za ním)' : ''}`;
 }
 
+// Kolečko kolem formace: jen ti, kdo jsou právě pohromadě s velitelem
+export function formationCircle(sim, d) {
+  const f = formationOf(sim, d);
+  if (!f) return null;
+  const head = sim.byId[f.order[0]];
+  const near = f.order.map(id => sim.byId[id]).filter(u => u.hp > 0 && Math.hypot(u.x - head.x, u.z - head.z) < 9);
+  if (near.length < 2) return null;
+  const x = near.reduce((a, u) => a + u.x, 0) / near.length, z = near.reduce((a, u) => a + u.z, 0) / near.length;
+  return { x, z, r: Math.max(...near.map(u => Math.hypot(u.x - x, u.z - z))) + 2.4, selected: f.order.every(id => d.sel.includes(id)) && !d.used };
+}
+
 export function tap(sim, d, hit) {
-  if (hit.unit) return toggle(sim, d, hit.unit);
+  const f0 = formationOf(sim, d);
+  if (hit.unit) { // přímo na člověka = jen on
+    if (f0?.order.includes(hit.unit)) { d.sel = [hit.unit]; d.used = false; d.msg = `Vybrán jen ${NAMES[hit.unit]}.`; return; }
+    return toggle(sim, d, hit.unit);
+  }
+  if (hit.formation && !(f0.order.every(id => d.sel.includes(id)) && !d.used)) { // do kolečka = celá formace
+    d.sel = [...f0.order]; d.used = false; d.msg = 'Vybrána celá formace. Ťukni, kam má jít.';
+    return;
+  }
   if (hit.enemy && d.quiet) { d.msg = 'V režimu „Bez boje“ se neútočí. Ťukni na místo.'; return; }
   if (hit.enemy) return give(sim, d, [{ type: 'engage', target: hit.enemy }], `útok na nepřítele ${markNo(sim, hit.enemy)}`);
   const f = hit.feature;
-  if (f?.type === 'boulder') return give(sim, d, [{ type: 'take_cover', feature: f.id }], `do krytu (${f.name})`, true);
-  if (f?.type === 'bush') return give(sim, d, [{ type: 'hide_in_bush', feature: f.id }, ...(d.quiet ? [] : [{ type: 'ambush_in_bush' }])], `${d.quiet ? 'úkryt' : 'léčka'} (${f.name})`, true);
+  if (f?.type === 'boulder') return give(sim, d, [{ type: 'take_cover', feature: f.id }], `do krytu (${f.name})`);
+  if (f?.type === 'bush') return give(sim, d, [{ type: 'hide_in_bush', feature: f.id }, ...(d.quiet ? [] : [{ type: 'ambush_in_bush' }])], `${d.quiet ? 'úkryt' : 'léčka'} (${f.name})`);
   if (f) return give(sim, d, [{ type: 'move_to', feature: f.id }], f.name);
   if (hit.point) give(sim, d, [{ type: 'move_to', point: hit.point }], 'přesun na vybrané místo');
 }
