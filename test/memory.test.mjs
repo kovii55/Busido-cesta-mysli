@@ -59,5 +59,21 @@ if (M.readGrade({ score: 90, effect: { type: 'ready', who: ['Takeda'] } }, sim, 
 if (M.readGrade({ score: 90, effect: { type: 'misled' } }, sim, q, 'vlevo').effect.type !== 'none') bad('zmateni');
 if (!throws(() => M.readGrade({ comment: 'x' }, sim, q, 'v'))) bad('bez-znamky');
 if (M.total({ grades: [{ score: 100, weight: 1 }, { score: 0, weight: 0.5 }] }) !== 67) bad('prumer');
+// scénář od AI
+{
+  const s = makeSim(makeWorld(12, { size: 5 })), items = M.pool(s), bush = items.find(i => i.id.startsWith('lecka:'));
+  const rep = (id, text = 'Něco se tam pohnulo u řeky.') => ({ who: 'Mnich', text, items: [id] });
+  const good = { title: 'T', briefing: 'B', doctrine: 'kleste', ambush: bush.bush, reports: [rep(bush.id), rep('strelec'), rep('pocet'), rep('plan')] };
+  M.applyScenario(s, M.readScenario(good, s));
+  if (!s.units.find(u => u.lurk) || s.doctrine !== 'kleste' || s.intel.length !== 4 || M.facts(s).filter(f => f.tag === 'léčka').length !== 1) bad('scenar');
+  for (const broken of [{ ...good, doctrine: 'x' }, { ...good, reports: good.reports.slice(1) }, { ...good, ambush: null }, { ...good, reports: [] }]) if (!throws(() => M.readScenario(broken, s))) bad('scenar-kontrola');
+  if (/undefined|NaN/.test(M.scenarioPrompt(s))) bad('scenar-prompt');
+  M.applyScenario(s, M.readScenario({ ...good, ambush: null, reports: [rep('strelec'), rep('pocet'), rep('plan'), rep('strelec')] }, s));
+  if (s.units.some(u => u.lurk)) bad('scenar-bez-lecky');
+}
+const seenTexts = new Set(); let total = 0, land = 0;
+for (let seed = 300; seed < 340; seed++) { const s = makeSim(makeWorld(seed)); for (const t of M.scout(s)) { total++; seenTexts.add(t.replace(/^\S+( zpěvák)? /, '')); } const q = [M.localQuestion(s, [], M.brief(s, []))]; const q2 = M.localQuestion(s, q, M.brief(s, q)); if ([...q, q2].some(x => x.facts.some(f => f.tag === 'terén'))) land++; }
+if (land !== 40) bad('teren-otazky', land);
+console.log(`Hlášení: ${seenTexts.size} různých ze ${total} ve 40 bitvách`);
 console.log(`Léčka v ${spies} z 200 bitev · bez varování zaskočen ${stunned}/${passes}, ve střehu udeřil první ${ready} · správná odpověď uznána ${full}/${asked}`);
 console.log('Selhání:', fail);

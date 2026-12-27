@@ -31,9 +31,12 @@ script = [good(plan)]; let r = await callTacticalAI(s, 'x');
 if (r.model !== 'gemini-flash-lite-latest' || calls[0].body.generationConfig.responseMimeType !== 'application/json' || calls[0].body.generationConfig.responseSchema) bad('hlavni');
 script = [[429, { error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded for model' } }], good('```json\n' + plan + '\n```')]; r = await callTacticalAI(s, 'x');
 if (r.model !== 'gemma-4-31b-it' || calls.at(-1).body.generationConfig.responseMimeType || !r.errors[0].includes('429') || !r.errors[0].includes('Quota exceeded')) bad('zaloha', r);
+script = [good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemma-4-31b-it' || !r.errors[0].includes('odpočívá')) bad('odpocinek', r);
+const now = Date.now; Date.now = () => now() + 60000; // odpočinek vypršel
 script = [[503, 'busy'], good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemini-flash-lite-latest' || r.errors.length !== 1) bad('opakovani');
-script = [good('nevím'), good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemma-4-31b-it') bad('spatny-json');
-script = [good('{"units":{}}'), good(plan)]; r = await callTacticalAI(s, 'x', j => { if (!Object.keys(j.units).length) throw new Error('prázdný'); }); if (r.model !== 'gemma-4-31b-it') bad('prazdny-plan');
+script = [good('nevím'), good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemini-flash-lite-latest' || !JSON.stringify(calls.at(-1).body).includes('Oprav pouze')) bad('oprava');
+script = [good('nevím'), good('pořád nic'), good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemma-4-31b-it') bad('spatny-json');
+script = [good('{"units":{}}'), good('{"units":{}}'), good(plan)]; r = await callTacticalAI(s, 'x', j => { if (!Object.keys(j.units).length) throw new Error('prázdný'); }); if (r.model !== 'gemma-4-31b-it') bad('prazdny-plan');
 script = [[400, { error: { message: 'A' } }], [404, { error: { message: 'B' } }]];
 try { await callTacticalAI(s, 'x'); bad('chyby'); } catch (e) { if (!/400[\s\S]*A[\s\S]*404[\s\S]*B/.test(e.message)) bad('chyby', e.message); }
 
@@ -55,7 +58,7 @@ for (let seed = 1; seed <= 200; seed++) {
   const [lead, ...rest] = order.map(id => sim.byId[id]);
   for (let t = 0; t < 60 && !sim.over; t += 0.05) {
     step(sim);
-    const early = rest.find(u => u.atk >= 0);
+    const early = rest.find(u => u.atk >= 0 && !WEAPONS[u.weapon].ranged); // střelci smějí pálit kdykoli
     if (lead.atk >= 0 || early) {
       fights++;
       if (lead.atk >= 0 && (!early || lead.atk <= early.atk)) first++;

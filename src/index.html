@@ -12,13 +12,11 @@
 html,body{height:100%;overflow:hidden;background:#3a2e25;color:#f1e4c9;font:15px/1.4 Georgia,'Noto Serif',serif}
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.label{position:absolute;left:0;top:0;white-space:nowrap;text-align:center;font-size:11px;background:#2a2019cc;border:1px solid #8a7050;border-radius:6px;padding:1px 6px}
+.label{position:absolute;left:0;top:0;will-change:transform;white-space:nowrap;text-align:center;font-size:11px;background:#2a2019cc;border:1px solid #8a7050;border-radius:6px;padding:1px 6px}
 .label.enemy{border-color:#c82d38;background:#2a1214dd}
 .label i{display:block;font-size:10px;opacity:.85}
 .label.tag{font-size:12px;border-radius:50%;min-width:22px;height:22px;line-height:20px;padding:0 3px;color:#2a1a10;border:1px solid #1c130d}
-.label.tag.u-velitel{background:#f0d9a0}.label.tag.u-hattori{background:#8fc7b5}.label.tag.u-takeda{background:#f08a7a}
 .label.tag.foe{background:#9e1b24;color:#fff}.label.tag.sel{outline:3px solid #fff}
-button.u-velitel{border-color:#f0d9a0}button.u-hattori{border-color:#8fc7b5}button.u-takeda{border-color:#f08a7a}
 #card.planning #cardBody{max-height:39vh}#card.planning .chips button{font-size:12px;padding:5px 8px}.hint{margin:3px 0;color:#f0d9a0}
 .tabs button{padding:5px 7px}#card.busy{pointer-events:none;opacity:.8}#cardBody summary{font-size:13px}
 .shout{width:100%;margin-top:6px;font-size:13px}.shout:disabled{opacity:.5}.ask{font-size:16px;margin:4px 0 8px}.big{font-size:20px;color:#f0d9a0;margin:2px 0 6px}
@@ -49,19 +47,49 @@ dialog{margin:auto;width:min(94vw,520px);max-height:85vh;background:#3a2e25;colo
 dialog::backdrop{background:#0008}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin-top:6px}
 .dh{display:flex;justify-content:space-between;margin-bottom:8px}
+.squads span{align-self:center}#who{display:flex;gap:3px;flex:none}.plan ul{margin:2px 0}.news{color:#ffd98a;font-weight:bold}#cardBody summary{cursor:pointer}
+#card.busy #stop{pointer-events:auto}
+#fw{width:100%;max-height:44vh;touch-action:none;background:#2a2019;border:1px solid #6e573e;border-radius:8px}#fw g{cursor:grab}#fw circle{stroke:#1c130d;stroke-width:1.5}#fw circle.pick{stroke:#fff;stroke-width:4}
+.ft{fill:#cbb68c;font-size:11px}.fl{fill:#2a1a10;font-size:13px;font-weight:bold;pointer-events:none}.fw{fill:#e8d8b4;font-size:9px;pointer-events:none}.shapes button{font-size:12px}
+input[type=range]{padding:0;accent-color:#b8292f}
+/* menu */
+.menu #hud,.menu #card,.menu #labels,.menu #zoom,.menu #sent,.menu #timer{display:none}
+#menu{position:fixed;inset:0;pointer-events:none;display:none;flex-direction:column;justify-content:space-between}.menu #menu{display:flex}
+#menu>*{pointer-events:auto;width:100%;max-width:520px;margin:0 auto}
+.mtop{padding:calc(12px + env(safe-area-inset-top)) 16px 26px;text-align:center;background:linear-gradient(#2a2019f2,#2a2019b0 65%,#2a201900);pointer-events:none!important}.mtop.slim{padding-bottom:14px;pointer-events:auto!important}
+h1{font-size:34px;letter-spacing:.22em;margin-right:-.22em;color:#f0d9a0;font-weight:normal}.sub{letter-spacing:.3em;font-size:12px;color:#e2a5a0;margin-bottom:8px}
+.who{display:flex;justify-content:center;gap:8px;align-items:baseline}.who span{color:#e0b45a}
+.bar{height:5px;background:#1d1510;border-radius:3px;overflow:hidden;margin:5px auto;max-width:260px}.bar i{display:block;height:100%;background:#b8292f}
+.mbot{padding:26px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#2a201900,#2a2019d8 24%,#2a2019f5)}
+.mode,.big-mode{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:9px 12px;margin-bottom:8px;background:#3a2e25ee;border-color:#8a7050;border-radius:10px}
+.mode b,.big-mode b{display:block;font-size:17px;color:#f0d9a0}.mode small,.big-mode small{font-size:12.5px;opacity:.85}.mode em,.big-mode em{margin-left:auto;font-size:12px;white-space:nowrap;color:#e0b45a;font-style:normal}.ico{font-size:26px}
+.big-mode{border:1px solid #8a7050}.big-mode.on{border-color:#e87a96;background:#5a1f25ee}.big-mode:disabled,.big-mode.soon{opacity:.6;cursor:default}
+.play{font-size:23px;letter-spacing:.2em;padding:13px;margin:0 0 9px;border-radius:12px;box-shadow:0 3px 0 #6d141b}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.grid button{padding:8px 2px;font-size:20px;background:#3a2e25ee}.grid span{display:block;font-size:12px}
+.sheet{margin-top:auto!important;max-height:78vh;overflow:auto;background:#3a2e25f5;border-top:1px solid #8a7050;border-radius:16px 16px 0 0;padding-top:12px}.editor .sheet{max-height:50vh}
+.page{height:100%;overflow:auto;background:#3a2e25;padding:calc(10px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}
+#menu.stats,#menu.mini,#menu.data{background:#3a2e25}
+.mhead{display:flex;align-items:center;gap:12px;margin-bottom:8px;text-align:left}h2{font-size:20px;color:#f0d9a0;font-weight:normal}h3{margin:16px 0 4px;color:#e0b45a;font-size:16px}
+.stat{background:#2f251d;border:1px solid #6e573e;border-radius:10px;padding:8px 10px;margin:6px 0}.num{font-size:21px;color:#f0d9a0;margin:0 4px}.stat svg{width:100%;display:block}
+.gl{stroke:#6e573e;stroke-width:.6}.ax{fill:#cbb68c;font-size:9px}.ln{fill:none;stroke:#e87a96;stroke-width:2}.pt{fill:#e87a96}.day{fill:#8a6a48}.now{fill:#b8292f}
+.badges{display:grid;grid-template-columns:1fr 1fr;gap:6px}.badges div{background:#2f251d;border:1px solid #8a7050;border-radius:9px;padding:7px 9px;font-size:13px}.badges span{font-size:20px;margin-right:6px}.badges small{display:block;opacity:.8}.badges .off{opacity:.45;filter:grayscale(1)}
+table{width:100%;font-size:12.5px;border-collapse:collapse}td{padding:4px 3px;border-top:1px solid #57442f}
+.tabs2 button{font-size:12px;padding:4px 8px}.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.opts button{text-align:left;font-size:13px}.opts i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #1c130d}.opts small{display:block;font-size:11px;opacity:.9}.opts button:disabled{opacity:.55}
+@media(min-width:900px){#menu.home{flex-direction:row;align-items:flex-end;justify-content:center}#menu.home .mtop{position:absolute;top:0;left:50%;transform:translateX(-50%)}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="labels"></div>
 <div id="hud">
-  <button data-who="velitel" class="on">Velitel</button><button data-who="hattori">Hattori</button><button data-who="takeda">Takeda</button>
+  <button id="house" title="Do menu">⌂</button><span id="who"></span>
   <button id="top">Shora (−50%)</button><button id="arms" title="Zbraně">🗡</button><button id="brain" title="Plán AI">🧠</button><button id="gear" title="Nastavení">⚙</button><button id="terrain" title="Nový terén">↻</button>
 </div>
 <div id="sent"></div>
 <div id="timer"></div>
 <div id="zoom"><button id="zin">+</button><button id="zc">⌖</button><button id="zout">−</button></div>
 <div id="card"><div id="cardHead"><b id="cardTitle"></b><button id="fold">Sbalit / rozbalit</button></div><div id="cardBody"></div></div>
+<div id="menu"></div>
 <dialog id="dlg"><div class="dh"><b id="dlgTitle"></b><button id="dlgClose">✕</button></div><div id="dlgBody"></div></dialog>
 <script type="module">/*APP*/</script>
 </body>

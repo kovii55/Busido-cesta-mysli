@@ -72,9 +72,22 @@ s nastavitelným odstupem 2–10 m).
   Nepřátelé se hráči ukazují jen číslem (`anon`). Výsledky paměti v localStorage `busido.pamet`, pohled shora = −50 %.
 - Test: `node test/memory.test.mjs`
 
-## Další krok (přání hráče)
-1. 10 bojovníků na každé straně (dnes je trojice natvrdo v ALLIES, HUD, barvách, AI šabloně, memory.js nameRe), víc formací a zbraní, stejné zbraně vícekrát
-2. Ověřit otázky a rozkazy se skutečným klíčem a doladit obtížnost; skóre Logiky a grafy; brnění; chytřejší doktríny; ikona a manifest
+## Verze 2.0
+- Týmy 3 / 5 / 10 (`makeWorld(seed,{size})`, sestava ROSTER v plan.js, `ALLIES` se mění přes `setTeam`). Od 5 se zbraně smějí opakovat.
+- formations.js: tvary a místa; formwin.js: okno formace (tažení, vlastní tvar). Oddíly A/B/C: `sim.squads`, `enter()` v sim.js
+  přepíná stav formace, plán má `squads` a `per`. U mostu a brodu se velká formace stáhne do zástupu.
+- Nové zbraně nagae, wakizasi, kusarigama, suriken; doktríny vlny, kleste, vypad (`DOCTRINES`, `setDoctrine`); střelba za chůze (`snipe`).
+- Psát, Klikat a Bez boje sdílejí jeden koncept (`drafts.plan`). Pokyny navazují na `standing()`; ⏭ přeskočí, ✂ zahodí dosavadní.
+- memory.js: `pool` (ověřené položky), `scout` bez AI, `scenarioPrompt`/`applyScenario` s AI (záměr, léčka, hlášení), `terrainFacts`.
+- ai.js: jeden opravný dotaz, 25 s odpočinek po 429, zrušení. Logika se hodnotí na konci (AI, jinak podle výsledku).
+- figure.js: postava slitá do jedné sítě (10 na 10 má stejně vykreslení jako dřív 3 na 3). Štítky a pohyb se dopočítávají mezi kroky.
+- menu.js + profile.js: domů, režimy, pokrok (dva grafy, hodnosti, odznaky), editor Velitele, záloha bez klíče.
+- Testy navíc: `test/big.test.mjs`, `test/linked.test.mjs`. Adresa `#mapa=123&tym=10` otevře konkrétní bitvu.
+
+## Další krok (popis od hráče, příloha „hlavní menu a příběh“)
+1. Příběh: StoryState, bitva podle rozhodnutí (scénář už umí záměr, léčku a hlášení), režírovaná 3D scénka, potom volná chůze s joystickem
+2. Minihry (paměť, logika, znalosti); brnění v boji; ikona a manifest na plochu
+3. Doladit obtížnost otázek a 10 na 10 podle zkušeností se skutečným Gemini
 
 ## Známé meze
 Keř + obchvat: offline parser rozumí běžným obratům, ne libovolné větě.

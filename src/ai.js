@@ -1,6 +1,7 @@
 // Tenká vrstva pro AI. Klíč je jen v localStorage, nikdy v kódu.
-import { ACTIONS, EVENTS } from './plan.js';
-import { WEAPONS, markNo, anon } from './sim.js';
+import { ACTIONS, EVENTS, ALLIES, NAMES } from './plan.js';
+import { WEAPONS, markNo, anon, formationIn, awayIn, membersOf } from './sim.js';
+import { SHAPES, SQUADS } from './formations.js';
 
 const KEY = 'busido.ai', GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
 export const defaults = { provider: 'offline', geminiKey: '', model: 'gemini-flash-lite-latest', fallback: 'gemma-4-31b-it', endpoint: '', baseUrl: '', oaModel: '', oaKey: '' };
@@ -9,20 +10,22 @@ export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify
 
 // --- situace pro AI: jen to, co ví hráč; skrytého nepřítele si dohledá hra sama ---
 export function snapshot(sim, inputType) {
-  const r = v => +v.toFixed(1), f = sim.formation;
+  const r = v => +v.toFixed(1);
+  const form = k => { const f = formationIn(sim, k); return f ? { shape: f.shape, order: f.order, spacing: f.spacing, onlyForThisMarch: !!f.temp, leaderAway: awayIn(sim, k) === f.order[0] } : null; };
+  const used = SQUADS.map((_, k) => k).filter(k => membersOf(sim, k).some(id => sim.byId[id].hp > 0));
   const standing = u => u.queue.slice(u.step).map(({ type, feature, point, side, target, until, peace, tail }) => ({ type, feature, point, side, target, until, peace, tail }));
   return {
     inputType,
     features: sim.world.features.map(({ id, name, type, side, x, z, radius }) => ({ id, name, type, side, x, z, radius })),
     units: sim.units.filter(u => u.team === 'ally' && u.hp > 0).map(u => {
       const w = WEAPONS[u.weapon];
-      return { id: u.id, weapon: u.weapon, weaponName: w.name, role: w.ranged ? 'střelec' : ['jari', 'naginata'].includes(u.weapon) ? 'kopiník' : u.weapon === 'tate' ? 'štít' : 'boj nablízko',
+      return { id: u.id, weapon: u.weapon, weaponName: w.name, ...(used.length > 1 ? { squad: SQUADS[u.squad] } : {}), role: w.ranged ? 'střelec' : ['jari', 'naginata', 'nagae'].includes(u.weapon) ? 'kopiník' : u.weapon === 'tate' ? 'štít' : 'boj nablízko',
         range: w.range, armor: u.armor, hp: Math.round(u.hp), x: r(u.x), z: r(u.z), hiddenInBush: u.hidden, reloading: u.cooldown > 1, doing: anon(sim, u.status), standingSteps: standing(u) };
     }),
-    formation: f ? { shape: f.shape, order: f.order, spacing: f.spacing, onlyForThisMarch: !!f.temp, leaderAway: sim.away === f.order[0] } : null,
+    ...(used.length > 1 ? { formations: Object.fromEntries(used.map(k => [SQUADS[k], form(k)])) } : { formation: form(used[0] ?? 0) }),
     playerKnownIntel: {
       reportsBeforeBattle: sim.intel ?? [],
-      enemies: Object.entries(sim.seen ?? {}).filter(([id]) => sim.byId[id].hp > 0).map(([id, s]) => ({ id, number: markNo(sim, id), x: r(s.x), z: r(s.z), seenSecondsAgo: r(sim.t - s.t), weapon: s.armed ? sim.byId[id].weapon : 'neznámá' })),
+      enemies: Object.entries(sim.seen ?? {}).filter(([id]) => sim.byId[id].hp > 0 && !sim.byId[id].lurk).map(([id, s]) => ({ id, number: markNo(sim, id), x: r(s.x), z: r(s.z), seenSecondsAgo: r(sim.t - s.t), weapon: s.armed ? sim.byId[id].weapon : 'neznámá' })),
       note: 'Další nepřátelé mohou být skrytí; jejich počet hráč nezná.',
     },
     lastSeconds: sim.log.filter(e => e.t > sim.t - 5.5).slice(-12).map(e => anon(sim, e.text)),
@@ -32,13 +35,15 @@ export function snapshot(sim, inputType) {
 
 const FORMAT = `{"summary":"krátce česky, jak jsi rozkaz pochopil",
  "units":{"velitel":{"steps":[KROK,...],"reactions":[REAKCE,...]},"hattori":{...},"takeda":{...}},
- "formation":{"shape":"column|line|wedge","order":["první","druhý","třetí"],"spacing":1.7},
+ "formation":{"shape":"TVAR","order":["první","druhý","třetí"],"spacing":1.7},
  "march":{"shape":"...","order":[...],"spacing":1.7}, "solo":["id"], "tail":{"ids":["id"],"gap":3},
  "logicScore":0-100,"logicReason":"jedna krátká věta","memoryScore":0-100,"memoryReason":"jedna krátká věta"}`;
 
 const RULES = `ZÁKLAD
 - Dělej PŘESNĚ to, co rozkaz říká. Nic nepřidávej, nikoho neposílej do útoku, když to hráč neřekl.
-- Do "units" dej jen toho, koho se rozkaz týká. Ostatní vynech, pokračují podle standingSteps. "já" = velitel, "my dva" = zbylí dva, "všichni" = celý tým.
+- Do "units" dej jen toho, koho se rozkaz týká. Ostatní vynech, pokračují podle standingSteps. Stejné kroky pro víc lidí napiš jednou: "hattori,takeda":{...} nebo "all":{...}.
+- "steps" je vždy CELÝ nový seznam. Rozkaz obvykle navazuje na dřívější: co hráč nezměnil (standingSteps), v seznamu nech, doplněné přidej na správné místo, vypuštěné ("už nečekejte", "přeskočte to", "místo toho") vyřaď. Úplně nový rozkaz staré kroky nahradí.
+- "já" = velitel, "my dva" = zbylí dva, "všichni" = celý tým.
 - Klíče formation, march, solo, tail, reactions uveď jen tehdy, když je rozkaz potřebuje.
 - Kroky se plní po pořadě a žádný se nepřeskočí. Útok jako poslední krok trvá, dokud stojí nějaký nepřítel.
 - Role podle zbraně ("ten s kopím", "střelec", "ten se štítem") čti z units.weapon a role v SITUACI, ne ze jména.
@@ -51,7 +56,7 @@ E: ${EVENTS.join(', ')}
 - "braň / drž místo" = move_to feature, potom hold_position. "přes most/brod" = move_to s "cross":true.
 REAKCE {"when":{"event":E,"value":číslo},"do":KROK} – jednorázová odpověď na událost, potom se bojovník vrátí k plánu. Příklad: "když vystřelí, zvedni štít" = {"when":{"event":"enemy_fires"},"do":{"type":"shield_wall"}}.
 FORMACE
-- column = zástup za sebou, line = řada vedle sebe, wedge = klín neboli trojúhelník (první v čele, druhý vlevo, třetí vpravo; čelo útočí první). spacing 1.2 až 4 m.
+- TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== 'custom').map(([k, v]) => `${k} = ${v.name} (aspoň ${v.min}; ${v.info})`).join(' ')} wedge = i "trojúhelník". spacing 1.2 až 4 m.
 - Pořadí v "order" ber doslova z rozkazu ("Takeda první, Hattori druhý"). Pohyb a útok dej JEN prvnímu, ostatní jdou s ním sami.
 - Formace platí i v dalších kolech. "v této formaci" nebo beze zmínky = klíč formation vynech. Jen jiné rozestupy = {"spacing":číslo}. Zrušení = "formation":"none".
 - Z formace člen odejde jen krokem detach_from_formation ("oddělte se") nebo zrušením. Jiný vlastní úkol člena je odbočka, po ní se vrátí.
@@ -80,15 +85,22 @@ const EXAMPLES = [
     { summary: 'Přesun bez boje přes levý most v zástupu.', units: Object.fromEntries(['velitel', 'hattori', 'takeda'].map(id => [id, { steps: [{ type: 'move_to', feature: '<id levý most>', cross: true, peace: true }] }])), march: { shape: 'column', order: ['velitel', 'hattori', 'takeda'] } }],
 ];
 
-export function buildPrompt(sim, order, inputType = 'team_order', only = null) {
+// Velké týmy: skupiny podle zbraní a oddíly s vlastní formací
+const SQUAD_RULES = `ODDÍLY (tým má víc než tři lidi)
+- "střelci", "kopiníci", "šermíři", "štítonoši" = všichni s odpovídající role v units.
+- Rozdělí-li hráč tým nebo dá-li skupinám různé formace či cíle, vrať "squads":{"A":["velitel",...],"B":[...],"C":[...]} (nejvýš tři, každý bojovník jednou) a místo "formation" použij "formations":{"A":{"shape","order","spacing"},"B":{...}}. Pohyb a útok dej v "units" vždy jen prvnímu z oddílu.
+- "oddíl B" = bojovníci se squad B. Už rozdělené oddíly znovu nedělíš, dokud to hráč neřekne.`;
+
+export function buildPrompt(sim, order, inputType = 'team_order', only = null, draft = null) {
   return `Jsi taktický překladač rozkazů ve hře o samurajích. Přelož český rozkaz do JSON plánu. Odpověz POUZE jedním JSON objektem, bez komentářů a bez markdownu.
 FORMÁT:
 ${FORMAT}
 ${RULES}
+${sim.size > 3 ? SQUAD_RULES + '\n' : ''}V TÝMU JSOU: ${ALLIES.map(id => `${id} (${NAMES[id]})`).join(', ')}
 PŘÍKLADY (id míst vždy ber ze SITUACE; hodnocení tu není uvedené, ty ho doplň):
 ${EXAMPLES.map(([q, a]) => `Rozkaz: ${JSON.stringify(q)}\n${JSON.stringify(a)}`).join('\n')}
 ${only ? `TEĎ VELÍ JEN SÁM SOBĚ: rozkaz platí pouze pro "${only}". Do "units" dej jen "${only}", ostatním nic nedávej. Nepoužij formation, march, tail. Chce-li z formace, dej mu detach_from_formation.\n` : ''}SITUACE: ${JSON.stringify(snapshot(sim, inputType))}
-ROZKAZ HRÁČE: ${JSON.stringify(order)}`;
+${draft ? `UŽ ROZPRACOVANÝ ROZKAZ Z TÉHLE PAUZY (navazuj na něj, u dotčených vrať celý upravený seznam kroků): ${JSON.stringify(draft)}\n` : ''}ROZKAZ HRÁČE: ${JSON.stringify(order)}`;
 }
 
 // --- čtení odpovědi ---
@@ -132,19 +144,23 @@ export function extractAndRepairJson(text) {
 export const parseJson = extractAndRepairJson;
 
 // --- volání ---
+const running = new Set(); // právě běžící dotazy, aby šly zrušit
+export function cancelAI() { for (const c of running) c.abort('cancel'); }
 async function post(url, body, headers = {}) {
   let res, text;
+  const c = new AbortController(), timer = setTimeout(() => c.abort('timeout'), 25000);
+  running.add(c);
   try {
-    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000) });
+    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: c.signal });
     text = await res.text();
   } catch (e) {
-    const slow = e.name === 'TimeoutError';
-    throw Object.assign(new Error(slow ? 'Model neodpověděl do 25 s.' : `Síťová chyba (fetch): ${e.message}`), { transient: !slow });
-  }
+    const why = c.signal.aborted ? c.signal.reason : null;
+    throw Object.assign(new Error(why === 'cancel' ? 'Zrušeno.' : why === 'timeout' ? 'Model neodpověděl do 25 s.' : `Síťová chyba (fetch): ${e.message}`), { transient: !why, cancelled: why === 'cancel' });
+  } finally { clearTimeout(timer); running.delete(c); }
   if (!res.ok) {
     let msg = text;
     try { const d = JSON.parse(text), e = (Array.isArray(d) ? d[0] : d).error; if (e?.message) msg = `${e.status ? e.status + ': ' : ''}${e.message}`; } catch {}
-    throw Object.assign(new Error(`HTTP ${res.status} ${res.statusText}\n${msg}`), { transient: res.status >= 500 });
+    throw Object.assign(new Error(`HTTP ${res.status} ${res.statusText}\n${msg}`), { transient: res.status >= 500, status: res.status });
   }
   return JSON.parse(text);
 }
@@ -163,21 +179,38 @@ async function ask(s, model, prompt, temperature) {
   return out;
 }
 
-// check(json) vyhodí chybu, když je plán nepoužitelný – potom dostane šanci záložní model
+// Po HTTP 429 model chvíli odpočívá a rovnou se ptáme záložního
+const resting = new Map(), REST = 25000;
+
+// check(json) vyhodí chybu, když je odpověď nepoužitelná: model dostane jednu šanci ji opravit, potom přijde záložní
 export async function callTacticalAI(s, prompt, check = () => {}, temperature = 0.2) {
   if (s.provider === 'gemini' && !s.geminiKey) throw new Error('Chybí Google API klíč (⚙ Nastavení AI).');
   const errors = [];
-  const models = [...new Set(s.provider === 'gemini' ? [s.model, s.fallback].filter(Boolean) : [s.oaModel])];
-  for (const model of models) for (let attempt = 1; attempt <= 2; attempt++) {
-    const t0 = Date.now();
-    try {
-      const raw = await ask(s, model, prompt, temperature), json = extractAndRepairJson(raw);
-      check(json);
-      return { json, raw, model, ms: Date.now() - t0, errors };
-    } catch (e) {
-      errors.push(`[${model}, ${Date.now() - t0} ms] ${e.message}`);
-      if (!e.transient || attempt === 2) break; // opakuje se jen přechodná chyba, jinak rovnou záložní model
-      await new Promise(r => setTimeout(r, 800));
+  let models = [...new Set(s.provider === 'gemini' ? [s.model, s.fallback].filter(Boolean) : [s.oaModel])];
+  const awake = models.filter(m => (resting.get(m) ?? 0) < Date.now());
+  if (awake.length) { for (const m of models) if (!awake.includes(m)) errors.push(`[${m}] odpočívá po HTTP 429`); models = awake; }
+  for (const model of models) {
+    let ask2 = prompt, repaired = false;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const t0 = Date.now();
+      let raw = null;
+      try {
+        raw = await ask(s, model, ask2, temperature);
+        const json = extractAndRepairJson(raw);
+        check(json);
+        return { json, raw, model, ms: Date.now() - t0, errors };
+      } catch (e) {
+        errors.push(`[${model}, ${Date.now() - t0} ms] ${e.message}`);
+        if (e.cancelled) throw new Error(errors.join('\n\n'));
+        if (e.status === 429) resting.set(model, Date.now() + REST);
+        if (raw !== null && !repaired) { // odpověď přišla, ale je vadná
+          repaired = true;
+          ask2 = `${prompt}\n\nTVOJE PŘEDCHOZÍ ODPOVĚĎ:\n${raw.slice(0, 6000)}\nOprav pouze tuto chybu a vrať celý platný JSON objekt: ${e.message.slice(0, 400)}`;
+          continue;
+        }
+        if (raw !== null || !e.transient || attempt > 1) break;
+        await new Promise(r => setTimeout(r, 800));
+      }
     }
   }
   throw new Error(errors.join('\n\n'));

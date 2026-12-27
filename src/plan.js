@@ -1,10 +1,18 @@
 // Vykonatelný jazyk akcí (DSL) a jeho kontrola. Sem sahá offline parser i AI.
-import { plain } from './places.js';
+import { plain, findPlace } from './places.js';
+import { SHAPES as FORMS, SQUADS } from './formations.js';
 export const ACTIONS = ['move_to', 'take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until', 'formation_follow',
   'detach_from_formation', 'flank', 'shield_wall', 'aim_and_fire', 'engage', 'protect_ally', 'feint_and_retreat', 'retreat_to'];
 export const EVENTS = ['arrived', 'after_seconds', 'all_allies_in_position', 'enemy_fires', 'enemy_enters_range', 'ally_hit', 'target_reloading', 'target_eliminated'];
-export const ALLIES = ['velitel', 'hattori', 'takeda'];
-export const NAMES = { velitel: 'Velitel', hattori: 'Hattori', takeda: 'Takeda' };
+// Celá sestava; do bitvy jde prvních „size“. Každý má jiné první písmeno (značky na mapě).
+export const ROSTER = ['velitel', 'hattori', 'takeda', 'sanada', 'kiso', 'uesugi', 'mori', 'asano', 'nagao', 'ikeda'];
+export const ALLIES = ROSTER.slice(0, 3); // mění se na místě přes setTeam
+export function setTeam(size) { ALLIES.splice(0, ALLIES.length, ...ROSTER.slice(0, size)); }
+export const NAMES = { velitel: 'Velitel', hattori: 'Hattori', takeda: 'Takeda', sanada: 'Sanada', kiso: 'Kiso', uesugi: 'Uesugi', mori: 'Mori', asano: 'Asano', nagao: 'Nagao', ikeda: 'Ikeda' };
+export const COLORS = { velitel: '#f0d9a0', hattori: '#8fc7b5', takeda: '#f08a7a', sanada: '#9db7ea', kiso: '#e6b35a', uesugi: '#c79be0', mori: '#a5cf6a', asano: '#f3a9cd', nagao: '#7fd0e0', ikeda: '#d8cfc2' };
+// kmeny jmen v českých pádech (bez diakritiky)
+export const STEMS = { velitel: 'velitel', hattori: 'hattor', takeda: 'taked', sanada: 'sanad', kiso: 'kis(?:o|a|u|ovi|em|ovo|e)\\b', uesugi: 'uesug', mori: 'mori(?:ho|mu|m|)\\b', asano: 'asan(?:o|a|u|ovi|em|e)\\b', nagao: 'naga(?:o|a|u|ovi|em)\\b', ikeda: 'iked' };
+export const stemOf = id => new RegExp('\\b' + STEMS[id]);
 
 function cleanStep(s, id, world, featureIds, warnings) {
   const type = s?.type ?? s?.action;
@@ -17,8 +25,10 @@ function cleanStep(s, id, world, featureIds, warnings) {
   if (step.feature && !featureIds.has(step.feature)) { // AI občas pošle jméno místo id
     const byName = world.features.find(f => plain(f.name ?? '') === plain(step.feature));
     if (byName) step.feature = byName.id;
+    else step.feature = findPlace(plain(step.feature), world, { x: 0, z: 8 })?.feature?.id ?? step.feature;
   }
   if (step.point && !(Number.isFinite(step.point.x) && Number.isFinite(step.point.z))) delete step.point;
+  else if (step.point) step.point = { x: Math.max(-19, Math.min(19, step.point.x)), z: Math.max(-19, Math.min(19, step.point.z)) };
   if (typeof step.until === 'string') step.until = { event: step.until };
   if (step.when && !step.until) step.until = typeof step.when === 'string' ? { event: step.when } : step.when;
   if (step.until && !EVENTS.includes(step.until.event)) { warnings.push(`${NAMES[id]}: neznámý spouštěč „${step.until.event}“`); delete step.until; }
@@ -35,7 +45,7 @@ export function validatePlan(raw, world) {
   const featureIds = new Set(world.features.map(f => f.id));
   // AI někdy vrátí „plans“, seznam místo objektu nebo jména s velkým písmenem
   const src = raw?.units ?? raw?.plans ?? raw ?? {}, given = {};
-  for (const [k, v] of Array.isArray(src) ? src.map(o => [o?.id ?? o?.unit ?? '', o]) : Object.entries(src)) { const id = ['velitel', 'hattori', 'takeda'].includes(plain(k)) ? plain(k) : null; if (id) given[id] ??= v; }
+  for (const [k, v] of Array.isArray(src) ? src.map(o => [o?.id ?? o?.unit ?? '', o]) : Object.entries(src)) for (const id of /^(all|vsichni|tym)$/.test(plain(k)) ? ALLIES : String(k).split(/[,;+]\s*/).map(allyId)) if (ALLIES.includes(id)) given[id] ??= v; // „hattori,kiso“ = stejné kroky pro oba
   for (const id of ALLIES) {
     const u = given[id];
     if (!u) continue;
@@ -53,12 +63,23 @@ export function validatePlan(raw, world) {
     }).filter(Boolean);
     if (steps.length) units[id] = { steps, reactions };
   }
-  const m = raw?.march, order = Array.isArray(m?.order) ? [...new Set(m.order.map(allyId).filter(Boolean))] : [];
-  const march = m && typeof m === 'object' ? { shape: m.shape === 'triangle' ? 'wedge' : SHAPES.includes(m.shape) ? m.shape : undefined, order, spacing: m.spacing } : undefined;
-  return { summary: String(raw?.summary ?? ''), units, warnings, formation: readFormation(raw, units), march, solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
-    tail: Array.isArray(raw?.tail?.ids) ? { ids: raw.tail.ids.map(allyId).filter(Boolean), gap: Number(raw.tail.gap) || 3 } : undefined,
-    scores: readScores(raw) };
+  // rozdělení na oddíly A, B, C
+  const squads = {}, per = {}, letter = k => { const i = SQUADS.indexOf(String(k).trim().toUpperCase().slice(-1)); return i >= 0 ? i : [0, 1, 2].includes(Number(k)) ? Number(k) : -1; };
+  for (const [k, v] of Object.entries(raw?.squads ?? {})) {
+    if (Array.isArray(v)) { if (letter(k) >= 0) for (const id of v.map(allyId)) if (ALLIES.includes(id)) squads[id] = letter(k); }
+    else if (allyId(k) && letter(v) >= 0) squads[allyId(k)] = letter(v);
+  }
+  for (const [k, f] of Object.entries(raw?.formations ?? {})) if (letter(k) >= 0) per[letter(k)] = { formation: readFormation({ formation: f }, {}) };
+  for (const [k, p] of Object.entries(raw?.per ?? {})) per[k] = { formation: readFormation(p, {}), march: readMarch(p), tail: readTail(p) };
+  return { summary: String(raw?.summary ?? ''), units, warnings, formation: Object.keys(per).length ? null : readFormation(raw, units), march: readMarch(raw), solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
+    tail: readTail(raw), squads: Object.keys(squads).length ? squads : undefined, per: Object.keys(per).length ? per : undefined, scores: readScores(raw) };
 }
+function readMarch(raw) {
+  const m = raw?.march;
+  if (!m || typeof m !== 'object') return undefined;
+  return { shape: shapeOf(m.shape), order: Array.isArray(m.order) ? [...new Set(m.order.map(allyId).filter(Boolean))] : [], spacing: m.spacing };
+}
+const readTail = raw => Array.isArray(raw?.tail?.ids) ? { ids: raw.tail.ids.map(allyId).filter(Boolean), gap: Number(raw.tail.gap) || 3 } : undefined;
 
 function readScores(raw) {
   const one = k => Number.isFinite(raw?.[k + 'Score']) ? { value: Math.round(Math.max(0, Math.min(100, raw[k + 'Score']))), why: String(raw[k + 'Reason'] ?? '') } : null;
@@ -66,18 +87,17 @@ function readScores(raw) {
   return logic || memory ? { logic, memory } : undefined;
 }
 
-const SHAPES = ['column', 'line', 'wedge'];
+const shapeOf = x => x === 'triangle' ? 'wedge' : FORMS[x] ? x : undefined;
 export function allyId(name) {
-  const p = plain(name);
-  return ALLIES.includes(p) ? p : /^(ja|me|velitel)/.test(p) ? 'velitel' : p.startsWith('taked') ? 'takeda' : p.startsWith('hattor') ? 'hattori' : null;
+  const p = plain(name ?? '').trim();
+  return ROSTER.includes(p) ? p : /^(ja|me|velitel)/.test(p) ? 'velitel' : ROSTER.find(id => stemOf(id).test(p)) ?? null;
 }
 // Formaci určuje hra, ne jednotlivé kroky: jeden vůdce, pevné pořadí, žádné kruhy.
 function readFormation(raw, units) {
   const f = raw?.formation;
   if (f === 'none' || f?.shape === 'none') return 'none';
-  const shapeOf = x => x === 'triangle' ? 'wedge' : SHAPES.includes(x) ? x : undefined;
-  const order = Array.isArray(f?.order) ? [...new Set(f.order.map(allyId).filter(Boolean))] : [];
-  if (order.length > 1) return { shape: shapeOf(f.shape) ?? 'column', order, spacing: f.spacing };
+  const order = Array.isArray(f?.order) ? [...new Set(f.order.map(allyId).filter(id => ALLIES.includes(id)))] : [];
+  if (order.length > 1) return { shape: shapeOf(f.shape) ?? 'column', order, spacing: f.spacing, ...(f.slots ? { slots: f.slots } : {}) };
   const follows = Object.entries(units).flatMap(([id, u]) => u.steps.filter(s => s.type === 'formation_follow').map(s => ({ id, s })));
   if (!follows.length) return f && (shapeOf(f.shape) || f.spacing) ? { shape: shapeOf(f.shape), order: null, spacing: f.spacing } : null;
   // řetěz „C za B, B za A“ se čte jako pořadí A, B, C

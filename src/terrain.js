@@ -21,7 +21,11 @@ export const THEMES = {
   ryze: { label: 'Zlatá pole', bushes: ['grass'], rocks: ['hay', 'rock'] },
 };
 
-export function makeWorld(seed = Date.now()) {
+// Kde tým začíná: trojice v řadě, větší týmy ve dvou řadách
+export const spawns = size => size <= 3 ? [0, -4, 4].map(x => ({ x, z: 13 }))
+  : [0, -4, 4, -8, 8, 0, -4, 4, -8, 8].slice(0, size).map((x, i) => ({ x, z: i < 5 ? 13 : 16 }));
+
+export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
   const r = rng(seed);
   const between = (a, b) => a + r() * (b - a);
   const look = rng(seed + 101), themeKeys = Object.keys(THEMES);
@@ -63,7 +67,7 @@ export function makeWorld(seed = Date.now()) {
     features.push(f);
     return f;
   };
-  const nearSpawn = (x, z, rad) => [-4, 0, 4].some(sx => Math.hypot(x - sx, z - 13) < rad + 1.2); // tým nezačíná v keři
+  const base = spawns(size), nearSpawn = (x, z, rad) => base.some(p => Math.hypot(x - p.x, z - p.z) < rad + 1.2); // tým nezačíná v keři
   const free = (x, z, rad) => !nearSpawn(x, z, rad) && Math.abs(z - riverZ(x)) > (river ? river.w + rad + 0.8 : 0) &&
     features.every(f => Math.hypot(f.x - x, f.z - z) > f.radius + rad + 1.2);
   const scatter = (type, count, x0, x1, z0, z1, rad0, rad1) => {
@@ -76,6 +80,10 @@ export function makeWorld(seed = Date.now()) {
   // Tři zaručené balvany na každé straně (kryt pro celý tým)
   for (const s of [1, -1]) {
     for (const bx of [-6, 0, 6]) add('boulder', bx + between(-1.5, 1.5), s * between(7.2, 9.2), between(1.15, 1.5));
+  }
+  if (size > 3) for (const s of [1, -1]) for (const bx of [-12.5, 12.5]) { // větší týmy potřebují víc krytu
+    const x = bx + between(-1.5, 1.5), z = s * between(6.5, 10), rad = between(1.15, 1.5);
+    if (free(x, z, rad)) add('boulder', x, z, rad);
   }
   const wide = style.bushes[0] === 'bush' ? 0 : 0.5; // háje a vysoká tráva jsou rozlehlejší
   scatter('bush', 3, -12, 12, 4, 13, 1.1, 1.5 + wide);
@@ -141,7 +149,7 @@ export function makeWorld(seed = Date.now()) {
     }
     return [...pts, raw.at(-1)];
   });
-  return { seed, theme, roads, biome: `${style.label} – ${biome.toLowerCase()}`, mountain, hills, river, riverZ, crossings, features, trees, solids, height };
+  return { seed, size, theme, roads, biome: `${style.label} – ${biome.toLowerCase()}`, mountain, hills, river, riverZ, crossings, features, trees, solids, height };
 }
 
 export const BODY = 0.3, RAIL_HALF = 2.8;

@@ -1,0 +1,112 @@
+// Hlavní menu: domů, výběr režimu, pokrok, editor Velitele, minihry a data.
+import * as store from './profile.js';
+import { NAMES } from './plan.js';
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const MODES = {
+  3: ['Šarvátka', '3 na 3', 'Rychlá bitva tří samurajů. Každá zbraň jen jednou.', '⚔️'],
+  5: ['Střet', '5 na 5', 'Nové formace, oddíly a víc krytů.', '🏹'],
+  10: ['Velká bitva', '10 na 10', 'Všechny formace, tři oddíly a vlny nepřátel.', '🏯'],
+};
+const SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 }; // místa, kde má tábor volný výhled
+
+export function createMenu({ root, view, start, showSettings, scene }) {
+  let screen = null, size = store.lastMode(), tab = 'helmet', sure = false, note = '';
+  const api = {
+    get open() { return screen !== null; },
+    get live() { return ['home', 'modes', 'editor'].includes(screen); }, // jen tady je za menu vidět 3D
+    area() { const t = root.querySelector('.mtop'), b = root.querySelector('.mbot'); return { top: t?.getBoundingClientRect().bottom ?? 0, bottom: b?.getBoundingClientRect().top ?? innerHeight }; },
+    show(s) {
+      if (screen === null) { const keys = Object.keys(SCENES); scene(SCENES[keys[new Date().getDate() % keys.length]]); }
+      screen = s; sure = false; document.body.classList.add('menu');
+      view.cam.mode = s === 'editor' ? 'editor' : 'lobby'; view.cam.turn = s === 'editor' ? 0.35 : 0; view.cam.weapon = store.profile().weapon;
+      draw();
+    },
+    hide() { screen = null; root.innerHTML = ''; document.body.classList.remove('menu'); view.cam.weapon = null; view.cam.mode = 'follow'; },
+  };
+  const back = title => `<div class="mhead"><button data-go="home">‹ Zpět</button><h2>${title}</h2></div>`;
+  const pct = v => v === null || v === undefined ? '–' : Math.round(v) + ' %';
+
+  const pages = {
+    home() {
+      const p = store.profile(), r = store.rank(), [n, vs, , icon] = MODES[size];
+      return `<div class="mtop"><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
+          <div class="who"><b>${esc(p.name || NAMES.velitel)}</b><span>${r.name}</span></div>
+          <div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${store.todayLine()}</p></div>
+        <div class="mbot"><button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small>${vs}</small></span><em>změnit ▸</em></button>
+          <button class="seal play" data-play>HRÁT</button>
+          <div class="grid"><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
+    },
+    modes() {
+      const soon = (i, n, t) => `<button class="big-mode" disabled><span class="ico">${i}</span><span><b>${n}</b><small>${t}</small></span><em>Brzy</em></button>`;
+      return `<div class="sheet mbot">${back('Vyber režim')}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === size ? ' on' : ''}" data-size="${k}"><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join('')}
+        ${soon('📜', 'Příběh', 'Větvené tažení se scénkami mezi bitvami.')}${soon('🧩', 'Minihry', 'Krátký trénink paměti, logiky a znalostí.')}</div>`;
+    },
+    stats() {
+      const l = store.battles(), r = store.rank(l);
+      const line = v => { // vývoj průměru, 0–100 %
+        if (v.length < 2) return '<p class="small">Křivka se ukáže po druhé bitvě.</p>';
+        const x = i => 26 + i / (v.length - 1) * 262, y = q => 74 - q * 0.64;
+        return `<svg viewBox="0 0 300 82" role="img" aria-label="Vývoj průměru">${[0, 50, 100].map(q => `<line x1="26" x2="288" y1="${y(q)}" y2="${y(q)}" class="gl"/><text x="21" y="${y(q) + 3}" text-anchor="end" class="ax">${q}</text>`).join('')}<polyline points="${v.map((q, i) => `${x(i).toFixed(1)},${y(q).toFixed(1)}`).join(' ')}" class="ln"/><circle cx="${x(v.length - 1)}" cy="${y(v.at(-1))}" r="3.5" class="pt"/></svg>`;
+      };
+      const bars = g => {
+        const d = [...g.days.slice(-9), ...(g.today === null ? [] : [{ d: 'dnes', avg: g.today }])];
+        if (!d.length) return '<p class="small">Zatím žádný výsledek v řadě.</p>';
+        const w = Math.min(30, 270 / d.length - 6), step = Math.min(44, 280 / d.length);
+        return `<svg viewBox="0 0 300 92" role="img" aria-label="Denní průměry">${d.map((q, i) => { const h = Math.max(2, q.avg * 0.58), x = 10 + i * step; return `<rect x="${x}" y="${74 - h}" width="${w}" height="${h}" rx="3" class="${q.d === 'dnes' ? 'now' : 'day'}"/><text x="${x + w / 2}" y="${70 - h}" text-anchor="middle" class="ax">${Math.round(q.avg)}</text><text x="${x + w / 2}" y="87" text-anchor="middle" class="ax">${q.d === 'dnes' ? 'dnes' : +q.d.slice(8) + '. ' + +q.d.slice(5, 7) + '.'}</text>`; }).join('')}</svg>`;
+      };
+      const box = ([k, n]) => { const g = store.improvement(k, l); return `<div class="stat"><b>${n}</b> <span class="num">${pct(g.avg)}</span> <span class="small">z ${g.n} ${g.n === 1 ? 'bitvy' : 'bitev'}</span>${line(g.line)}</div>`; };
+      const prog = ([k, n]) => { const g = store.progress(k, l); const how = g.value === null ? 'Dnes ještě nemáš výsledek.' : g.days.length ? `${pct(g.today)} dnes × součet předchozích dnů ${Math.round(g.sum)} %` : 'První den řady. Od zítřka se dnešní průměr začne násobit.'; return `<div class="stat"><b>${n}</b> <span class="num">${pct(g.value)}</span><p class="small">${how}</p>${bars(g)}</div>`; };
+      return `<div class="page">${back('Pokrok')}
+        <h3>${r.name}</h3><div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${r.next ? `Do hodnosti ${r.next} chybí ${r.need.toFixed(1).replace('.', ',')} bodu. Body dává průměr Paměti a Logiky, vítězství čtvrt bodu navíc.` : 'Nejvyšší hodnost.'}</p>
+        <h3>Zlepšení</h3><p class="small">Průměr všech bitev od posledního vynulování.</p>${store.CATS.map(box).join('')}<button class="shout" data-reset>${sure ? 'Opravdu začít počítat od nuly?' : 'Vynulovat zlepšení'}</button>
+        <h3>Postup</h3><p class="small">Dnešní průměr násobený součtem průměrů z předchozích dnů, dokud řada není přerušená.</p>${store.CATS.map(prog).join('')}
+        <h3>Odznaky</h3><div class="badges">${Object.entries(store.BADGES).map(([k, [i, n, t]]) => `<div class="${store.hasBadge(k, l) ? '' : 'off'}"><span>${i}</span><b>${n}</b><small>${t}</small></div>`).join('')}</div>
+        <h3>Poslední bitvy</h3>${l.length ? `<table>${l.slice(-12).reverse().map(b => `<tr><td>${+b.d.slice(8)}. ${+b.d.slice(5, 7)}.</td><td>${b.size} na ${b.size}</td><td>${b.win === null ? '' : b.win ? 'výhra' : 'prohra'}</td><td>P ${pct(b.memory)}</td><td>L ${pct(b.logic)}</td><td>${b.top ? '−50 %' : ''}</td></tr>`).join('')}</table>` : '<p class="small">Zatím žádná.</p>'}</div>`;
+    },
+    editor() {
+      const p = store.profile(), l = store.battles(), part = store.PARTS[tab];
+      return `<div class="mtop slim">${back('Velitel')}</div><div class="mbot sheet"><p class="small">Otáčej postavou tažením prstu.</p>
+        <label>Jméno<input id="nm" maxlength="18" value="${esc(p.name)}" placeholder="Velitel"></label>
+        <div class="chips tabs2">${Object.entries(store.PARTS).map(([k, q]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${q.name}</button>`).join('')}</div>
+        <div class="opts">${Object.entries(part.of).map(([k, [n, color, need]]) => { const lock = store.lockOf(need, l); return `<button data-opt="${k}" class="${p[tab] === k ? 'on' : ''}" ${lock ? 'disabled' : ''}>${color ? `<i style="background:${color}"></i>` : ''}${n}${lock ? `<small>🔒 ${lock}</small>` : ''}</button>`; }).join('')}</div>
+        ${note ? `<p class="small">${esc(note)}</p>` : ''}</div>`;
+    },
+    mini() {
+      return `<div class="page">${back('Minihry')}${[['🧠', 'Paměť', 'Zapamatuj si rozestavení a poslechni si hlášení.'], ['♟️', 'Logika', 'Krátké taktické hádanky.'], ['📚', 'Znalosti', 'Japonsko, zbraně a období Sengoku.'], ['🔀', 'Kombinovaný režim', 'Od každého trochu.']].map(([i, n, t]) => `<div class="big-mode soon"><span class="ico">${i}</span><span><b>${n}</b><small>${t}</small></span><em>Brzy</em></div>`).join('')}</div>`;
+    },
+    data() {
+      return `<div class="page">${back('Nastavení')}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
+        <h3>Záloha postupu</h3><p class="small">Výsledky, odznaky a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
+        <button class="shout" data-export>⬇ Uložit zálohu (JSON)</button><button class="shout" data-import>⬆ Nahrát zálohu</button><input type="file" id="file" accept=".json,application/json" hidden><p class="small" id="dataNote">${esc(note)}</p></div>`;
+    },
+  };
+
+  function draw() {
+    const old = root.querySelector('.opts, .page, .sheet')?.scrollTop ?? 0;
+    root.innerHTML = pages[screen](); root.className = screen;
+    const box = root.querySelector('.opts, .page, .sheet'); if (box && root.dataset.last === screen) box.scrollTop = old;
+    root.dataset.last = screen;
+    const on = (q, fn) => root.querySelectorAll(q).forEach(b => b.onclick = () => fn(b));
+    on('[data-go]', b => { note = ''; api.show(b.dataset.go); });
+    on('[data-play]', () => start(size));
+    on('[data-size]', b => { size = +b.dataset.size; store.saveMode(size); api.show('home'); });
+    on('[data-reset]', () => { if (!sure) { sure = true; return draw(); } sure = false; store.resetImprovement(); draw(); });
+    on('[data-tab]', b => { tab = b.dataset.tab; view.cam.turn = ['back', 'mon', 'monColor'].includes(tab) ? Math.PI + 0.35 : 0.35; draw(); });
+    on('[data-opt]', b => { const p = store.profile(); p[tab] = b.dataset.opt; store.saveProfile(p); view.cam.weapon = p.weapon; view.setLook(store.lookOf(p)); draw(); });
+    on('[data-ai]', showSettings);
+    on('[data-export]', () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.exportData()], { type: 'application/json' })); a.download = `busido-zaloha-${store.dayOf()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      root.querySelector('#dataNote').textContent = 'Záloha uložena mezi stažené soubory.';
+    });
+    on('[data-import]', () => root.querySelector('#file').click());
+    const file = root.querySelector('#file'), nm = root.querySelector('#nm');
+    if (file) file.onchange = async () => {
+      if (!file.files[0]) return;
+      try { const n = store.importData(await file.files[0].text()); note = `Nahráno: ${n} bitev. Původní postup v tomhle prohlížeči byl nahrazen.`; view.setLook(store.lookOf(store.profile())); } catch (e) { note = e.message; }
+      draw();
+    };
+    if (nm) nm.oninput = () => { const p = store.profile(); p.name = nm.value.trim(); store.saveProfile(p); };
+  }
+  return api;
+}

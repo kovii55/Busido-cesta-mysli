@@ -1,0 +1,108 @@
+// Uložený postup hráče: vzhled Velitele, výsledky bitev, hodnost, odznaky, grafy a záloha. API klíč sem nepatří.
+const K = { look: 'busido.velitel', battles: 'busido.bitvy', reset: 'busido.zlepseni.od', mode: 'busido.rezim', old: 'busido.pamet', ideas: 'busido.napady' };
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+export const dayOf = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+
+// --- výsledky ---
+export function battles() {
+  const list = read(K.battles, null);
+  if (list) return list;
+  // převod výsledků paměti ze starší verze
+  return read(K.old, []).map(o => ({ d: o.d, size: 3, win: null, memory: o.score, logic: null, top: false }));
+}
+export function saveBattle(b) { const l = battles(); l.push({ d: dayOf(), ...b }); write(K.battles, l.slice(-1000)); return l; }
+export const CATS = [['memory', 'Paměť'], ['logic', 'Logika']];
+const mean = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
+const values = (l, cat) => l.filter(b => Number.isFinite(b[cat])).map(b => b[cat]);
+
+// Graf zlepšení: průměr všech bitev od posledního vynulování
+export function improvement(cat, list = battles(), from = read(K.reset, 0)) {
+  const v = values(list.slice(from), cat);
+  return { avg: mean(v), n: v.length, line: v.map((_, i) => mean(v.slice(0, i + 1))) };
+}
+export function resetImprovement() { write(K.reset, battles().length); }
+
+// Graf postupu: průměr dneška × součet průměrů předchozích dnů v nepřerušené řadě (včetně dne návratu)
+export function progress(cat, list = battles(), today = dayOf()) {
+  const days = {};
+  for (const b of list) if (Number.isFinite(b[cat])) (days[b.d] ??= []).push(b[cat]);
+  const before = d => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() - 1); return dayOf(t); };
+  const chain = [];
+  for (let d = before(today); days[d]; d = before(d)) chain.unshift({ d, avg: mean(days[d]) });
+  const now = days[today] ? mean(days[today]) : null, sum = chain.reduce((a, x) => a + x.avg, 0);
+  return { today: now, days: chain, sum, value: now === null ? null : chain.length ? now / 100 * sum : now };
+}
+export function todayLine() {
+  const l = battles().filter(b => b.d === dayOf());
+  if (!l.length) return 'Dnes ještě žádná bitva';
+  const part = CATS.map(([k, n]) => { const m = mean(values(l, k)); return m === null ? null : `${n} ${Math.round(m)} %`; }).filter(Boolean);
+  return [`Dnes: ${l.length} ${l.length === 1 ? 'bitva' : l.length < 5 ? 'bitvy' : 'bitev'}`, ...part].join(' • ');
+}
+
+// --- hodnosti a odznaky ---
+export const RANKS = [[0, 'Ašigaru'], [3, 'Samuraj'], [8, 'Hatamoto'], [16, 'Karó'], [30, 'Daimjó'], [50, 'Šógun']];
+export const points = (l = battles()) => l.reduce((s, b) => s + (mean([b.memory, b.logic].filter(Number.isFinite)) ?? 0) / 100 + (b.win ? 0.25 : 0), 0);
+export function rank(l = battles()) {
+  const p = points(l), i = RANKS.findLastIndex(([need]) => p >= need), next = RANKS[i + 1];
+  return { i, name: RANKS[i][1], points: p, next: next?.[1], part: next ? (p - RANKS[i][0]) / (next[0] - RANKS[i][0]) : 1, need: next ? next[0] - p : 0 };
+}
+export function streak(l = battles()) { let best = 0, run = 0, last = null; for (const d of [...new Set(l.map(b => b.d))].sort()) { const prev = new Date(d + 'T12:00:00'); prev.setDate(prev.getDate() - 1); run = last === dayOf(prev) ? run + 1 : 1; best = Math.max(best, run); last = d; } return best; }
+export const BADGES = {
+  krev: ['⚔️', 'První vítězství', 'Vyhraj bitvu', l => l.some(b => b.win)],
+  pamet3: ['🧠', 'Bystrá paměť', '3 bitvy s Pamětí nad 70 %', l => l.filter(b => b.memory > 70).length >= 3],
+  sto: ['💯', 'Nic neuniklo', 'Bitva se 100 % Paměti', l => l.some(b => b.memory === 100)],
+  logika3: ['♟️', 'Stratég', '3 bitvy s Logikou nad 70 %', l => l.filter(b => b.logic > 70).length >= 3],
+  pet: ['🖐', 'Velitel pětice', 'Vyhraj 5 na 5', l => l.some(b => b.win && b.size === 5)],
+  deset: ['🏯', 'Vojevůdce', 'Vyhraj 10 na 10', l => l.some(b => b.win && b.size === 10)],
+  poctivy: ['🙈', 'Bez pohledu shora', '5 bitev bez pohledu shora', l => l.filter(b => !b.top).length >= 5],
+  tyden: ['📅', 'Vytrvalec', 'Hraj 7 dní po sobě', l => streak(l) >= 7],
+};
+export const hasBadge = (id, l = battles()) => BADGES[id][3](l);
+
+// --- vzhled Velitele ---
+export const PALETTE = { cervena: ['Karmínová', '#8e2226'], cerna: ['Lakovaná černá', '#23201f'], modra: ['Tmavě modrá', '#253a5e'], bronz: ['Bronzová', '#8a5a2b', 'rank:1'], mech: ['Mechová', '#4a5c33', 'rank:1'], fialova: ['Fialová', '#5a3266', 'badge:pamet3'], bila: ['Sněhová', '#d8d0c2', 'badge:sto'] };
+export const LACES = { zlata: ['Zlatá', '#e0b45a'], bila: ['Bílá', '#efe6d3'], cervena: ['Červená', '#c8323a'], tyrkys: ['Tyrkysová', '#63b8ad', 'badge:krev'], ruzova: ['Sakurová', '#f0a0b6', 'badge:logika3'] };
+export const PARTS = {
+  helmet: { name: 'Přilba', of: { kasa: ['Kasa (klobouk)'], kabuto: ['Kabuto'], celenka: ['Čelenka'], rohata: ['Kabuto s límcem', '', 'rank:2'] } },
+  crest: { name: 'Hřeben (maedate)', of: { none: ['Žádný'], srpek: ['Srpek měsíce'], kriz: ['Kříž'], rohy: ['Rohy', '', 'badge:krev'], vejir: ['Vějíř', '', 'badge:pamet3'], slunce: ['Slunce', '', 'badge:deset'] } },
+  armor: { name: 'Zbroj (dó)', of: PALETTE },
+  lace: { name: 'Šňůrování', of: LACES },
+  back: { name: 'Záda', of: { none: ['Nic'], plast: ['Plášť'], prapor: ['Praporec', '', 'badge:pet'] } },
+  mon: { name: 'Znak klanu (mon)', of: { kruh: ['Kruh'], supiny: ['Tři šupiny'], kvet: ['Květ'], kriz: ['Kříž'], vlna: ['Pruhy', '', 'badge:poctivy'], hvezda: ['Hvězda', '', 'badge:tyden'] } },
+  monColor: { name: 'Barva znaku', of: LACES },
+  weapon: { name: 'Zbraň do menu', of: { katana: ['Katana'], jari: ['Jari'], naginata: ['Naginata'], odaci: ['Ó-dači'], kanabo: ['Kanabó'], jumi: ['Jumi'], teppo: ['Teppó'] } },
+};
+const DEFAULT = { name: '', helmet: 'kasa', crest: 'none', armor: 'cervena', lace: 'zlata', back: 'none', mon: 'kruh', monColor: 'zlata', weapon: 'katana' };
+export function lockOf(need, l = battles()) { // null = odemčeno, jinak podmínka slovy
+  if (!need) return null;
+  const [kind, v] = need.split(':');
+  if (kind === 'rank') return rank(l).i >= +v ? null : `Hodnost ${RANKS[+v][1]}`;
+  return hasBadge(v, l) ? null : BADGES[v][2];
+}
+export function profile() {
+  const p = { ...DEFAULT, ...read(K.look, {}) };
+  for (const k in PARTS) if (!PARTS[k].of[p[k]]) p[k] = DEFAULT[k];
+  return p;
+}
+export const saveProfile = p => write(K.look, p);
+export const lookOf = p => ({ helmet: p.helmet, crest: p.crest, armor: PALETTE[p.armor][1], lace: LACES[p.lace][1], back: p.back, mon: p.mon, monColor: LACES[p.monColor][1] });
+
+export const lastMode = () => [3, 5, 10].includes(read(K.mode, 3)) ? read(K.mode, 3) : 3;
+export const saveMode = m => write(K.mode, m);
+export const recentIdeas = () => read(K.ideas, []);
+export const saveIdeas = l => write(K.ideas, [...recentIdeas(), ...l].slice(-24));
+
+// --- záloha ---
+export const exportData = () => JSON.stringify({ hra: 'BUŠIDÓ: Cesta mysli', verze: 1, vytvoreno: new Date().toISOString(), velitel: read(K.look, null), bitvy: battles(), zlepseniOd: read(K.reset, 0), rezim: lastMode() }, null, 1);
+export function importData(text) {
+  let j;
+  try { j = JSON.parse(text); } catch { throw new Error('Soubor není platná záloha (JSON).'); }
+  if (!Array.isArray(j?.bitvy)) throw new Error('V souboru chybí výsledky bitev.');
+  const num = v => Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : null;
+  const list = j.bitvy.filter(b => /^\d{4}-\d\d-\d\d$/.test(b?.d)).map(b => ({ d: b.d, size: [3, 5, 10].includes(b.size) ? b.size : 3, win: typeof b.win === 'boolean' ? b.win : null, memory: num(b.memory), logic: num(b.logic), top: !!b.top }));
+  write(K.battles, list.slice(-1000));
+  write(K.reset, Math.max(0, Math.min(list.length, Number(j.zlepseniOd) || 0)));
+  if (j.velitel && typeof j.velitel === 'object') { const p = { ...DEFAULT }; for (const k in DEFAULT) if (typeof j.velitel[k] === 'string') p[k] = j.velitel[k].slice(0, 24); write(K.look, p); }
+  return list.length;
+}
