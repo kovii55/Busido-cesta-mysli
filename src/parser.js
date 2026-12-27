@@ -8,13 +8,13 @@ export const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036
 const PEACE = /\b(bez (boje|bojovani|utoku|utoceni|utocit)|(na nikoho )?neutoc\w*|neboju\w*|nebojovat|nenapad\w*|nestril\w*|utec\w*|utik\w*|prchn\w*|utek)\b/g;
 const STILL = ['move_to', 'retreat_to', 'take_cover', 'hide_in_bush', 'flank'];
 
-export function parseOrder(text, sim) {
+export function parseOrder(text, sim, only = null) {
   let t = norm(text);
   // „v této formaci“ = nech seřazení, jak je
   if (ALLIES.some(id => sim.byId[id].queue?.some(s => s.type === 'formation_follow')))
     t = t.replace(/\b(v |ve )?(teto|te|tehle|stejne|soucasne) formaci\b/g, ' ');
   const units = {}, notes = [];
-  const living = ALLIES.filter(id => sim.byId[id].hp > 0);
+  const living = ALLIES.filter(id => sim.byId[id].hp > 0 && (!only || id === only));
   const push = (ids, step) => ids.forEach(id => (units[id] ??= { steps: [], reactions: [] }).steps.push({ ...step }));
   const spear = living.find(id => ['jari', 'naginata'].includes(sim.byId[id].weapon));
   const clauses = t.split(/[,.;!?]|\s[-–—]\s|[–—]| a potom | potom | a pak | pak | a my | a (?=az |spolecne|potom|ja \w+(?:u|im|am)\b)/)

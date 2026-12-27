@@ -1,7 +1,6 @@
 // Tenká vrstva pro AI. Klíč je jen v localStorage, nikdy v kódu.
 import { ACTIONS, EVENTS } from './plan.js';
-import { WEAPONS } from './sim.js';
-import { markNo } from './planner.js';
+import { WEAPONS, markNo, anon } from './sim.js';
 
 const KEY = 'busido.ai', GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
 export const defaults = { provider: 'offline', geminiKey: '', model: 'gemini-flash-lite-latest', fallback: 'gemma-4-31b-it', endpoint: '', baseUrl: '', oaModel: '', oaKey: '' };
@@ -18,7 +17,7 @@ export function snapshot(sim, inputType) {
     units: sim.units.filter(u => u.team === 'ally' && u.hp > 0).map(u => {
       const w = WEAPONS[u.weapon];
       return { id: u.id, weapon: u.weapon, weaponName: w.name, role: w.ranged ? 'střelec' : ['jari', 'naginata'].includes(u.weapon) ? 'kopiník' : u.weapon === 'tate' ? 'štít' : 'boj nablízko',
-        range: w.range, armor: u.armor, hp: Math.round(u.hp), x: r(u.x), z: r(u.z), hiddenInBush: u.hidden, reloading: u.cooldown > 1, doing: u.status, standingSteps: standing(u) };
+        range: w.range, armor: u.armor, hp: Math.round(u.hp), x: r(u.x), z: r(u.z), hiddenInBush: u.hidden, reloading: u.cooldown > 1, doing: anon(sim, u.status), standingSteps: standing(u) };
     }),
     formation: f ? { shape: f.shape, order: f.order, spacing: f.spacing, onlyForThisMarch: !!f.temp, leaderAway: sim.away === f.order[0] } : null,
     playerKnownIntel: {
@@ -26,7 +25,7 @@ export function snapshot(sim, inputType) {
       enemies: Object.entries(sim.seen ?? {}).filter(([id]) => sim.byId[id].hp > 0).map(([id, s]) => ({ id, number: markNo(sim, id), x: r(s.x), z: r(s.z), seenSecondsAgo: r(sim.t - s.t), weapon: s.armed ? sim.byId[id].weapon : 'neznámá' })),
       note: 'Další nepřátelé mohou být skrytí; jejich počet hráč nezná.',
     },
-    lastSeconds: sim.log.filter(e => e.t > sim.t - 5.5).slice(-12).map(e => e.text),
+    lastSeconds: sim.log.filter(e => e.t > sim.t - 5.5).slice(-12).map(e => anon(sim, e.text)),
     previousOrders: (sim.orders ?? []).slice(-3),
   };
 }
@@ -81,14 +80,14 @@ const EXAMPLES = [
     { summary: 'Přesun bez boje přes levý most v zástupu.', units: Object.fromEntries(['velitel', 'hattori', 'takeda'].map(id => [id, { steps: [{ type: 'move_to', feature: '<id levý most>', cross: true, peace: true }] }])), march: { shape: 'column', order: ['velitel', 'hattori', 'takeda'] } }],
 ];
 
-export function buildPrompt(sim, order, inputType = 'team_order') {
+export function buildPrompt(sim, order, inputType = 'team_order', only = null) {
   return `Jsi taktický překladač rozkazů ve hře o samurajích. Přelož český rozkaz do JSON plánu. Odpověz POUZE jedním JSON objektem, bez komentářů a bez markdownu.
 FORMÁT:
 ${FORMAT}
 ${RULES}
 PŘÍKLADY (id míst vždy ber ze SITUACE; hodnocení tu není uvedené, ty ho doplň):
 ${EXAMPLES.map(([q, a]) => `Rozkaz: ${JSON.stringify(q)}\n${JSON.stringify(a)}`).join('\n')}
-SITUACE: ${JSON.stringify(snapshot(sim, inputType))}
+${only ? `TEĎ VELÍ JEN SÁM SOBĚ: rozkaz platí pouze pro "${only}". Do "units" dej jen "${only}", ostatním nic nedávej. Nepoužij formation, march, tail. Chce-li z formace, dej mu detach_from_formation.\n` : ''}SITUACE: ${JSON.stringify(snapshot(sim, inputType))}
 ROZKAZ HRÁČE: ${JSON.stringify(order)}`;
 }
 
@@ -150,13 +149,13 @@ async function post(url, body, headers = {}) {
   return JSON.parse(text);
 }
 
-async function ask(s, model, prompt) {
+async function ask(s, model, prompt, temperature) {
   if (s.provider !== 'gemini') {
-    const d = await post(s.baseUrl.replace(/\/+$/, '') + '/chat/completions', { model, temperature: 0.2, messages: [{ role: 'user', content: prompt }] }, { Authorization: 'Bearer ' + s.oaKey });
+    const d = await post(s.baseUrl.replace(/\/+$/, '') + '/chat/completions', { model, temperature, messages: [{ role: 'user', content: prompt }] }, { Authorization: 'Bearer ' + s.oaKey });
     return d.choices?.[0]?.message?.content ?? '';
   }
   // bez responseSchema (HTTP 400); Gemma neumí ani responseMimeType
-  const generationConfig = model.startsWith('gemma') ? { temperature: 0.2 } : { responseMimeType: 'application/json', temperature: 0.2 };
+  const generationConfig = model.startsWith('gemma') ? { temperature } : { responseMimeType: 'application/json', temperature };
   const base = (s.endpoint || GOOGLE).replace(/\/+$/, '');
   const d = await post(`${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(s.geminiKey)}`, { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig });
   const out = (d.candidates?.[0]?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('');
@@ -165,14 +164,14 @@ async function ask(s, model, prompt) {
 }
 
 // check(json) vyhodí chybu, když je plán nepoužitelný – potom dostane šanci záložní model
-export async function callTacticalAI(s, prompt, check = () => {}) {
+export async function callTacticalAI(s, prompt, check = () => {}, temperature = 0.2) {
   if (s.provider === 'gemini' && !s.geminiKey) throw new Error('Chybí Google API klíč (⚙ Nastavení AI).');
   const errors = [];
   const models = [...new Set(s.provider === 'gemini' ? [s.model, s.fallback].filter(Boolean) : [s.oaModel])];
   for (const model of models) for (let attempt = 1; attempt <= 2; attempt++) {
     const t0 = Date.now();
     try {
-      const raw = await ask(s, model, prompt), json = extractAndRepairJson(raw);
+      const raw = await ask(s, model, prompt, temperature), json = extractAndRepairJson(raw);
       check(json);
       return { json, raw, model, ms: Date.now() - t0, errors };
     } catch (e) {

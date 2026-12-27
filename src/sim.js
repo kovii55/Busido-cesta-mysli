@@ -57,7 +57,8 @@ export function makeSim(world, { fixed = false } = {}) {
   units.push(mk('e_yari', 'Kurogane Saburó', 'enemy', theirs[1], second.x, second.z));
   units.push(mk('e_kat', 'Kurogane Rjú', 'enemy', theirs[2], doctrine === 'obchvat' ? 12 : 6, -12));
   const byId = Object.fromEntries(units.map(u => [u.id, u]));
-  const sim = { dt: 0.05, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [], march: null, muster: null, away: null, known: {}, seen: {} };
+  const sim = { dt: 0.05, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [], march: null, muster: null, away: null, known: {}, seen: {}, events: [], seg: 0, alert: {}, marks: [] };
+  if (!fixed) hideSpy(sim, rng(world.seed + 13));
   updateStealth(sim, true);
   // V informačním kole je zahlédnut nejvýš jeden nebo dva nepřátelé, někdy žádný.
   const roll = r(), count = roll < 0.2 ? 0 : roll < 0.65 ? 1 : 2;
@@ -66,6 +67,32 @@ export function makeSim(world, { fixed = false } = {}) {
   for (const id of sim.glimpsed) sim.seen[id] = { x: byId[id].x, z: byId[id].z, t: 0, armed: false };
   return sim;
 }
+
+// Jeden nepřítel nablízko často číhá v keři, háji nebo vysoké trávě. Stopa po něm je jen v hlášeních.
+function hideSpy(sim, r) {
+  if (sim.doctrine !== 'prepad' && r() > 0.6) return;
+  const u = ['e_yari', 'e_kat'].map(id => sim.byId[id]).find(e => !WEAPONS[e.weapon].ranged);
+  // aspoň 8 m od našeho tábora, ať je čas si vzpomenout
+  const spots = sim.world.features.filter(f => f.type === 'bush' && f.z < 6 && !sim.units.some(o => o !== u && dist(o, f) < (o.team === 'ally' ? 8 : 2)));
+  if (!u || !spots.length) return;
+  const f = spots[Math.floor(r() * spots.length)], p = nearestFree(sim.grid, f.x, f.z);
+  if (dist(p, f) >= f.radius) return;
+  Object.assign(u, { x: p.x, z: p.z, lurk: true, crouch: true });
+}
+
+// Jména nepřátel v boji nikdo nezná: jen číslo podle toho, jak jsme je poprvé spatřili
+export function markNo(sim, id) {
+  if (!sim.marks.includes(id)) sim.marks.push(id);
+  return sim.marks.indexOf(id) + 1;
+}
+export const who = (sim, id) => { const u = sim.byId[id]; return u.team === 'ally' ? NAMES[id] : sim.seen[id] ? `nepřítel ${markNo(sim, id)}` : 'neznámý nepřítel'; };
+export const anon = (sim, text) => sim.units.reduce((t, u) => u.team === 'enemy' ? t.replaceAll(u.name, who(sim, u.id)) : t, String(text));
+export function nearestPlace(sim, p, max = 6) {
+  const at = f => Math.hypot(f.x - p.x, (f.type === 'bridge' || f.type === 'ford' ? sim.world.riverZ(f.x) : f.z) - p.z);
+  const f = sim.world.features.filter(q => q.type !== 'hill').sort((a, b) => at(a) - at(b))[0];
+  return f && at(f) <= max ? f : null;
+}
+const note = (sim, type, src, tgt, more = {}) => sim.events.push({ type, t: sim.t, seg: sim.seg, src: src.id, tgt: tgt.id, srcName: who(sim, src.id), tgtName: who(sim, tgt.id), weapon: src.weapon, ...more });
 
 const alive = (sim, team) => sim.units.filter(u => u.hp > 0 && (!team || u.team === team));
 const foesOf = (sim, u) => alive(sim, u.team === 'ally' ? 'enemy' : 'ally');
@@ -81,6 +108,14 @@ function updateStealth(sim, initial = false) {
     if (inside && !u.inBush) u.spotted = !initial && noticedBy(sim, u);
     if (!inside) u.spotted = false;
     u.inBush = inside;
+    if (u.lurk && inside && u.hp > 0) {
+      // číhá: bez varování ho nikdo neuvidí; kdo je ve střehu, všimne si ho zavčas
+      const guard = !initial && alive(sim, 'ally').find(a => sim.alert[u.id]?.includes(a.id) && dist(a, u) < 8 && !blockedBy(sim, a, u) && !terrainBlocked(sim, a, u));
+      if (guard) {
+        u.lurk = false; u.spotted = true; u.crouch = false; u.stun = sim.t + 3; // překvapený je teď on
+        sim.log.push({ t: sim.t, text: `${guard.name} byl ve střehu a skrytého nepřítele si všiml včas` });
+      } else { u.hidden = true; continue; }
+    }
     u.hidden = inside && !u.spotted && u.reveal <= 0 && !foesOf(sim, u).some(f => dist(f, u) < CLOSE);
   }
 }
@@ -108,7 +143,7 @@ export function blockedBy(sim, a, b, arc = false) {
 }
 
 export function canSee(sim, viewer, target) {
-  if (target.hidden && dist(viewer, target) > CLOSE) return false;
+  if (target.hidden && (target.lurk || dist(viewer, target) > CLOSE)) return false;
   return !blockedBy(sim, viewer, target) && !terrainBlocked(sim, viewer, target);
 }
 
@@ -382,7 +417,8 @@ function findFeature(sim, u, step, type) {
 }
 
 function pickTarget(sim, u, spec) {
-  const foes = foesOf(sim, u);
+  let foes = foesOf(sim, u);
+  if (foes.some(f => !f.lurk)) foes = foes.filter(f => !f.lurk); // o skrytém bojovník neví
   if (!foes.length) return null;
   if (spec && sim.byId[spec]?.hp > 0) return sim.byId[spec];
   if (spec === 'shooter') { const s = foes.find(f => WEAPONS[f.weapon].ranged); if (s) return s; }
@@ -446,7 +482,31 @@ function separate(sim) {
   }
 }
 
+// Následky odpovědi na paměťovou otázku
+export function applyEffect(sim, effect, enemies) {
+  const us = effect.who.map(id => sim.byId[id]).filter(u => u?.hp > 0), foe = enemies.filter(id => sim.byId[id]?.hp > 0);
+  if (effect.type === 'alert') for (const id of foe) sim.alert[id] = us.map(u => u.id);
+  for (const u of us) {
+    if (effect.type === 'ready') u.brace = foe;
+    if (effect.type === 'edge') u.edge = foe;
+    if (effect.type === 'misled') u.misled = true;
+  }
+}
+
+// Skrytý nepřítel vyrazí: kdo nebyl ve střehu, je chvíli zaskočen
+function spring(sim, u, tgt) {
+  const from = nearestPlace(sim, u, 5)?.name;
+  u.lurk = false; u.spotted = true; u.reveal = 3; u.crouch = false; u.cooldown = 0;
+  sim.seen[u.id] = { x: u.x, z: u.z, t: sim.t, armed: true };
+  for (const a of alive(sim, 'ally')) if (dist(a, u) < 7 && !sim.alert[u.id]?.includes(a.id)) { a.stun = sim.t + (a.misled ? 2.6 : 1.6); a.misled = false; a.path = []; a.goal = null; }
+  sim.log.push({ t: sim.t, text: `Přepad! ${u.name} vyskočil z úkrytu na: ${tgt.name}` });
+  if (from) note(sim, 'ambush', u, tgt, { place: from });
+}
+
 function hurt(sim, src, tgt, dmg) {
+  if (tgt.brace?.includes(src.id) && WEAPONS[src.weapon].ranged) { dmg = Math.round(dmg * 0.35); tgt.brace = null; sim.log.push({ t: sim.t, text: `${tgt.name} střelu čekal a uhnul` }); }
+  if (src.edge?.includes(tgt.id)) { dmg = Math.round(dmg * 1.35); src.edge = null; }
+  if (tgt.misled) { dmg = Math.round(dmg * 1.25); tgt.misled = false; }
   if (tgt.weapon === 'tate') {
     const a = Math.atan2(src.x - tgt.x, src.z - tgt.z);
     if (Math.abs(Math.atan2(Math.sin(a - tgt.face), Math.cos(a - tgt.face))) < 1.1) dmg = Math.round(dmg * (WEAPONS[src.weapon].ranged ? 0.1 : 0.5));
@@ -454,6 +514,7 @@ function hurt(sim, src, tgt, dmg) {
   tgt.hp = Math.max(0, tgt.hp - dmg);
   tgt.hitT = sim.t;
   if (tgt.team === 'ally') sim.lastAllyHit = sim.t;
+  note(sim, 'hit', src, tgt, { dmg, dead: tgt.hp <= 0 });
   sim.log.push({ t: sim.t, text: `${src.name} zasáhl: ${tgt.name} (−${dmg})${tgt.hp ? '' : ', padl'}` });
 }
 
@@ -468,6 +529,8 @@ function fire(sim, u, tgt) {
   sim.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, block: block ? block.feature?.id ?? 'ground' : null });
   if (u.team === 'enemy') sim.lastEnemyShot = sim.t;
   if (u.weapon === 'teppo') sim.fx.push({ type: 'smoke', x: u.x, z: u.z, t: sim.t });
+  if (u.team === 'enemy') sim.seen[u.id] = { x: u.x, z: u.z, t: sim.t, armed: true }; // výstřel ho prozradí
+  note(sim, 'shot', u, tgt, { place: nearestPlace(sim, u, 5)?.name, blocked: !!block });
   sim.log.push({ t: sim.t, text: `${u.name} vystřelil (${w.name}) na: ${tgt.name}` });
 }
 
@@ -516,7 +579,7 @@ function eventMet(sim, u, step) {
     case 'after_seconds': return u.stepT >= (e.value ?? 3);
     case 'all_allies_in_position': return alive(sim, u.team).every(a => a.waiting || !a.path.length);
     case 'enemy_fires': return sim.lastEnemyShot > sim.orderAt;
-    case 'enemy_enters_range': return foesOf(sim, u).some(f => dist(u, f) <= (e.value ?? 6));
+    case 'enemy_enters_range': return foesOf(sim, u).some(f => !f.lurk && dist(u, f) <= (e.value ?? 6));
     case 'ally_hit': return sim.lastAllyHit > sim.orderAt;
     case 'target_reloading': { const t = pickTarget(sim, u, step.target ?? e.target ?? 'shooter'); return !!t && t.cooldown > 1; }
     case 'target_eliminated': { const t = step.target ?? e.target; return t === 'shooter' ? !foesOf(sim, u).some(f => WEAPONS[f.weapon].ranged) : sim.byId[u.lockId ?? t]?.hp <= 0; }
@@ -653,6 +716,7 @@ function intercept(sim, u, s, dt) {
 
 // Krok se nikdy nepřeskočí, dokud není splněna jeho podmínka.
 function runStep(sim, u, dt) {
+  if (u.stun > sim.t) { u.status = 'Zaskočen!'; u.waiting = false; return; }
   react(sim, u);
   const s = u.queue[u.step];
   if (!s) { // prázdná / dokončená fronta: drž pozici, nenabíhej na nepřítele
@@ -820,6 +884,14 @@ function runStep(sim, u, dt) {
 
 function enemyAI(sim, u, dt) {
   const w = WEAPONS[u.weapon], foes = foesOf(sim, u);
+  if (u.stun > sim.t) { u.path = []; return; }
+  if (u.lurk) {
+    const prey = foes.filter(f => dist(f, u) < Math.max(2.4, w.range + 0.6)).sort((a, b) => dist(a, u) - dist(b, u))[0];
+    if (prey) { spring(sim, u, prey); attack(sim, u, prey, dt); return; }
+    // zbyl sám nebo ho nikdo dlouho nepotkal: opustí úkryt
+    if (sim.t > 45 || alive(sim, 'enemy').length === 1) { u.lurk = false; u.crouch = false; }
+    else { u.path = []; u.status = 'Číhá'; return; }
+  }
   if (w.ranged) {
     // střelec drží post, míří a pálí i na přikrčené za balvanem
     const open = foes.filter(f => !f.hidden).sort((a, b) => dist(a, u) - dist(b, u));
