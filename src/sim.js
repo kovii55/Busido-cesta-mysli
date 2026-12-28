@@ -1,5 +1,5 @@
 // Simulace bitvy a exekutor stepQueue. Nezávislé na 3D (testovatelné v Node).
-import { makeGrid, findPath, walkable, nearestFree, clearLine } from './nav.js';
+import { makeGrid, findPath, walkable, nearestFree, clearLine, trapped, wayOut } from './nav.js';
 import { rng, HALF, spawns } from './terrain.js';
 import { ALLIES, NAMES, setTeam } from './plan.js';
 import { layout, SQUADS } from './formations.js';
@@ -88,8 +88,8 @@ export function makeSim(world, { fixed = false } = {}) {
     const p = nearestFree(grid, x, z), taken = units.some(o => dist(o, p) < 1.2);
     units.push(mk(ENEMIES[i][0], ENEMIES[i][1], 'enemy', theirs[i], taken ? p.x + 1.4 : p.x, taken ? p.z - 1.4 : p.z));
   }
-  const byId = Object.fromEntries(units.map(u => [u.id, u]));
-  const sim = { dt: 0.05, size, tick: 0, squads: SQUADS.map(() => ({ ...EMPTY })), cur: 0, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [], march: null, muster: null, away: null, clash: null, known: {}, seen: {}, events: [], seg: 0, alert: {}, marks: [], signals: {}, seq: 0, suspects: {} };
+  const byId = Object.fromEntries(units.map(u => [u.id, u])), lineup = units.filter(u => u.team === 'ally').sort((a, b) => a.x - b.x || a.z - b.z).map(u => u.id); // jak stáli na začátku zleva doprava
+  const sim = { dt: 0.05, size, lineup, tick: 0, squads: SQUADS.map(() => ({ ...EMPTY })), cur: 0, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], shotAt: {}, lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [], march: null, muster: null, away: null, clash: null, known: {}, seen: {}, events: [], seg: 0, alert: {}, marks: [], signals: {}, seq: 0, suspects: {} };
   if (!fixed) hideSpy(sim, rng(world.seed + 13));
   setDoctrine(sim, doctrine);
   if (!fixed) for (const u of units) if (u.team === 'enemy') u.hp = size === 3 ? 128 : 110;
@@ -688,8 +688,8 @@ function goTo(sim, u, p, exact = false) {
 
 // Kdo jen tak stojí na místě, kam se řadí jiná formace, ustoupí stranou
 function makeWay(sim, o, u, p) {
-  const f = formationIn(sim, u.squad);
-  if (o.team !== 'ally' || !f?.order.includes(u.id) || f.order.includes(o.id)) return false;
+  const f = u.team === 'ally' && o.team === 'ally' && formationIn(sim, u.squad);
+  if (!f || !f.order.includes(u.id) || f.order.includes(o.id)) return false;
   if (o.aside) return true;
   if (!o.waiting || o.hide || o.bush || o.crouch || o.stun > sim.t) return false;
   const others = alive(sim, 'ally').filter(q => q !== o), h = Math.atan2(o.x - p.x, o.z - p.z), back = (sim.squads[u.squad]?.muster ?? sim.muster)?.face ?? u.face;
@@ -703,6 +703,7 @@ function makeWay(sim, o, u, p) {
 
 function move(sim, u, dt, mult = 1) {
   if (!u.path.length) return true;
+  u.movedT = sim.t;
   const p = u.path[0], d = dist(u, p), w = sim.world, h = w.height;
   if (u.team === 'ally' && sim.formation?.order[0] === u.id && sim.away !== u.id && !sim.muster) {
     const foe = sim.clash && sim.byId[sim.clash.foe];
@@ -718,7 +719,7 @@ function move(sim, u, dt, mult = 1) {
   else if (sim.t - m.t > 1.2) { if (dist(u, m) < 0.4) u.ghost = sim.t + 1; u.mark = { x: u.x, z: u.z, t: sim.t, seen: sim.t }; }
   else m.seen = sim.t;
   const wet = w.crossings.some(c => c.type === 'ford' && Math.abs(u.x - c.x) < c.half && Math.abs(u.z - w.riverZ(u.x)) < w.river.w);
-  let v = SPEED * mult * (wet ? 0.65 : 1) * (u.inBush ? 0.55 : 1) * ({ tate: 0.85, nagae: 0.9, wakizasi: 1.12 }[u.weapon] ?? 1) * (sim.t - (u.aimT ?? -9) < 0.12 && u.team === 'ally' ? 0.5 : 1);
+  let v = SPEED * mult * (wet ? 0.65 : 1) * (u.inBush ? 0.55 : 1) * ({ tate: 0.85, nagae: 0.9, wakizasi: 1.12 }[u.weapon] ?? 1) * (sim.t - (u.aimT ?? -9) < 0.12 && u.team === 'ally' && u.queue[u.step]?.type !== 'formation_follow' ? 0.5 : 1); // kdo jde ve formaci, míří za chůze, ale neopozdí se
   // do kopce pomaleji
   if (d > 0.01) v /= 1 + Math.max(0, (h(u.x + (p.x - u.x) / d * 0.5, u.z + (p.z - u.z) / d * 0.5) - h(u.x, u.z)) / 0.5) * 0.6;
   v *= dt;
@@ -830,6 +831,7 @@ function fire(sim, u, tgt, at = null) {
   if (fort && fortOf(sim, u) !== fort && rng(sim.world.seed + Math.floor(sim.t * 20) * 7 + sim.units.indexOf(u))() < fort.guard) block = { feature: { id: fort.id }, x: tgt.x + (u.x - tgt.x) / dist(u, tgt) * 0.6, z: tgt.z + (u.z - tgt.z) / dist(u, tgt) * 0.6 };
   const end = block ?? tgt;
   sim.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, at, block: block ? block.feature?.id ?? 'ground' : null });
+  sim.shotAt[u.id] = sim.t;
   if (u.team === 'enemy') sim.lastEnemyShot = sim.t;
   if (u.weapon === 'teppo') sim.fx.push({ type: 'smoke', x: u.x, z: u.z, t: sim.t });
   if (u.team === 'enemy') sim.seen[u.id] = { x: u.x, z: u.z, t: sim.t, armed: true }; // výstřel ho prozradí
@@ -877,12 +879,20 @@ function attack(sim, u, tgt, dt, mult = 1) {
       goTo(sim, u, tgt); move(sim, u, dt, mult);
     } else {
       // střelec si drží odstup, ale zahnaný do kouta střílí zblízka
-      const back = d < 4 && nearestFree(sim.grid, u.x + (u.x - tgt.x) / d * 3, u.z + (u.z - tgt.z) / d * 3);
+      const back = d < 4 && !(u.team === 'ally' && sim.formation?.order.includes(u.id) && sim.away !== u.id) && // ve formaci se neuhýbá
+         nearestFree(sim.grid, u.x + (u.x - tgt.x) / d * 3, u.z + (u.z - tgt.z) / d * 3);
       if (back && dist(back, u) > 1 && dist(back, tgt) > d + 1 && u.cooldown > 0) { goTo(sim, u, back); move(sim, u, dt); }
       else { u.path = []; u.goal = null; if (u.cooldown <= 0) drawShot(sim, u, tgt); }
     }
   } else if (d > w.range * 0.85 || !level(sim, u, tgt)) { if (!u.path.length) u.goal = null; goTo(sim, u, tgt); move(sim, u, dt, mult); if (d <= w.range) strikeInReach(sim, u, tgt); } // kdo dosáhne, udeří, i když blíž nemůže
   else { u.path = []; u.goal = null; strikeInReach(sim, u, tgt); }
+}
+
+const shotBy = (sim, u, team) => Object.entries(sim.shotAt).some(([id, t]) => id !== u.id && sim.byId[id].team === team && t > Math.max(sim.orderAt, u.heard ?? -1));
+// Skoro na dosah: ještě krok dva a bude se dát udeřit. Ve formaci stačí, když se přiblíží ke komukoli z ní.
+function closeBy(sim, u) {
+  const f = sim.formation, men = f?.order[0] === u.id && sim.away !== u.id ? f.order.map(id => sim.byId[id]).filter(o => o.hp > 0) : [u];
+  return foesOf(sim, u).some(e => men.some(m => dist(m, e) <= (WEAPONS[m.weapon].ranged ? 6 : WEAPONS[m.weapon].range + 2.8) && canSee(sim, m, e)));
 }
 
 function eventMet(sim, u, step) {
@@ -891,7 +901,12 @@ function eventMet(sim, u, step) {
     case 'arrived': return !!u.goal && !u.path.length;
     case 'after_seconds': return u.stepT >= (e.value ?? 3);
     case 'all_allies_in_position': return alive(sim, u.team).every(a => a.waiting || !a.path.length);
-    case 'enemy_fires': return sim.lastEnemyShot > sim.orderAt;
+    // výstřel platí od vydání rozkazu, ale každý jen jednou: druhé čekání čeká na další; svůj vlastní nikdo nepočítá
+    case 'enemy_fires': return sim.lastEnemyShot > Math.max(sim.orderAt, u.heard ?? -1);
+    case 'ally_fires': return shotBy(sim, u, 'ally');
+    case 'any_fires': return shotBy(sim, u, 'ally') || shotBy(sim, u, 'enemy');
+    case 'enemy_near': return closeBy(sim, u);
+    case 'enemy_fires_or_near': return sim.lastEnemyShot > Math.max(sim.orderAt, u.heard ?? -1) || closeBy(sim, u);
     case 'enemy_enters_range': return foesOf(sim, u).some(f => !f.lurk && dist(u, f) <= (e.value ?? 6));
     case 'ally_hit': return sim.lastAllyHit > sim.orderAt;
     case 'target_reloading': { const t = pickTarget(sim, u, step.target ?? e.target ?? 'shooter'); return !!t && t.cooldown > 1; }
@@ -1091,6 +1106,7 @@ function intercept(sim, u, s, dt) {
 
 // Krok se nikdy nepřeskočí, dokud není splněna jeho podmínka.
 const LASTING = ['hold_position', 'ambush_in_bush', 'engage', 'follow_group'];
+export const WAITS = { any_fires: 'Čeká na výstřel', enemy_fires: 'Čeká na výstřel nepřítele', ally_fires: 'Čeká na výstřel spolubojovníka', enemy_near: 'Čeká, až bude nepřítel blízko', enemy_fires_or_near: 'Čeká na výstřel nebo nepřítele blízko' };
 function runStep(sim, u, dt) {
   if (u.stun > sim.t) { u.status = 'Zaskočen!'; u.waiting = false; return; }
   if (u.aside) {
@@ -1173,11 +1189,11 @@ function runStep(sim, u, dt) {
       return;
     }
     case 'wait_until': {
-      u.status = label ?? { enemy_fires: 'Čeká na výstřel', all_allies_in_position: 'Čeká na ostatní' }[s.until.event] ?? 'Čeká';
+      u.status = label ?? WAITS[s.until.event] ?? { all_allies_in_position: 'Čeká na ostatní' }[s.until.event] ?? 'Čeká';
       u.waiting = true;
       keepCover(sim, u, dt);
       strikeInReach(sim, u);
-      if (eventMet(sim, u, s)) { u.crouch = false; done(); }
+      if (eventMet(sim, u, s)) { u.crouch = false; u.heard = sim.t; done(); }
       return;
     }
     case 'detach_from_formation': done(); return;
@@ -1466,6 +1482,7 @@ export function step(sim, dt = 0.05) {
   }
   for (const u of alive(sim, 'ally')) if (u.followed > sim.t - 1 && !(u.squad === undefined) && formationLeader(sim, u) !== u) leaveTrail(u, dt);
   separate(sim);
+  unstick(sim);
   for (let k = 0; k < sim.squads.length; k++) { enter(sim, k); if (sim.formation || sim.march) stepSquad(sim, dt); }
   enter(sim, 0);
   for (const p of sim.projectiles) {
@@ -1480,6 +1497,24 @@ export function step(sim, dt = 0.05) {
   sim.projectiles = sim.projectiles.filter(p => p.k < 1);
   if (!alive(sim, 'enemy').length) sim.over = 'win';
   else if (!alive(sim, 'ally').length) sim.over = 'loss';
+}
+
+// Záchrana: kdo se zasekl a nikam nemůže, objeví se na nejbližším místě, odkud se dá jít dál
+function unstick(sim) {
+  for (const u of alive(sim)) {
+    if (u.stun > sim.t) { u.pin = null; continue; }
+    const wants = u.path.length > 0 && u.movedT === sim.t, p = u.pin;
+    if (sim.tick % 20 === 0 && trapped(sim.grid, u)) u.jail = (u.jail ?? 0) + 1; else if (sim.tick % 20 === 0) u.jail = 0;
+    if (!wants || !p || dist(p, u) > 0.6 || sim.t - Math.max(u.atk ?? -9, u.cutT ?? -9) < 1.5) u.pin = wants ? { x: u.x, z: u.z, t: sim.t } : p && sim.t - p.seen < 0.5 ? p : null;
+    if (u.pin && wants) u.pin.seen = sim.t;
+    const stuck = u.pin && wants && sim.t - u.pin.t > ((u.pace ?? 1) < 0.5 ? 7 : 4.5);
+    if (!(u.jail >= 2) && !stuck) continue;
+    // z uvěznění jen o kousek vedle; při zaseklé chůzi aspoň metr směrem, kam šel
+    const goal = u.path.at(-1), others = alive(sim).filter(o => o !== u), near = u.jail >= 2 ? u : { x: u.x + (goal.x - u.x) / (dist(u, goal) || 1) * 1.2, z: u.z + (goal.z - u.z) / (dist(u, goal) || 1) * 1.2 };
+    const q = wayOut(sim.grid, near, others);
+    if (q) { u.x = q.x; u.z = q.z; u.trail = u.trail && []; sim.log.push({ t: sim.t, text: `${u.name} se vyprostil` }); sim.freed = (sim.freed ?? 0) + 1; }
+    Object.assign(u, { pin: null, jail: 0, path: [], goal: null, stuckT: 0, tuck: null, again: 0 });
+  }
 }
 
 const formationLeader = (sim, u) => { const f = formationIn(sim, u.squad); return f ? sim.byId[f.order[0]] : null; };

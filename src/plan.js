@@ -3,7 +3,7 @@ import { plain, findPlace } from './places.js';
 import { SHAPES as FORMS, SQUADS } from './formations.js';
 export const ACTIONS = ['move_to', 'take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until', 'formation_follow',
   'detach_from_formation', 'flank', 'shield_wall', 'aim_and_fire', 'engage', 'protect_ally', 'feint_and_retreat', 'retreat_to', 'follow_group', 'fire_at'];
-export const EVENTS = ['arrived', 'after_seconds', 'all_allies_in_position', 'enemy_fires', 'enemy_enters_range', 'ally_hit', 'target_reloading', 'target_eliminated'];
+export const EVENTS = ['arrived', 'after_seconds', 'all_allies_in_position', 'enemy_fires', 'ally_fires', 'any_fires', 'enemy_near', 'enemy_fires_or_near', 'enemy_enters_range', 'ally_hit', 'target_reloading', 'target_eliminated'];
 // Celá sestava; do bitvy jde prvních „size“. Každý má jiné první písmeno (značky na mapě).
 export const ROSTER = ['velitel', 'hattori', 'takeda', 'sanada', 'kiso', 'uesugi', 'mori', 'asano', 'nagao', 'ikeda'];
 export const ALLIES = ROSTER.slice(0, 3); // mění se na místě přes setTeam

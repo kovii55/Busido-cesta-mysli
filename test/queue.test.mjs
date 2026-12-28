@@ -69,7 +69,7 @@ for (let seed = 1; seed <= RUNS; seed++) {
   if (ONLY && !ONLY.includes(seed)) continue;
   const r = rnd(seed * 7919), size = [3, 5, 10][seed % 3], sim = makeSim(makeWorld(seed, { size })), log = [];
   for (let pause = 0; pause < 6; pause++) {
-    const d = P.newDraft(pause % 3 === 2 ? 'velitel' : null, pause % 3 === 2 ? sim.byId.velitel.squad : 0), acts = ['wedge', 'column', 'line', 'disband', 'detach', 'wait', 'skip', 'fresh', 'undo', 'quiet', 'wider', 'deselect', 'all', 'follow', 'text', ...(size > 3 ? ['move:1', 'squad:1', 'squad:0', 'move:0'] : [])];
+    const d = P.newDraft(pause % 3 === 2 ? 'velitel' : null, pause % 3 === 2 ? sim.byId.velitel.squad : 0), acts = ['wedge', 'column', 'line', 'disband', 'detach', 'wait:enemy_near', 'rocks', 'wait:any_fires', 'skip', 'fresh', 'undo', 'quiet', 'wider', 'deselect', 'all', 'follow', 'text', ...(size > 3 ? ['move:1', 'squad:1', 'squad:0', 'move:0'] : [])];
     for (let k = 0; k < 9; k++) {
       const x = r(), a = acts[Math.floor(r() * acts.length)];
       if (x < 0.35) { P.tap(sim, d, { point: { x: r() * 30 - 15, z: 6 + r() * 11 } }); log.push('bod'); }

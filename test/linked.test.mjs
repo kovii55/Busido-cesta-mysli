@@ -32,8 +32,8 @@ for (let seed = 1; seed <= 40; seed++) {
   if (sim.byId.hattori.queue.map(s => s.type).join() !== 'move_to,engage') bad('dopsat', sim.byId.hattori.queue.map(s => s.type));
   // další pauza navazuje na minulý rozkaz a čekání jde přeskočit
   sim = makeSim(makeWorld(seed)); d = P.newDraft();
-  P.toggle(sim, d, 'takeda'); P.action(sim, d, 'wait'); P.action(sim, d, 'attack'); commit(sim, d); go(sim, 2);
-  d = P.newDraft(); if (!P.describe(sim, d).some(t => t.includes('čeká na výstřel → útok'))) bad('popis', P.describe(sim, d));
+  P.toggle(sim, d, 'takeda'); P.action(sim, d, 'wait:enemy_fires'); P.action(sim, d, 'attack'); commit(sim, d); go(sim, 2);
+  d = P.newDraft(); if (!P.describe(sim, d).some(t => t.includes('čeká na výstřel nepřítele → útok'))) bad('popis', P.describe(sim, d));
   P.toggle(sim, d, 'takeda'); P.action(sim, d, 'skip'); commit(sim, d);
   if (sim.byId.takeda.queue.map(s => s.type).join() !== 'engage') bad('preskocit', sim.byId.takeda.queue);
   sim = makeSim(makeWorld(seed)); d = P.newDraft(); P.toggle(sim, d, 'takeda'); P.tap(sim, d, { point: { x: 15, z: 14 } }); commit(sim, d); go(sim, 0.5);
@@ -42,7 +42,7 @@ for (let seed = 1; seed <= 40; seed++) {
   d = P.newDraft(); P.toggle(sim, d, 'takeda'); P.action(sim, d, 'fresh'); P.tap(sim, d, { point: { x: 0, z: 15 } }); commit(sim, d);
   if (sim.byId.takeda.queue.length !== 1 || sim.byId.takeda.queue[0].point.x !== 0) bad('zahodit', sim.byId.takeda.queue);
   // celá formace přeskočí čekání přes vedoucího
-  sim = makeSim(makeWorld(seed)); d = P.newDraft(); P.selectAll(sim, d); P.action(sim, d, 'column'); P.action(sim, d, 'wait'); P.action(sim, d, 'attack'); commit(sim, d); go(sim, 1);
+  sim = makeSim(makeWorld(seed)); d = P.newDraft(); P.selectAll(sim, d); P.action(sim, d, 'column'); P.action(sim, d, 'wait:enemy_fires'); P.action(sim, d, 'attack'); commit(sim, d); go(sim, 1);
   d = P.newDraft(); P.action(sim, d, 'skip'); commit(sim, d);
   if (sim.formation?.order.length !== 3 || sim.byId.velitel.queue[0].type !== 'engage') bad('preskocit-formace', sim.formation, sim.byId.velitel.queue);
 }

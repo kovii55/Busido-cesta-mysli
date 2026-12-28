@@ -21,7 +21,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '2.5', SHOUTS = { 3: 3, 5: 4, 10: 5 };
+const SEG = 5, VERSION = '2.6', SHOUTS = { 3: 3, 5: 4, 10: 5 };
 
 // --- začátek bitvy ---
 async function newBattle(size = store.lastMode(), seed = Math.floor(Math.random() * 1e9), from = null) {
@@ -36,7 +36,7 @@ async function newBattle(size = store.lastMode(), seed = Math.floor(Math.random(
   phase = 'scout'; segment = 0; lastPlan = null; cheated = false; freshDrafts();
   view.setLook(store.lookOf(store.profile()));
   view.setWorld(sim); view.reset(); if (size > 3) view.cam.want = 12;
-  $('who').innerHTML = ALLIES.map(id => `<button data-who="${id}">${NAMES[id]}</button>`).join('');
+  $('who').innerHTML = sim.lineup.map(id => `<button data-who="${id}">${NAMES[id]}</button>`).join('');
   document.querySelectorAll('[data-who]').forEach(b => b.onclick = () => {
     if (planning) { planner.toggle(sim, planning, b.dataset.who); return refreshPlan(); }
     follow(b.dataset.who);
@@ -174,7 +174,7 @@ function renderPlanner(c) {
   bindShared(c);
   c.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { planner.toggle(sim, planning, b.dataset.pick); refreshPlan(); });
   const all = c.querySelector('[data-all]'), form = c.querySelector('[data-form]');
-  if (all) all.onclick = () => { planner.selectAll(sim, planning); refreshPlan(); };
+  if (all) all.onclick = () => { planner.selectAll(sim, planning, true); refreshPlan(); };
   if (form) form.onclick = () => { $('dlgTitle').textContent = 'Formace'; openFormation(sim, planning, $('dlgBody'), () => { drafts.tapped = true; $('dlg').close(); refreshPlan(); }); $('dlg').showModal(); };
   if ($('confirm')) $('confirm').onclick = confirm;
 }

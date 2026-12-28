@@ -45,7 +45,7 @@ for (let seed = 1; seed <= N; seed++) {
   d = P.newDraft(); const sq = i => sim.byId[G[i][0]].squad;
   for (const [i, j] of [[1, 0], [2, 0]]) { pickSel(sim, d, G[i]); P.action(sim, d, 'follow'); P.action(sim, d, 'behind:' + sq(j)); P.action(sim, d, 'followok'); }
   commit(sim, d); go(sim, 2);
-  d = P.newDraft(); pickSel(sim, d, G[1]); if (!/unfollow/.test(P.cardHtml(sim, d, false))) bad('tlacitko'); P.action(sim, d, 'unfollow'); commit(sim, d);
+  d = P.newDraft(); pickSel(sim, d, G[1]); if (!/✖ Zru/.test(P.cardHtml(sim, d, false))) P.action(sim, d, 'open:more'); if (!/unfollow/.test(P.cardHtml(sim, d, false))) bad('tlacitko'); P.action(sim, d, 'unfollow'); commit(sim, d);
   if (types(sim, 'sanada').includes('follow_group') || !types(sim, 'uesugi').includes('follow_group')) bad('zrusit-nasledovani', types(sim, 'sanada'), types(sim, 'uesugi'));
   d = P.newDraft(); pickSel(sim, d, G[3]); P.action(sim, d, 'disband'); commit(sim, d); go(sim, 1);
   if (forms(sim).length !== 3 || forms(sim).includes(G[3].join())) bad('rozpustit-jen', forms(sim));
@@ -72,7 +72,7 @@ for (let seed = 1; seed <= N * 4; seed++) {
   for (let pause = 0; pause < 5; pause++) {
     d = P.newDraft();
     for (let k = 0; k < 8; k++) {
-      const a = ['bod', 'bod', 'jeden', 'jeden', 'oddil', 'shoot', 'attack', 'wait', 'skip', 'fresh', 'undo', 'follow', 'unfollow', 'text', 'column', 'wider', 'ker'][Math.floor(r() * 17)]; log.push(a);
+      const a = ['bod', 'bod', 'jeden', 'jeden', 'oddil', 'shoot', 'attack', 'wait:ally_fires', 'rocks', 'skip', 'fresh', 'undo', 'follow', 'unfollow', 'text', 'column', 'wider', 'ker'][Math.floor(r() * 18)]; log.push(a);
       if (a === 'bod') P.tap(sim, d, { point: { x: r() * 30 - 15, z: 6 + r() * 11 } });
       else if (a === 'jeden') pickSel(sim, d, [ALLIES[Math.floor(r() * size)]]);
       else if (a === 'oddil') P.action(sim, d, 'squad:' + sim.byId[ALLIES[Math.floor(r() * size)]].squad);

@@ -26,6 +26,30 @@ export function walkable(g, x, z) {
   return Math.abs(x) < HALF && Math.abs(z) < HALF && !isSolid(g.world, x, z);
 }
 
+// Souvislá plocha, po které se dá chodit z našeho tábora: kdo je mimo ni, je uvězněný
+export function openGround(g) {
+  if (g.open) return g.open;
+  let best = null; const seen = new Uint8Array(N * N);
+  for (let c = 0; c < N * N; c++) {
+    if (seen[c] || g[c] === BLOCK) continue;
+    const list = [c]; seen[c] = 1;
+    for (let k = 0; k < list.length; k++) { const i = list[k] % N, j = (list[k] / N) | 0; for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (a >= 0 && b >= 0 && a < N && b < N && !seen[idx(a, b)] && g[idx(a, b)] !== BLOCK) { seen[idx(a, b)] = 1; list.push(idx(a, b)); } }
+    if (!best || list.length > best.length) best = list;
+  }
+  return g.open = new Set(best);
+}
+export const trapped = (g, p) => !walkable(g, p.x, p.z) || (() => { // ani jedna sousední buňka hlavní plochy, na kterou by se dalo vykročit
+  const i = toCell(p.x), j = toCell(p.z), open = openGround(g);
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (a >= 0 && b >= 0 && a < N && b < N && open.has(idx(a, b)) && clearStep(g, p, { x: toWorld(a), z: toWorld(b) })) return false;
+  return true;
+})();
+// Nejbližší místo hlavní plochy, kde nikdo nestojí
+export function wayOut(g, p, taken = [], min = 0) {
+  let best = null, bd = Infinity;
+  for (const c of openGround(g)) { const q = { x: toWorld(c % N), z: toWorld((c / N) | 0) }, d = Math.hypot(q.x - p.x, q.z - p.z); if (d >= min && d < bd && walkable(g, q.x, q.z) && taken.every(o => Math.hypot(o.x - q.x, o.z - q.z) > 0.9)) { best = q; bd = d; } }
+  return best;
+}
+
 export function nearestFree(g, x, z) {
   x = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, x));
   z = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, z));

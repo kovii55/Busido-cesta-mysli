@@ -128,6 +128,9 @@ export function parseOrder(text, sim, only = null) {
       const gap = +(/(\d+)\s*(m\b|metr|krok)/.exec(c)?.[1] ?? 4), f = own >= 0 && formationIn(sim, own), heads = f ? [f.order.find(id => who.includes(id))] : who;
       if (heads.length && own !== ahead) { heads.forEach((id, i) => push([id], { type: 'follow_group', who: unit ? { unit } : { squad: ahead }, gap, ...(i ? { side: (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.1 } : {}) })); who.forEach(id => mentioned.add(id)); continue; }
     }
+    // čekání: kdo čeká, stojí před „až“; jméno za ním je ten, na koho se čeká
+    const till = /\b(az|jakmile|dokud|nez|po|na vystrel)\b/.exec(c), near = !!till && /na dosah|bliz(ko|i)\b|priblizi/.test(c), shot = !!till && /vystrel|vypal|strili/.test(c.slice(till.index)), waits = near || shot, whole = c;
+    if (waits) c = c.slice(0, till.index) + ' ';
     const calm = c.search(PEACE) >= 0;
     c = c.replace(PEACE, ' ');
     const named = [];
@@ -147,6 +150,7 @@ export function parseOrder(text, sim, only = null) {
     const formationTail = /za nim|za kopim|ve formaci|formac|prvni(?! oddil| skup| druz)/.test(c);
     if (named.length && !(formationTail && subj.length === living.length)) subj = [...new Set(named)].filter(id => living.includes(id));
     if (!subj.length) continue;
+    if (waits) c = whole;
     const touch = () => subj.forEach(id => mentioned.add(id));
     if (calm) { subj.forEach(id => quiet.add(id)); touch(); }
     if (shots.test(c) && !calm && BUSH.test(c)) { // „střelci ať vystřelí do pravého keře“
@@ -166,7 +170,7 @@ export function parseOrder(text, sim, only = null) {
     let did = false;
     const type = place?.feature?.type;
     const landmark = ['bridge', 'ford', 'torii', 'hill', 'fort'].includes(type);
-    const attackWords = /utoc|zautoc|vyraz|napad|znic|zabi|sejmi|vrhn/.test(c);
+    const attackWords = /utoc|\butok(em)?\b|zautoc|vyraz|napad|znic|zabi|sejmi|vrhn/.test(c);
     if (attackWords && !calm) subj.forEach(id => quiet.delete(id));
     if (place && !place.feature) notes.push('Takové místo na tomto bojišti není.');
     if (landmark && place.ambiguous) notes.push(`Takových míst je tu víc, beru „${place.feature.name}“. Upřesni: levý, pravý, prostřední.`);
@@ -181,8 +185,10 @@ export function parseOrder(text, sim, only = null) {
     };
 
     // podmínka „až střelec vystřelí“
-    if (/(az|jakmile|pockej|cekej|po)\b.*(vystrel|vypali|strili)/.test(c)) {
-      push(subj, { type: 'wait_until', until: { event: 'enemy_fires' } }); did = true;
+    if (shot || near) {
+      const ours = /(spolubojovn|nekdo z nas|nas\w* strel|kamarad)/.test(c) || ALLIES.some(id => !subj.includes(id) && stemOf(id).test(c.slice(till.index)));
+      for (const id of subj) if (units[id]?.steps.at(-1)?.type === 'hold_position') units[id].steps.pop();
+      push(subj, { type: 'wait_until', until: { event: shot && near ? 'enemy_fires_or_near' : near ? 'enemy_near' : ours ? 'ally_fires' : /kdokoli|nekdo\b|jakykoli/.test(c) ? 'any_fires' : 'enemy_fires' } }); did = true;
     } else if (/(az|jakmile|dokud)\b.*(nabij)/.test(c)) {
       push(subj, { type: 'wait_until', until: { event: 'target_reloading' } }); did = true;
     } else if (/oddel/.test(c)) { push(subj, { type: 'detach_from_formation' }); did = true; }
@@ -216,7 +222,7 @@ export function parseOrder(text, sim, only = null) {
       }
       did = true;
     }
-    if (/strilej|strelej|vystrel(te|)\b|mir(te)? na/.test(c)) { push(subj, { type: 'aim_and_fire', target: 'shooter' }); did = true; }
+    if (!waits && /strilej|strelej|vystrel(te|)\b|mir(te)? na/.test(c)) { push(subj, { type: 'aim_and_fire', target: 'shooter' }); did = true; }
     if (/stit|pavez/.test(c) && !/vpredu|dopredu|v cele|prvni|vzadu/.test(c)) { push(subj, { type: 'shield_wall' }); did = true; }
     if (/chran|kryj/.test(c)) { push(subj, { type: 'protect_ally', ally: living.find(id => id !== 'velitel' && !subj.includes(id) && stemOf(id).test(c)) ?? living.find(id => id !== 'velitel' && stemOf(id).test(c)) ?? 'velitel' }); did = true; }
     if (!did && /ustup|stahn|zpatky|couvn/.test(c)) { push(subj, { type: 'retreat_to', point: { x: 0, z: 14 } }); did = true; }

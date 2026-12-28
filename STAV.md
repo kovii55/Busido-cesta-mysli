@@ -126,6 +126,15 @@ s nastavitelným odstupem 2–10 m).
 - `intercept`: na cestě nikdo nehoní nepřítele dál než 4,5 m a střelec si kvůli němu nehledá místo. `defend`: kdo stojí, kryje se nebo číhá, brání se i proti delší zbrani a vrátí se. Prozrazená léčka vyrazí na střelce.
 - Zkoušet hlavně klepnutím na keř, balvan, tvrz a s někým mimo formaci; samotné body na volné zemi tyhle chyby neukázaly.
 
+## Verze 2.6 – vyproštění, střelci na místě, balvany, čekání, přehlednější karta
+- Oprava pádu z 2.5: `makeWay` spadlo, když se zablokovali dva nepřátelé (bitva zamrzla).
+- `unstick` v sim.js + `wayOut` v nav.js: kdo stojí v uzavřené kapse, nebo jde a 4,5 s se nehne, přesune se na nejbližší volné místo.
+- Střelec ve formaci při míření nezpomaluje, nevykračuje ani necouvá, drží své místo.
+- Karta „Klikat na mapě“: hlavní tlačítka nahoře, zbytek v rozbalovacích přihrádkách (`panel` v planner.js, otevřená je vždy jedna).
+- „Schovat za balvany u nás“: každý označený dostane jiný nejbližší balvan na jižní straně.
+- Čekání (`WAITS`): enemy_near, any_fires, enemy_fires, ally_fires, enemy_fires_or_near. Parser: kdo čeká, stojí před „až“.
+- `sim.lineup`: jména v horní liště zleva doprava podle nástupu.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
