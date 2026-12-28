@@ -14,6 +14,8 @@ import { createMenu, campOf } from './menu.js';
 import { createStory } from './storyui.js';
 import * as story from './story.js';
 import * as store from './profile.js';
+import { meet } from './net.js';
+import { pack, unpack, weaponsOf, takeWeapons } from './duel.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,17 +23,20 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '2.6', SHOUTS = { 3: 3, 5: 4, 10: 5 };
+const SEG = 5, VERSION = '2.7', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
+let duel = null; // spojení se soupeřem: { link, size, mine, theirs, peerT, until }
 
 // --- začátek bitvy ---
-async function newBattle(size = store.lastMode(), seed = Math.floor(Math.random() * 1e9), from = null) {
+async function newBattle(size = store.lastMode(), seed = Math.floor(Math.random() * 1e9), from = null, versus = null) {
   cancelAI();
+  if (!versus) dropDuel();
   const mine = ++gen;
   menu.hide(); saga.stop(); document.body.classList.remove('scene'); setBusy(false);
-  tale = from; forgo = false;
-  sim = makeSim(makeWorld(seed, { size }));
+  tale = from; forgo = !!versus;
+  sim = makeSim(makeWorld(seed, { size, duel: versus && (versus.link.host ? 'a' : 'b') }));
   if (tale) story.applyStory(sim, tale);
-  memory.scout(sim); // hlášení bez AI jsou připravená vždycky
+  if (versus) sim.startFacts = []; else memory.scout(sim); // hlášení bez AI jsou připravená vždycky
+  if (versus) { Object.assign(versus, { mine: -1, theirs: -1, peerT: 0, again: false, wants: false, until: Date.now() + 180000 }); sim.title = 'Souboj hráčů'; sim.briefing = 'Proti tobě stojí živý člověk. Mapa je souměrná, oba týmy začínají na stejných místech ze své strany a mají stejně životů.'; sim.intel = ['Zbraně soupeře uvidíš až v boji.', 'V každé pauze můžeš zavelet celému týmu. Paměťové otázky tu nejsou.', 'Na první rozkaz jsou 3 minuty, na každou pauzu 90 sekund.']; }
   kind = 'team'; slot = 0; shouts = SHOUTS[size]; paid = false; stash = {}; quiz = []; waiting = null; review = null; setQuiz(false);
   phase = 'scout'; segment = 0; lastPlan = null; cheated = false; freshDrafts();
   view.setLook(store.lookOf(store.profile()));
@@ -43,7 +48,7 @@ async function newBattle(size = store.lastMode(), seed = Math.floor(Math.random(
   });
   follow('velitel');
   $('sent').textContent = ''; $('card').classList.remove('closed');
-  if (loadSettings().provider !== 'offline') {
+  if (!versus && loadSettings().provider !== 'offline') {
     renderCard();
     let ready = null; // rozehraná příběhová bitva má hlášení už připravená
     if (tale?.battle.scenario) try { ready = memory.readScenario(tale.battle.scenario, sim, sim.doctrine); } catch {}
@@ -103,6 +108,13 @@ function renderCard() {
       ${sim.scoutNote ? `<details><summary class="small">Hlášení sestavila hra</summary><pre class="err">${esc(sim.scoutNote)}</pre></details>` : ''}
       <button class="seal" id="go">Vydat první rozkaz</button>`;
     $('go').onclick = () => { phase = 'order'; freshDrafts(); renderCard(); };
+  } else if (phase === 'wait') {
+    $('cardTitle').textContent = 'Čekám na soupeře';
+    c.innerHTML = '<p>Tvůj rozkaz je hotový. Boj začne, jakmile ho dokončí i soupeř.</p>';
+  } else if (phase === 'gone') {
+    $('cardTitle').textContent = 'Soupeř odešel';
+    c.innerHTML = '<p>Spojení se soupeřem skončilo. Bitva se nikam nezapočítá.</p><button class="seal" id="home">⌂ Do menu</button>';
+    $('home').onclick = goHome;
   } else if (phase === 'order' || phase === 'pause') renderText(c);
   else if (phase === 'fight') {
     $('cardTitle').textContent = 'Boj';
@@ -111,7 +123,7 @@ function renderCard() {
 }
 
 // --- rozkaz: psaní i ťukání do mapy skládají jeden společný plán ---
-const briefing = () => ['scout', 'observe', 'order'].includes(phase);
+const briefing = () => ['scout', 'observe', 'order'].includes(phase) || (phase === 'wait' && !segment);
 function freshDrafts() {
   const cmd = sim && solo() ? commander() : null;
   drafts = { text: '', plan: planner.newDraft(cmd, cmd ? sim.byId[cmd].squad : 0), said: [], tapped: false }; mode = 'text'; planning = null; view.cam.plan = { zoom: 1, x: 0, z: 0 };
@@ -261,6 +273,7 @@ function startPause() {
   phase = 'pause'; segment++; paid = false; stash = {}; sim.seg = segment;
   memory.remember(sim);
   kind = slot % 2 ? 'solo' : 'question';
+  if (duel) { kind = 'team'; paid = true; duel.until = Date.now() + 90000; }
   freshDrafts(); $('card').classList.remove('closed'); view.drawPlan(sim);
   if (kind === 'question' && !forgo) { setQuiz(true); $('sent').textContent = ''; if (!waiting) prepareQuestion(); }
   renderCard();
@@ -268,7 +281,14 @@ function startPause() {
 function resume() {
   if (phase === 'pause' && !(kind === 'team' && paid)) slot++; // rozkaz celému týmu kolo jen posune
   freshDrafts(); if (view.cam.mode === 'plan') view.cam.mode = 'follow';
-  phase = 'fight'; sim.seg = segment + 1; sim.segEnd = sim.t + SEG;
+  if (duel) { // boj začne, až budou připravení oba
+    phase = 'wait'; duel.mine = segment; duel.link.send({ k: 'ready', n: segment, w: weaponsOf(sim) });
+    renderCard(); view.drawPlan(sim); if (duel.theirs >= segment) fight(); return;
+  }
+  fight();
+}
+function fight() {
+  phase = 'fight'; sim.seg = segment + 1; sim.segEnd = duel ? sim.segment0 = (sim.segment0 ?? 0) + DUEL_SEG : sim.t + SEG;
   renderCard(); $('card').classList.add('closed'); view.drawPlan(sim);
 }
 
@@ -362,7 +382,7 @@ async function finish() {
   if (T) saga.prepare(T); // další scénka se chystá, zatímco si čteš hodnocení
 }
 function renderEnd(c) {
-  $('cardTitle').textContent = sim.over === 'win' ? 'Vítězství' : 'Porážka';
+  $('cardTitle').textContent = sim.draw ? 'Remíza' : sim.over === 'win' ? 'Vítězství' : 'Porážka';
   let out = '<p>Rádce vyhodnocuje bitvu…</p>';
   if (review) {
     const pen = v => review.top ? ` <span class="small">(před postihem ${v} %)</span>` : '';
@@ -373,8 +393,8 @@ function renderEnd(c) {
       ${review.why ? `<details><summary class="small">Bez AI</summary><pre class="err">${esc(review.why)}</pre></details>` : ''}`;
   }
   c.innerHTML = `<p class="small">${sim.t.toFixed(0)} s boje, z našich přežilo ${ALLIES.filter(id => sim.byId[id].hp > 0).length} z ${sim.size}.</p>${out}
-    <button class="seal" id="again">${tale ? 'Pokračovat v příběhu' : 'Nová bitva'}</button><button class="shout" id="home">⌂ Do menu</button>`;
-  $('again').onclick = () => tale ? openStory() : newBattle(sim.size);
+    <button class="seal" id="again">${duel ? duel.again ? 'Čekám, jestli soupeř přijme odvetu…' : duel.wants ? 'Soupeř chce odvetu. Přijmout' : 'Odveta' : tale ? 'Pokračovat v příběhu' : 'Nová bitva'}</button><button class="shout" id="home">⌂ Do menu</button>`;
+  $('again').onclick = () => duel ? askAgain() : tale ? openStory() : newBattle(sim.size);
   $('home').onclick = goHome;
 }
 
@@ -441,8 +461,51 @@ function openStory() {
   document.body.classList.add('scene'); $('card').classList.remove('closed'); $('sent').textContent = '';
   saga.open();
 }
-function goHome() { if (!saga.preparing) cancelAI(); saga.stop(); document.body.classList.remove('scene'); tale = null; gen++; setQuiz(false); setBusy(false); planning = null; phase = 'menu'; menu.show('home'); }
-for (const [id, go] of [['house', goHome], ['terrain', () => !tale ? newBattle(sim.size) : tale.battle ? newBattle(tale.battle.size, tale.battle.seed, tale) : openStory()]]) { $(id).dataset.t = $(id).textContent; $(id).onclick = () => sure($(id), go); }
+// --- bitva proti hráči ---
+function dropDuel() { if (duel) { duel.link.send({ k: 'bye' }); duel.link.close(); duel = null; } }
+function startDuel(link, size) {
+  dropDuel();
+  const D = duel = { link, size, heard: Date.now() };
+  link.on = m => {
+    if (duel !== D) return;
+    D.heard = Date.now();
+    if (m.k === 'hi') { if (m.v !== VERSION) { D.link.close(); duel = null; menu.show('duel', 'Každý máte jinou verzi hry. Obnovte oba stránku.'); } else if (link.host && D.mine === undefined) deal(D); }
+    else if (m.k === 'start' && !link.host && [3, 5, 10].includes(m.size) && Number.isSafeInteger(m.seed)) { D.size = m.size; newBattle(m.size, m.seed, null, D); }
+    else if (m.k === 'bye') lost(D);
+    else if (!sim?.net) return;
+    else if (m.k === 'ready' && Number.isInteger(m.n)) { D.theirs = Math.max(D.theirs, m.n); if (m.n === 0) takeWeapons(sim, m.w); if (phase === 'wait' && D.theirs >= segment) fight(); }
+    else if (m.k === 's' && Number.isFinite(m.t) && m.s === sim.world.seed) { D.peerT = Math.max(D.peerT, m.t); unpack(sim, m); if (phase === 'end' && sim.draw) $('cardTitle').textContent = 'Remíza'; }
+    else if (m.k === 'again') { D.wants = true; if (D.again) { if (link.host) deal(D); } else if (phase === 'end') renderCard(); }
+  };
+  link.gone = () => lost(D);
+  link.send({ k: 'hi', v: VERSION });
+}
+function deal(D) { const seed = Math.floor(Math.random() * 1e9); D.link.send({ k: 'start', size: D.size, seed }); newBattle(D.size, seed, null, D); }
+function askAgain() { if (duel.again) return; duel.again = true; duel.link.send({ k: 'again' }); if (duel.wants && duel.link.host) deal(duel); else renderCard(); }
+function lost(D) {
+  if (duel !== D) return;
+  D.link.close(); duel = null;
+  if (menu.open) return menu.show('duel', 'Spojení se soupeřem skončilo.');
+  if (phase === 'end') return renderCard();
+  cancelAI(); gen++; planning = null; setBusy(false); if ($('dlg').open) $('dlg').close();
+  phase = 'gone'; $('card').classList.remove('closed'); renderCard();
+}
+setInterval(() => { if (duel && sim?.net && !menu.open && (phase === 'fight' || sim.net.out.length)) sendState(); }, 80);
+setInterval(() => { // tep spojení a hlídání času na rozkaz
+  if (!duel) return;
+  if (sim?.net && !menu.open) sendState(); else duel.link.send(duel.mine === undefined ? { k: 'hi', v: VERSION } : { k: 'tep' }); // pozdrav se opakuje, dokud se nezačne
+  if (Date.now() - duel.heard > 25000) return lost(duel);
+  if (!['observe', 'order', 'pause'].includes(phase) || menu.open) return;
+  const left = Math.ceil((duel.until - Date.now()) / 1000);
+  $('timer').textContent = `rozkaz ${Math.max(0, left)} s`;
+  if (left > 0 || busy) return;
+  if ($('dlg').open) $('dlg').close();
+  drafts.text = ''; if (phase === 'observe') { phase = 'order'; freshDrafts(); }
+  if (planner.isEmpty(drafts.plan)) resume(); else confirm();
+}, 500);
+function sendState() { duel.link.send({ ...pack(sim), s: sim.world.seed }); }
+function goHome() { dropDuel(); if (!saga.preparing) cancelAI(); saga.stop(); document.body.classList.remove('scene'); tale = null; gen++; setQuiz(false); setBusy(false); planning = null; phase = 'menu'; menu.show('home'); }
+for (const [id, go] of [['house', goHome], ['terrain', () => duel ? goHome() : !tale ? newBattle(sim.size) : tale.battle ? newBattle(tale.battle.size, tale.battle.seed, tale) : openStory()]]) { $(id).dataset.t = $(id).textContent; $(id).onclick = () => sure($(id), go); }
 $('arms').onclick = showWeapons;
 $('zin').onclick = () => view.zoom(0.75);
 $('zout').onclick = () => view.zoom(1.33);
@@ -456,7 +519,7 @@ const css = document.createElement('style');
 css.textContent = Object.entries(COLORS).map(([id, c]) => `.label.tag.u-${id}{background:${c}}button.u-${id}{border-color:${c}}`).join('');
 document.head.append(css);
 
-const menu = createMenu({ root: $('menu'), view, showSettings, start: size => newBattle(size), startStory: openStory,
+const menu = createMenu({ root: $('menu'), view, showSettings, start: size => newBattle(size), meet, startDuel, leaveDuel: () => dropDuel(), startStory: openStory,
   scene(seed) { sim = makeSim(makeWorld(seed)); view.setLook(store.lookOf(store.profile())); view.setWorld(sim); view.cam.who = 'velitel'; } });
 const saga = createStory({ view: Object.assign(view, { sim: () => sim }), withAI, aiOn: () => loadSettings().provider !== 'offline', home: goHome, redraw: () => { if (phase === 'story') { renderCard(); const n = $('nowait'); if (n) n.onclick = cancelAI; } },
   show(theme) { sim = makeSim(makeWorld(campOf(theme))); view.setLook(store.lookOf(store.profile())); view.setWorld(sim); view.cam.who = 'velitel'; $('who').innerHTML = ''; },
@@ -473,15 +536,16 @@ function loop(now) {
     return;
   }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (phase === 'fight' && !$('dlg').open) {
+  if (phase === 'fight' && (duel || !$('dlg').open)) {
     acc += dt;
     while (acc >= 0.05 && phase === 'fight') {
+      if (duel && sim.t > duel.peerT + 0.8 && sim.units.some(u => u.team === 'enemy' && u.hp > 0)) { acc = 0; break; } // nepředbíhat soupeře
       step(sim); acc -= 0.05;
       if (sim.over) finish();
       else if (sim.t >= sim.segEnd) startPause();
     }
   }
-  $('timer').textContent = phase === 'fight' ? Math.max(0, sim.segEnd - sim.t).toFixed(1) + 's' : '';
+  if (!duel || phase === 'fight' || phase === 'wait') $('timer').textContent = phase === 'fight' ? Math.max(0, sim.segEnd - sim.t).toFixed(1) + 's' : '';
   if (sim.byId[view.cam.who].hp <= 0 && view.cam.mode === 'follow') { // padlého nesledujeme
     const next = ALLIES.find(id => sim.byId[id].hp > 0);
     if (next) follow(next);
@@ -494,5 +558,6 @@ function loop(now) {
 window.busido = { get sim() { return sim; }, zkus: (text, o) => tryOrder(sim.world, text, o) };
 // #mapa=123 otevře konkrétní bojiště, #mapa=123&tym=10 i s velikostí týmu
 const seed = +(/mapa=(\d+)/.exec(location.hash)?.[1] ?? 0), size = +(/tym=(\d+)/.exec(location.hash)?.[1] ?? 0);
-if (seed) newBattle([3, 5, 10].includes(size) ? size : 3, seed); else { phase = 'menu'; menu.show('home'); }
+const party = /party=([A-Za-z0-9]{6})/.exec(location.hash)?.[1];
+if (seed) newBattle([3, 5, 10].includes(size) ? size : 3, seed); else if (party) { phase = 'menu'; menu.join(party); } else { phase = 'menu'; menu.show('home'); }
 requestAnimationFrame(loop);

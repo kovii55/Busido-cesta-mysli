@@ -135,6 +135,14 @@ s nastavitelným odstupem 2–10 m).
 - Čekání (`WAITS`): enemy_near, any_fires, enemy_fires, ally_fires, enemy_fires_or_near. Parser: kdo čeká, stojí před „až“.
 - `sim.lineup`: jména v horní liště zleva doprava podle nástupu.
 
+## Verze 2.7 – proti hráči
+- `net.js`: seznámení přes veřejný PeerJS (kód párty = id `busido-cesta-mysli-v1-KÓD`, náhodný soupeř = společné id podle velikosti), dál přímý kanál WebRTC. Odkaz `#party=KÓD`.
+- `duel.js`: každý počítá jen svůj tým a posílá polohy, výstřely a rány (`sim.net.out`); cizí tým je loutka. Ránu vyhodnotí majitel zasaženého.
+- `makeWorld(seed, { duel: 'a' | 'b' })`: mapa souměrná podle středu, bez tvrzí. Soupeř je otočený o 180°, proto se souřadnice posílají s opačným znaménkem.
+- Rytmus: všechny pauzy pro celý tým, úsek 7 s, 3 min na první rozkaz, 90 s na pauzu, bez paměťových otázek. Zprávy od soupeře se vždy ověřují a nikdy nejdou do HTML.
+- Balvanů je na každé straně aspoň tolik, kolik je bojovníků. Otevřená přihrádka v kartě nahradí ostatní tlačítka.
+- Zkouška: `node test/duel.test.mjs`. Obě strany musí mít stejnou VERSION.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
