@@ -387,7 +387,7 @@ function renderEnd(c) {
   if (review) {
     const pen = v => review.top ? ` <span class="small">(před postihem ${v} %)</span>` : '';
     out = `${review.news.map(n => `<p class="news">🎉 ${esc(n)}</p>`).join('')}
-      <p class="big">${review.score === null ? forgo ? 'Paměť: úlohy vzdané, nepočítá se' : 'Paměť: bez otázky' : `Paměť: ${review.score} %${pen(review.raw)}`}</p><p class="big">Logika: ${review.logicScore} %${pen(review.logic.score)}</p>
+      <p class="big">${review.score === null ? sim.net ? 'Paměť: v souboji hráčů se nepočítá' : forgo ? 'Paměť: úlohy vzdané, nepočítá se' : 'Paměť: bez otázky' : `Paměť: ${review.score} %${pen(review.raw)}`}</p><p class="big">Logika: ${review.logicScore} %${pen(review.logic.score)}</p>
       ${review.top ? '<p class="small">Pohled shora: −50 %.</p>' : ''}<p class="small">${esc(review.logic.comment)}</p>${review.overall ? `<p class="small">${esc(review.overall)}</p>` : ''}
       ${review.asked.map((q, i) => { const g = review.grades[i]; return `<details><summary class="small">${i + 1}. otázka: <b>${g.score} %</b>${g.weight < 1 ? ` (váha ${g.weight})` : ''}</summary><div class="small"><p><b>${esc(q.question)}</b></p><p>Ty: ${esc(q.reply)}</p><p>Správně: ${esc(q.answer)}</p><p>${esc(g.comment)}</p>${q.effect.type !== 'none' ? `<p>V boji – ${esc(q.effect.who.map(id => NAMES[id]).join(', '))}: ${esc(memory.EFFECTS[q.effect.type])}.</p>` : ''}</div></details>`; }).join('')}
       ${review.why ? `<details><summary class="small">Bez AI</summary><pre class="err">${esc(review.why)}</pre></details>` : ''}`;

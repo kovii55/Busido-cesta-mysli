@@ -14365,7 +14365,7 @@ function renderEnd(c) {
   if (review) {
     const pen = (v) => review.top ? ` <span class="small">(před postihem ${v} %)</span>` : "";
     out = `${review.news.map((n) => `<p class="news">🎉 ${esc3(n)}</p>`).join("")}
-      <p class="big">${review.score === null ? forgo ? "Paměť: úlohy vzdané, nepočítá se" : "Paměť: bez otázky" : `Paměť: ${review.score} %${pen(review.raw)}`}</p><p class="big">Logika: ${review.logicScore} %${pen(review.logic.score)}</p>
+      <p class="big">${review.score === null ? sim.net ? "Paměť: v souboji hráčů se nepočítá" : forgo ? "Paměť: úlohy vzdané, nepočítá se" : "Paměť: bez otázky" : `Paměť: ${review.score} %${pen(review.raw)}`}</p><p class="big">Logika: ${review.logicScore} %${pen(review.logic.score)}</p>
       ${review.top ? '<p class="small">Pohled shora: −50 %.</p>' : ""}<p class="small">${esc3(review.logic.comment)}</p>${review.overall ? `<p class="small">${esc3(review.overall)}</p>` : ""}
       ${review.asked.map((q, i) => {
       const g = review.grades[i];
