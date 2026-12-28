@@ -119,6 +119,13 @@ s nastavitelným odstupem 2–10 m).
 - Přesun: formace se do nového směru nejdřív natočí; komu je na místě překážka, plynule se zařadí do stopy vedoucího (`u.tuck` ve `slotPoint`) místo obíhání balvanu. Řada má vedoucího uprostřed.
 - Překážky roztříděné po metrech (`world.cells`), výpočet je asi o čtvrtinu rychlejší. Test `clash.test.mjs`.
 
+## Verze 2.5 – opravy podle skutečných bitev na notebooku
+- Cíl keř nebo balvan: členové formace jdou za vedoucím a schovají se, až tam sám dojde (dřív běželi rovnou k cíli a předběhli ho). Formace se i před touhle cestou srovná.
+- `follow_group`: kdo má jít za oddílem, necouvá; počká, až ho předejdou. Když oddíl stojí a po něm někdo střílí, schová se.
+- `makeWay` / `aside`: kdo jen čeká na místě, kam se řadí jiná formace, uhne.
+- `intercept`: na cestě nikdo nehoní nepřítele dál než 4,5 m a střelec si kvůli němu nehledá místo. `defend`: kdo stojí, kryje se nebo číhá, brání se i proti delší zbrani a vrátí se. Prozrazená léčka vyrazí na střelce.
+- Zkoušet hlavně klepnutím na keř, balvan, tvrz a s někým mimo formaci; samotné body na volné zemi tyhle chyby neukázaly.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

@@ -2419,6 +2419,15 @@ function runStep(sim2, u, dt) {
       const off = dist(u, g.lead), back = walked >= need ? trailPoint(g.lead, need) : off > need ? { x: g.lead.x + (u.x - g.lead.x) * need / off, z: g.lead.z + (u.z - g.lead.z) * need / off } : u;
       const p = back === u ? u : nearestFree(sim2.grid, back.x + Math.cos(h) * side, back.z - Math.sin(h) * side), d = dist(u, p);
       u.waiting = d < 0.8;
+      const halt = !g.lead.path.length && (u.hide || d < 2 && sim2.t - (u.peltT ?? -9) < 3), stone = halt && (u.hide ? sim2.world.features.find((f) => f.id === u.hide.id) : sim2.world.features.filter((f) => f.type === "boulder" && dist(f, u) < 6).sort((a, b) => dist(a, u) - dist(b, u))[0]);
+      if (stone) {
+        updateCover(sim2, u, stone);
+        u.status = `V krytu, jde za: ${g.lead.name}`;
+        keepCover(sim2, u, dt);
+        strikeInReach(sim2, u);
+        return;
+      }
+      u.hide = null;
       if (d > 0.6) {
         goTo(sim2, u, p);
         move(sim2, u, dt, d > 2.5 ? 1.2 : 0.95);

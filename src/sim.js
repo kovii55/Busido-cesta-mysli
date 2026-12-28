@@ -1225,6 +1225,10 @@ function runStep(sim, u, dt) {
       const off = dist(u, g.lead), back = walked >= need ? trailPoint(g.lead, need) : off > need ? { x: g.lead.x + (u.x - g.lead.x) * need / off, z: g.lead.z + (u.z - g.lead.z) * need / off } : u;
       const p = back === u ? u : nearestFree(sim.grid, back.x + Math.cos(h) * side, back.z - Math.sin(h) * side), d = dist(u, p);
       u.waiting = d < 0.8;
+      // oddíl vpředu stojí a po něm někdo střílí: schová se za nejbližší balvan, dokud zase nevyrazí
+      const halt = !g.lead.path.length && (u.hide || (d < 2 && sim.t - (u.peltT ?? -9) < 3)), stone = halt && (u.hide ? sim.world.features.find(f => f.id === u.hide.id) : sim.world.features.filter(f => f.type === 'boulder' && dist(f, u) < 6).sort((a, b) => dist(a, u) - dist(b, u))[0]);
+      if (stone) { updateCover(sim, u, stone); u.status = `V krytu, jde za: ${g.lead.name}`; keepCover(sim, u, dt); strikeInReach(sim, u); return; }
+      u.hide = null;
       if (d > 0.6) { goTo(sim, u, p); move(sim, u, dt, d > 2.5 ? 1.2 : 0.95); }
       else { u.path = []; u.goal = null; u.face = g.lead.face; if (u.queue[u.step + 1] && idle(g.lead) && u.stepT > 1) { done(); return; } }
       strikeInReach(sim, u);
