@@ -94,12 +94,22 @@ s nastavitelným odstupem 2–10 m).
   stage.js + stageset.js (režírovaná scénka), storyui.js (karta). Bitva příběhu = `newBattle(size, seed, stav)`.
 - Testy: `test/queue.test.mjs [počet]`, `test/story.test.mjs`, prohlížeč `test/v22.py look|order|story|ai`.
 
+## Verze 2.2
+- Formace drží pospolu: vedoucí zpomaluje podle nejopožděnějšího (`pace`), členové vybíhají k nepříteli jen kousek od svého místa, místo ve vodě nebo za řekou se stáhne k vedoucímu, u řeky zástup. Rozestup od 0,7 m (`GAP_MIN`). Měří `test/cohesion.test.mjs`.
+- Taktika: spolubojovníci do 2,4 m ve formaci si kryjí bok (−18 až −30 %), rána do zad +35 %, úder z úkrytu +60 %.
+- Hlášení nepřítele v porostu: `plan.suspects`, `suspect()` (2× v 3v3, jinak 3×), krok `fire_at`. Slovem i ťuknutím. `test/suspect.test.mjs`.
+- Nepřátelé: `commandEnemies` (společný cíl, poplach), střelci couvají, čekají na sebe, obkličují, prohledávají porosty.
+- Hlášení zvědů: `clueTo` střídá orientační bod, dva směry a půli cesty. Pohoří: `shape: 'range'` v terrain.js.
+- Scénky: AI ve dvou krocích – scénář (`scenePrompt`) a režie (`directPrompt` v direct.js, přísná kontrola → opravný dotaz). Kulisy pieces.js (přes 40), hotová pozadí `BACK` ve stageset.js, přehrávač stage.js. Bez AI `autoDirect`. Další scénka se chystá po bitvě (`saga.prepare`).
+- Prohlížeč: `test/v23.py scenes|ai|hills|mark`.
+- Volnou chůzi po scénkách hráč NECHCE.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
 
 ## Další krok (popis od hráče, příloha „hlavní menu a příběh“)
-1. Příběh, varianta 2: volná chůze za Velitele ve scénce (joystick / WASD, Prozkoumat a Promluvit)
+1. Doladit scénky podle toho, co pošle skutečný Gemini
 2. Minihry (paměť, logika, znalosti); brnění v boji; ikona a manifest na plochu
 3. Doladit obtížnost otázek a 10 na 10 podle zkušeností se skutečným Gemini
 

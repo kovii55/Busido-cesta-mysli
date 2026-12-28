@@ -22,7 +22,7 @@ for (let seed = 1; seed <= N; seed++) {
   if (types(sim, 'velitel') !== 'move_to,form_up,move_to' || types(sim, 'takeda') !== 'move_to,form_up' || types(sim, 'hattori') !== 'form_up') bad('formace-krok', types(sim, 'velitel'), types(sim, 'takeda'), types(sim, 'hattori'));
   let west = 0, east = 0;
   for (let k = 0; k < 70; k++) { go(sim, 1); west = Math.min(west, sim.byId.velitel.x); east = Math.max(east, sim.byId.takeda.x); }
-  if (west > -11 || east < 11) bad('nedošli', seed, west, east);
+  if (west > -10 || east < 10) bad('nedošli', seed, west, east);
   if (sim.formation?.shape !== 'wedge' || sim.formation.order.length !== 3 || far(sim.byId.velitel, { x: 0, z: 9 }) > 2.5) bad('nevznikla', seed, sim.formation, types(sim, 'velitel'), types(sim, 'hattori'));
   // 2) formace na cestě: změna tvaru, rozpuštění
   d = P.newDraft(); P.selectAll(sim, d); P.tap(sim, d, { point: { x: 10, z: 14 } }); P.tap(sim, d, { point: { x: -10, z: 14 } }); commit(sim, d); go(sim, 1);

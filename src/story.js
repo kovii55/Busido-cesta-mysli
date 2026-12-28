@@ -4,6 +4,7 @@ import { DOCTRINES, placeSpy, spySpots, setDoctrine } from './sim.js';
 import { pool, PLAN } from './memory.js';
 import { NAMES } from './plan.js';
 import { plain } from './places.js';
+import { readDirection, HELMETS } from './direct.js';
 import { CAMPAIGN, CHAPTERS, ENDINGS, OUTLINE } from './campaign.js';
 import { MOODS, ROLES, PROPS } from './stageset.js';
 
@@ -17,7 +18,7 @@ export const STYLES = { cestny: 'čestný', opatrny: 'opatrný', bezohledny: 'be
 const GIVES = ['lecka', 'strelec', 'zraneny', 'plan', 'nic'];
 
 // --- stav ---
-export const fresh = () => ({ v: 1, node: 0, step: 'scene', honor: 50, wins: 0, losses: 0, last: null, style: {}, flags: [], allies: { hattori: { trust: 50, hurt: false }, takeda: { trust: 50, hurt: false } }, rival: 50, intel: [], log: [], scene: null, found: [], battle: null, ending: null });
+export const fresh = () => ({ v: 1, node: 0, step: 'scene', honor: 50, wins: 0, losses: 0, last: null, style: {}, flags: [], allies: { hattori: { trust: 50, hurt: false }, takeda: { trust: 50, hurt: false } }, rival: 50, intel: [], log: [], scene: null, found: [], seen: [], battle: null, ending: null });
 export function load() { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return null; } }
 export function save(s) { try { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); } catch {} }
 export function clean(s) { // i ze zálohy se berou jen známé věci ve správném tvaru
@@ -29,6 +30,7 @@ export function clean(s) { // i ze zálohy se berou jen známé věci ve správn
   for (const id in f.allies) out.allies[id] = { trust: n(s.allies?.[id]?.trust, 50), hurt: !!s.allies?.[id]?.hurt };
   out.intel = (Array.isArray(s.intel) ? s.intel : []).filter(i => GIVES.includes(i?.gives)).map(i => ({ name: str(i.name, 60), text: str(i.text), gives: i.gives })).slice(0, 4);
   out.log = (Array.isArray(s.log) ? s.log : []).map(x => str(x)).slice(-12);
+  out.seen = (Array.isArray(s.seen) ? s.seen : []).map(x => str(x, 90)).slice(-10);
   out.found = (Array.isArray(s.found) ? s.found : []).filter(Number.isInteger).slice(0, 3);
   try { out.scene = s.scene ? readScene(s.scene, out) : null; } catch { out.scene = null; out.found = []; }
   if (s.battle && THEME[s.battle.theme] && DOCTRINES[s.battle.doctrine] && Number.isInteger(s.battle.seed)) out.battle = { seed: s.battle.seed, theme: s.battle.theme, doctrine: s.battle.doctrine, twist: TWISTS[s.battle.twist] ? s.battle.twist : 'nic', size: [3, 5, 10].includes(s.battle.size) ? s.battle.size : 3, title: str(s.battle.title, 80), briefing: str(s.battle.briefing, 500), scenario: s.battle.scenario ?? null };
@@ -46,7 +48,7 @@ export const styleOf = s => { const [k, n] = Object.entries(s.style).sort((a, b)
 const meets = (cond, s) => !cond || cond.split(' ').every(c => c === 'win' || c === 'loss' ? s.last === c : c.startsWith('!flag:') ? !s.flags.includes(c.slice(6)) : c.startsWith('flag:') && s.flags.includes(c.slice(5)));
 export function localScene(s) {
   const final = isFinal(s), n = final ? ENDINGS.find(e => e.when(s)) : CAMPAIGN[s.node], theme = final ? 'sakura' : OUTLINE[s.node].theme, npcs = n.npcs.filter(p => meets(p.cond, s));
-  return { title: n.title, theme, mood: n.mood, props: n.props, npcs: npcs.map(({ id, name, role }) => ({ id, name, role })), lines: n.lines.filter(l => meets(l[2], s) && (!/^n\d/.test(l[0]) || npcs.some(p => p.id === l[0]))).map(([who, text]) => ({ who, text })),
+  return { title: n.title, theme, mood: n.mood, props: n.props, dir: n.dir, npcs: npcs.map(({ id, name, role }) => ({ id, name, role })), lines: n.lines.filter(l => meets(l[2], s) && (!/^n\d/.test(l[0]) || npcs.some(p => p.id === l[0]))).map(([who, text]) => ({ who, text })),
     clues: (n.clues ?? []).filter(c => meets(c.cond, s)).slice(0, 3).map(({ name, text, gives }) => ({ name, text, gives })),
     decision: final ? null : { question: n.question, options: n.options.filter(o => meets(o.cond, s)).slice(0, 3).map(({ cond, ...o }) => ({ ...o, battle: { theme: OUTLINE[s.node].theme, ...o.battle } })) }, ending: final ? n.id : undefined, local: true };
 }
@@ -55,32 +57,36 @@ export function localScene(s) {
 const compact = s => ({ kapitola: heading(s), cest: s.honor, povest: styleOf(s), duvera: { hattori: s.allies.hattori.trust, takeda: s.allies.takeda.trust }, zraneni: Object.keys(s.allies).filter(id => s.allies[id].hurt), silaKurogane: s.rival, posledniBitva: s.last === 'win' ? 'vítězství' : s.last === 'loss' ? 'porážka' : 'žádná', udalosti: s.log });
 export function scenePrompt(s) {
   const final = isFinal(s), o = OUTLINE[s.node];
-  return `Jsi scenárista příběhu o samurajích z období Sengoku. Hráč je Velitel, provází ho Hattori (rozvážný) a Takeda (prudký). Nepřítel je klan Kurogane, vede ho Genzó. Napiš jednu krátkou 3D scénku ${final ? 'jako epilog celého tažení' : 'mezi bitvami'}. Odpověz POUZE jedním JSON objektem.
-FORMÁT: {"title":"název","theme":"klíč","mood":"klíč","props":["klíč"],"npcs":[{"id":"n1","name":"jméno","role":"klíč"}],"lines":[{"who":"vypravec|velitel|hattori|takeda|n1","text":"replika"}]${final ? '' : `,"clues":[{"name":"předmět","text":"co na něm hráč zjistí","gives":"${GIVES.join('|')}"}],"decision":{"question":"otázka","options":[{"label":"volba, do 8 slov","text":"co se hned stane, 1 až 2 věty","honor":-12 až 12,"style":"${Object.keys(STYLES).join('|')}","trust":{"hattori":-12 až 12,"takeda":-12 až 12},"battle":{"theme":"klíč","doctrine":"klíč","twist":"klíč"}}]}`}}
+  return `Jsi zkušený scenárista samurajského příběhu z období Sengoku. Hráč je Velitel. Provází ho Hattori (rozvážný, suchý humor, měří slova) a Takeda (prudký, věrný, mluví dřív, než myslí). Nepřítel je klan Kurogane, vede ho Genzó. Napiš jednu scénku ${final ? 'jako epilog celého tažení' : 'mezi bitvami'}. Režii (pohyb, kameru, kulisy) udělá někdo jiný podle tvého textu. Odpověz POUZE jedním JSON objektem.
+FORMÁT: {"title":"název","theme":"klíč","mood":"klíč","place":"kde přesně jsme a co je kolem, 1 až 2 věty plné konkrétních věcí","npcs":[{"id":"n1","name":"jméno","role":"klíč","armor":"#barva oděvu","lace":"#barva doplňků","helmet":"kasa|kabuto|rohata|celenka|vlasy|lysy"}],"lines":[{"who":"vypravec|velitel|hattori|takeda|n1","text":"replika","mood":"jedno slovo: emoce"}]${final ? '' : `,"clues":[{"name":"předmět","text":"co na něm hráč zjistí","gives":"${GIVES.join('|')}"}],"decision":{"question":"otázka","options":[{"label":"volba, do 8 slov","text":"co se hned stane, 1 až 2 věty","honor":-12 až 12,"style":"${Object.keys(STYLES).join('|')}","trust":{"hattori":-12 až 12,"takeda":-12 až 12},"battle":{"theme":"klíč","doctrine":"klíč","twist":"klíč"}}]}`}}
 KLÍČE
 - theme: ${JSON.stringify(THEME)}
 - mood: ${Object.keys(MOODS).join(', ')}
-- props (2 až 4): ${JSON.stringify(PROPS)}
 - role: ${Object.keys(ROLES).join(', ')}${final ? '' : `
 - doctrine (záměr nepřítele v bitvě): ${JSON.stringify(PLAN)}
 - twist: ${JSON.stringify(TWISTS)}`}
 STAV PŘÍBĚHU: ${JSON.stringify(compact(s))}
-${final ? 'ÚKOL: uzavři příběh podle cti, pověsti a událostí. 5 až 7 replik, žádné rozhodnutí.' : `O CO JDE V TÉTO ČÁSTI: ${o.goal} Místo: ${THEME[o.theme]}. Po rozhodnutí přijde bitva ${o.size} na ${o.size}.`}
-PRAVIDLA
-- Naváž na události a na výsledek poslední bitvy, ať je znát, že rozhodnutí mají následky. Neopakuj, co už se stalo.
-- 6 až 9 krátkých replik (nejvýš 2 věty), 1 až 2 vedlejší postavy. Prostá živá čeština bez archaismů.${final ? '' : `
+UŽ BYLO (místa a postavy, které neopakuj, ledaže se vracejí s důvodem): ${JSON.stringify(s.seen ?? [])}
+${final ? 'ÚKOL: uzavři příběh podle cti, pověsti a událostí. 6 až 8 replik, žádné rozhodnutí.' : `O CO JDE V TÉTO ČÁSTI: ${o.goal} Místo: ${THEME[o.theme]}. Po rozhodnutí přijde bitva ${o.size} na ${o.size}.`}
+JAK PSÁT
+- Scénka má oblouk: něco se děje hned od první repliky, pak se ukáže, že je to jinak, a skončí tlakem na rozhodnutí. Někdo něco chce a někdo jiný mu v tom brání.
+- Naváž na události a na výsledek poslední bitvy, ať je znát, že rozhodnutí mají následky.
+- 8 až 11 replik, nejvýš 2 krátké věty. 1 až 3 vedlejší postavy, každá mluví jinak a má vlastní zájem. Vypravěč nejvýš dvakrát.
+- Repliky ať dávají hercům co hrát: přicházejí, ukazují na věci kolem, podávají předměty, hádají se, poklekají. Neříkej emoce nahlas, ukaž je.
+- Prostá živá čeština. Žádné fráze jako "osud", "temnota", "čest nade vše", žádné vysvětlování děje divákovi.${final ? '' : `
 - V replikách ať zazní 2 konkrétní údaje, které si stojí za to pamatovat (jméno, číslo, heslo, barva, čas). Nejvýš jedna volba se o takový dřívější údaj může opřít.
-- 3 stopy, každá dává jinou výhodu: lecka = kde číhá skrytý nepřítel, strelec = kde stojí jejich střelec, zraneny = kdo je zraněný, plan = jejich záměr. Přesné místo ani zbraň nepiš, doplní je hra.
+- 3 stopy, věci, které na tom místě opravdu leží. Každá dává jinou výhodu: lecka = kde číhá skrytý nepřítel, strelec = kde stojí jejich střelec, zraneny = kdo je zraněný, plan = jejich záměr. Přesné místo ani zbraň nepiš, doplní je hra.
 - 2 až 3 volby. Každá musí mít výhodu i cenu, žádná není zjevně správná. Čestná volba bývá v boji těžší, lest stojí čest.`}`;
 }
 export function readScene(j, s) {
   const final = isFinal(s), str = (v, m) => String(v ?? '').trim().slice(0, m), num = v => clamp(Math.round(Number(v) || 0), -12, 12);
-  const npcs = (Array.isArray(j.npcs) ? j.npcs : []).slice(0, 3).map((n, i) => ({ id: str(n?.id, 12) || 'n' + (i + 1), name: str(n?.name, 24) || 'Neznámý', role: ROLES[n?.role] ? n.role : 'rolnik' }));
+  const npcs = (Array.isArray(j.npcs) ? j.npcs : []).slice(0, 3).map((n, i) => ({ id: str(n?.id, 12) || 'n' + (i + 1), name: str(n?.name, 24) || 'Neznámý', role: ROLES[n?.role] ? n.role : 'rolnik', ...Object.fromEntries(['armor', 'lace'].filter(k => /^#[0-9a-f]{6}$/i.test(n?.[k])).map(k => [k, n[k]])), ...(HELMETS.includes(n?.helmet) ? { helmet: n.helmet } : {}) }));
   const cast = ['vypravec', 'velitel', 'hattori', 'takeda', ...npcs.map(n => n.id)], who = w => { const p = plain(w ?? ''); return cast.find(c => plain(c) === p) ?? npcs.find(n => plain(n.name) === p)?.id ?? 'vypravec'; };
-  const lines = (Array.isArray(j.lines) ? j.lines : []).map(l => ({ who: who(l?.who), text: str(l?.text, 320) })).filter(l => l.text).slice(0, 12);
+  const lines = (Array.isArray(j.lines) ? j.lines : []).map(l => ({ who: who(l?.who), text: str(l?.text, 320), ...(l?.mood ? { mood: str(l.mood, 20) } : {}) })).filter(l => l.text).slice(0, 12);
   if (lines.length < 3) throw new Error('Scénka má málo replik ("lines").');
   const theme = THEME[j.theme] ? j.theme : OUTLINE[Math.min(s.node, OUTLINE.length - 1)].theme;
-  const out = { title: str(j.title, 80) || 'Zastavení', theme, mood: MOODS[j.mood] ? j.mood : 'soumrak', props: (Array.isArray(j.props) ? j.props : []).filter(p => PROPS[p]).slice(0, 4), npcs, lines, clues: [], decision: null, local: !!j.local };
+  const out = { title: str(j.title, 80) || 'Zastavení', theme, mood: MOODS[j.mood] ? j.mood : 'soumrak', props: (Array.isArray(j.props) ? j.props : []).filter(p => PROPS[p]).slice(0, 6), place: str(j.place, 260), npcs, lines, clues: [], decision: null, local: !!j.local };
+  out.dir = readDirection(j.dir ?? {}, out);
   if (final) return { ...out, ending: ENDINGS.some(e => e.id === j.ending) ? j.ending : ENDINGS.find(e => e.when(s)).id };
   out.clues = (Array.isArray(j.clues) ? j.clues : []).filter(c => str(c?.text, 9)).slice(0, 3).map(c => ({ name: str(c.name, 40) || 'Stopa', text: str(c.text, 300), gives: GIVES.includes(c.gives) ? c.gives : 'nic' }));
   const options = (Array.isArray(j.decision?.options) ? j.decision.options : []).filter(o => str(o?.label, 5) && str(o?.text, 5)).slice(0, 3).map(o => readOption(o, theme));
@@ -135,7 +141,7 @@ export function applyStory(sim, s) {
   setDoctrine(sim, b.doctrine);
   for (const u of sim.units) {
     if (u.team === 'enemy') {
-      add(u, Math.round((s.rival - 50) / 5) + s.node * 6 + (b.twist === 'pripraveni' ? 15 : b.twist === 'oslabeny' ? -10 : 0));
+      add(u, Math.round((s.rival - 50) / 5) + s.node * 3 - 8 + (b.twist === 'pripraveni' ? 15 : b.twist === 'oslabeny' ? -10 : 0));
       if (b.twist === 'zaskoceni') u.stun = 5;
     } else {
       if (b.twist === 'unaveni') add(u, -10); if (b.twist === 'odpocati') add(u, 10);
@@ -171,6 +177,7 @@ export function battleDone(s, sim) {
   for (const id in s.allies) { const u = sim.byId[id]; if (u) { s.allies[id].hurt = u.hp <= 0; s.allies[id].trust = clamp(s.allies[id].trust + (win ? 4 : -4)); } }
   const lost = Object.keys(s.allies).filter(id => s.allies[id].hurt).map(id => NAMES[id]);
   s.log.push(`Bitva „${b.title}“ skončila ${win ? 'vítězstvím' : 'porážkou'}${lost.length ? `, těžce raněni: ${lost.join(', ')}` : ''}.`); s.log = s.log.slice(-12);
+  if (s.scene) s.seen = [...(s.seen ?? []), `${s.scene.title} (${s.scene.dir?.backdrop ?? ''}): ${s.scene.npcs.map(n => n.name).join(', ')}`].slice(-10);
   s.node++; s.step = 'scene'; s.scene = null; s.found = []; s.intel = []; s.battle = null;
   return s;
 }

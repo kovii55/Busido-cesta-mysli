@@ -83,11 +83,16 @@ export function findPath(g, from, to) {
       }
     }
   }
-  if (prev[t] < 0 && s !== t) return [];
+  let end = t;
+  if (prev[t] < 0 && s !== t) { // cíl je obklopený překážkami: dojde aspoň nejblíž k němu
+    let best = Math.hypot((s % N) - (t % N), ((s / N) | 0) - ((t / N) | 0)); end = -1;
+    for (let c = 0; c < N * N; c++) if (done[c]) { const d = Math.hypot((c % N) - (t % N), ((c / N) | 0) - ((t / N) | 0)); if (d < best - 0.5) { best = d; end = c; } }
+    if (end < 0) return [];
+  }
   const cells = [];
-  for (let c = t; c !== s && c >= 0; c = prev[c]) cells.push({ x: toWorld(c % N), z: toWorld((c / N) | 0) });
+  for (let c = end; c !== s && c >= 0; c = prev[c]) cells.push({ x: toWorld(c % N), z: toWorld((c / N) | 0) });
   cells.reverse();
-  if (cells.length) cells[cells.length - 1] = goal; else cells.push(goal);
+  if (end === t) { if (cells.length) cells[cells.length - 1] = goal; else cells.push(goal); }
   // vyhlazení: přeskoč body, na které je přímá volná cesta
   const out = [];
   let cur = from, k = 0;

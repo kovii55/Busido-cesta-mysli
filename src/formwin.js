@@ -50,7 +50,7 @@ export function openFormation(sim, d, body, done) {
       ${s.pick ? '<div class="chips"><button data-do="lead">⤒ Do čela</button></div>' : ''}
       <div class="chips shapes">${Object.entries(SHAPES).filter(([k, q]) => k !== 'custom' ? q.min <= s.order.length : s.shape === 'custom').map(([k, q]) => `<button data-shape="${k}" class="${s.shape === k ? 'on' : ''}">${q.icon} ${q.name}</button>`).join('')}</div>
       <p class="small">${SHAPES[s.shape].info}</p>
-      <label>Rozestupy <b id="gapv">${s.spacing.toFixed(1)} m</b><input id="gap" type="range" min="1.2" max="4" step="0.1" value="${s.spacing}"></label>
+      <label>Rozestupy <b id="gapv">${s.spacing.toFixed(1)} m</b><input id="gap" type="range" min="0.7" max="4" step="0.1" value="${s.spacing}"></label>
       <div class="chips"><button data-do="sort">Seřadit podle zbraní</button></div>
       <button class="seal" data-do="ok">Použít formaci</button>`;
     picture();

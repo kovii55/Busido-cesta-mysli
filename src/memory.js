@@ -14,7 +14,7 @@ const HEAVY = ['kanabo', 'odaci', 'tate'];
 // --- kontrola slov pro náhradní režim ---
 const SIDES = { vlevo: /\bz?lev|vlevo|nalevo|zapad/, vpravo: /\bz?prav[^d]|vpravo|napravo|vychod/, uprostred: /prostred|stred/ };
 const sidePoint = (label, where) => { const k = plain(where); return { label, yes: SIDES[k], no: Object.entries(SIDES).filter(([n]) => n !== k).map(x => x[1]) }; };
-const STEM = { bridge: /\bmost/, ford: /\bbrod/, torii: /\bbran|torii/, bush: /\bker|krov/, boulder: /balvan|kamen|skal/, hill: /kopec|kopc|vrch/ };
+const STEM = { bridge: /\bmost/, ford: /\bbrod/, torii: /\bbran|torii/, bush: /\bker|krov/, boulder: /balvan|kamen|skal/, hill: /kopec|kopc|vrch|hreben|pohor|\bhor/ };
 const KIND = { bamboo: /bambus|\bhaj/, grass: /\btrav|rakos/, hay: /stoh|slam/, ruin: /\bzed|\bzdi|ruin|trosk/ };
 const stem = f => KIND[f.kind] ?? STEM[f.type];
 const anyOf = (...res) => new RegExp(res.map(r => r.source).join('|'));
@@ -24,15 +24,31 @@ const allyPoint = (label, id) => ({ label, yes: nameRe[id], no: ALLIES.filter(a 
 
 // --- co všechno se o bitvě dá před bojem prozradit ---
 // Každá položka je pravda ověřená hrou; „say“ jsou její nepřímá podání pro režim bez AI.
+// Orientační bod se střídá a poloha se popisuje různě; vždy ale tak, že k popsanému místu je tenhle úkryt nejblíž.
+const PACE = 0.75; // metrů na krok
 function clueTo(w, bush) {
-  const near = w.features.filter(f => ['bridge', 'ford', 'torii', 'boulder'].includes(f.type)).map(f => {
-    const z = f.type === 'bridge' || f.type === 'ford' ? w.riverZ(f.x) : f.z; return { f, dx: bush.x - f.x, dz: bush.z - z };
-  }).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz)).slice(0, 2);
-  return near.map(n => {
-    const dir = n.dx < -1.2 ? 'vlevo od' : n.dx > 1.2 ? 'vpravo od' : n.dz < 0 ? 'za místem' : 'před místem';
-    const steps = Math.max(2, Math.round(Math.hypot(n.dx, n.dz) * 1.3));
-    return { mark: n.f, dir, text: `asi ${steps} ${steps < 5 ? 'kroky' : 'kroků'} ${dir}${/od$/.test(dir) ? ' místa' : ''} ${quote(n.f)}` };
-  });
+  const r = rng(w.seed * 7 + hash(bush.id)), zOf = f => f.type === 'bridge' || f.type === 'ford' ? w.riverZ(f.x) : f.z, spots = w.features.filter(f => f.type === 'bush');
+  const lone = p => spots.every(o => o === bush || Math.hypot(o.x - p.x, o.z - p.z) > Math.hypot(bush.x - p.x, bush.z - p.z) + 0.8);
+  const marks = w.features.filter(f => ['bridge', 'ford', 'torii', 'boulder'].includes(f.type)).map(f => ({ f, dx: bush.x - f.x, dz: bush.z - zOf(f) })).map(n => ({ ...n, d: Math.hypot(n.dx, n.dz) })).filter(n => n.d < 11.5).sort((a, b) => a.d - b.d);
+  const out = [];
+  for (const n of marks) {
+    const flat = Math.abs(n.dx), deep = Math.abs(n.dz), side = n.dx < 0 ? 'vlevo' : 'vpravo', far = n.dz < 0 ? 'za' : 'před', steps = m => Math.max(2, Math.round(m / PACE)), word = k => k < 5 ? 'kroky' : 'kroků';
+    const place = f => `${quote(f)}`, k = steps(n.d);
+    if (flat > 2.4 * deep || deep > 2.4 * flat) { // přesně jedním směrem
+      const dir = flat > deep ? `${side} od` : far === 'za' ? 'za místem' : 'před místem', p = flat > deep ? { x: n.f.x + n.dx, z: zOf(n.f) } : { x: n.f.x, z: zOf(n.f) + n.dz };
+      if (lone(p)) out.push({ mark: n.f, dir, text: `asi ${k} ${word(k)} ${dir}${/od$/.test(dir) ? ' místa' : ''} ${place(n.f)}` });
+    } else { // dva směry: „devět kroků vlevo a čtyři dozadu“
+      const a = steps(flat), b = steps(deep);
+      out.push({ mark: n.f, dir: `${side} od`, text: `${a} ${word(a)} ${side} od místa ${place(n.f)} a pak ještě ${b} ${word(b)} ${far === 'za' ? 'dál od nás' : 'směrem k nám'}` });
+    }
+  }
+  // na půl cesty mezi dvěma místy
+  for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) {
+    const A = marks[i].f, B = marks[j].f, m = { x: (A.x + B.x) / 2, z: (zOf(A) + zOf(B)) / 2 };
+    if (Math.hypot(m.x - bush.x, m.z - bush.z) < 1.6 && Math.hypot(A.x - B.x, zOf(A) - zOf(B)) > 6) out.push({ mark: A, dir: 'mezi', text: `zhruba v půli cesty mezi místy ${quote(A)} a ${quote(B)}` });
+  }
+  const pick = out.length ? out[Math.floor(r() * Math.min(5, out.length))] : null, near = marks[0] ?? { f: spots[0], dx: 0, dz: 0, d: 1 };
+  return [pick ?? { mark: near.f, dir: near.dx < 0 ? 'vlevo od' : 'vpravo od', text: `kousek ${near.dx < 0 ? 'vlevo' : 'vpravo'} od místa ${quote(near.f)}` }];
 }
 const SIGNS = [['najednou vyletěli ptáci', /ptac|ptak/], ['náhle ztichli cvrčci', /cvrc/], ['se stébla hnula proti větru', /stebl|trav|vitr|vetr/], ['se zablesklo, jako když slunce padne na kov', /zablesk|kov|odlesk|slunc/],
   ['zavrčel toulavý pes a nechtěl jít dál', /\bpes|\bpsa|psi/], ['ležely čerstvě ulámané větvičky', /vetvi|ulam/], ['bylo cítit rybí olej z naleštěné zbroje', /olej|citit|smrad|vun/], ['se srnka v půli kroku otočila a utekla', /srn/]];
@@ -172,7 +188,7 @@ export function terrainFacts(w) {
   const spots = byX(w.features.filter(f => f.type === 'bush'));
   put(`Úkryty v porostu: ${spots.map(f => quote(f)).join(', ')}.`, 'Kolik je na bojišti porostů, ve kterých se dá schovat?', [{ label: `${spots.length}`, yes: numberRe(spots.length) }], 1);
   const top = w.hills.slice().sort((a, b) => b.h - a.h)[0];
-  if (top?.h > 1) { const what = { mesa: 'stolová hora s rovným vrškem', ridge: 'dlouhý hřeben', dome: 'oblý kopec' }[top.shape]; put(`Nejvyšší místo: ${what}, ${lateral(top.x)}, ${half(top)}.`, 'Kde je nejvyšší místo bojiště a jaký má tvar?', [sidePoint('strana', lateral(top.x)), { label: half(top), yes: top.z > 0 ? /nas|\bu nas|jih|dol/ : /nepr|sever|jejich|naproti|za/ }]); }
+  if (top?.h > 1) { const what = { mesa: 'stolová hora s rovným vrškem', ridge: 'dlouhý hřeben', range: 'táhlé pohoří', dome: 'oblý kopec' }[top.shape]; put(`Nejvyšší místo: ${what}, ${lateral(top.x)}, ${half(top)}.`, 'Kde je nejvyšší místo bojiště a jaký má tvar?', [sidePoint('strana', lateral(top.x)), { label: half(top), yes: top.z > 0 ? /nas|\bu nas|jih|dol/ : /nepr|sever|jejich|naproti|za/ }]); }
   for (const f of [...cross, ...gates]) { // co je hned vedle mostu, brodu nebo brány
     const near = w.features.filter(o => ['bush', 'boulder'].includes(o.type)).sort((a, b) => Math.hypot(a.x - f.x, a.z - zOf(f)) - Math.hypot(b.x - f.x, b.z - zOf(f)))[0], d = Math.hypot(near.x - f.x, near.z - zOf(f));
     if (d < 8) put(`Nejblíž k místu ${quote(f)} je ${label(near)}, ${near.x < f.x ? 'vlevo' : 'vpravo'} od něj, ${near.z > zOf(f) ? 'blíž k nám' : 'dál od nás'}.`, `Co stojí nejblíž u místa ${quote(f)} a na které straně?`, [{ label: label(near), yes: stem(near) }, sidePoint('strana', near.x < f.x ? 'vlevo' : 'vpravo')]);
@@ -186,6 +202,7 @@ export function facts(sim) {
   const out = [...sim.startFacts], when = s => s ? `${s}. úsek boje` : 'před bojem';
   const w = sim.world;
   out.push(...terrainFacts(w));
+  for (const [id, s] of Object.entries(sim.suspects)) out.push({ cat: 'vlastní rozkaz', when: 'během boje', tag: 'rozkaz', value: 1, text: `Hráč nahlásil nepřítele v úkrytu ${quote(w.features.find(f => f.id === id))}${s.empty ? '; nikdo tam nebyl' : ''}.`, q: null });
   for (const o of sim.orderLog ?? []) out.push({ cat: 'vlastní rozkaz', when: when(o.seg), tag: 'rozkaz', value: 1, text: `Hráč zavelel (${o.kind}): ${o.text}`, q: null });
   SQUADS.forEach((name, k) => {
     const f = formationIn(sim, k), whose = sim.size > 3 ? `Oddíl ${name}` : 'Naše formace';

@@ -1,7 +1,7 @@
 // Jména míst z pohledu hráče (dívá se na sever: levá = západ = -x) a jejich rozpoznání v rozkazu.
 const NOUNS = { bridge: ['most', 'm'], ford: ['brod', 'm'], torii: ['brána', 'f'], hill: ['kopec', 'm'], bush: ['keř', 'm'], boulder: ['balvan', 'm'] };
 // zvláštní druhy krytu a úkrytu podle krajiny
-const KINDS = { bamboo: ['bambusový háj', 'm'], grass: ['vysoká tráva', 'f'], hay: ['stoh slámy', 'm'], ruin: ['zbořená zeď', 'f'] };
+const KINDS = { bamboo: ['bambusový háj', 'm'], grass: ['vysoká tráva', 'f'], hay: ['stoh slámy', 'm'], ruin: ['zbořená zeď', 'f'], range: ['hřeben', 'm'] };
 const SIDE = { south: ' u nás', north: ' u nepřítele', middle: ' uprostřed' };
 export const plain = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -29,7 +29,7 @@ const TYPES = [
   [/^brod(u|em|y|ech)?$/, ['ford']],
   [/^prechod(u|em|y|ech)?$/, ['bridge', 'ford']],
   [/^(bran(a|u|ou|e|y|am|ami|ach|ku|ky|kou|ce)|torii)$/, ['torii']],
-  [/^(kopec|kopc(i|e|em|u|ich|um)|kopecek|vysin(a|u|e|y|ou)|pahorek|pahorku|vrch(u|ol|olu)?|vrsek|vrsku)$/, ['hill']],
+  [/^(kopec|kopc(i|e|em|u|ich|um)|kopecek|vysin(a|u|e|y|ou)|pahorek|pahorku|hreben\w*|pohori\w*|hor(a|y|u|ou|ach)|vrch(u|ol|olu)?|vrsek|vrsku)$/, ['hill']],
   [/^(ker|kere|keri|kerem|kerum|kerik\w*|krovi|krovim)$/, ['bush']],
   [/^(bambus\w*|haj(e|i|em|ek|ku)?)$/, ['bush'], 'bamboo'],
   [/^(trav(a|y|e|u|ou)|rakos\w*)$/, ['bush'], 'grass'],
@@ -51,7 +51,7 @@ export function findPlace(clause, world, ref) {
     const types = hit[1];
     const used = [], q = {};
     for (let k = Math.max(0, i - 3); k <= Math.min(words.length - 1, i + 2); k++) {
-      for (const [key, re] of Object.entries(Q)) if (re.test(words[k])) { q[key] = true; used.push(k); }
+      for (const [key, re] of Object.entries(Q)) if (re.test(words[k]) || (key === 'far' && words[k - 1] === 'u' && /^nepritel(e|u)$/.test(words[k]))) { q[key] = true; used.push(k); }
     }
     let list = world.features.filter(f => types.includes(f.type));
     // „bambus“ = opravdu bambus; „levý keř“ = keř, ne háj vedle něj

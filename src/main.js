@@ -20,7 +20,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '2.1', SHOUTS = { 3: 3, 5: 4, 10: 5 };
+const SEG = 5, VERSION = '2.2', SHOUTS = { 3: 3, 5: 4, 10: 5 };
 
 // --- začátek bitvy ---
 async function newBattle(size = store.lastMode(), seed = Math.floor(Math.random() * 1e9), from = null) {
@@ -188,7 +188,7 @@ view.onTap = (x, y) => {
 // Text → plán: AI, a když není nebo selže, offline čeština
 async function interpret(text) {
   const s = loadSettings(), only = solo() ? commander() : null, first = phase === 'order', d = drafts.plan;
-  const local = parseOrder(text, sim, only), usable = p => Object.keys(p.units).length || p.formation || p.tail || p.squads || p.per;
+  const local = parseOrder(text, sim, only), usable = p => Object.keys(p.units).length || p.formation || p.tail || p.squads || p.per || p.suspects?.length;
   let plan = null, raw, source = 'offline parser', note = [], byAI = false;
   if (s.provider !== 'offline') {
     try {
@@ -206,6 +206,7 @@ async function interpret(text) {
     if (!u || u.steps.some(q => q.peace)) continue;
     u.steps = u.steps.filter(q => !['engage', 'aim_and_fire', 'ambush_in_bush'].includes(q.type)).map(q => ['move_to', 'retreat_to', 'take_cover', 'hide_in_bush', 'flank'].includes(q.type) ? { ...q, peace: true } : q);
   }
+  plan.suspects = [...new Set([...(plan.suspects ?? []), ...local.suspects])];
   if (only) plan.solo = [only]; else if (local.solo.length) plan.solo = local.solo;
   // pořadí, které hráč výslovně napsal („druhý“, „třetí“), má přednost před tím, co odhadne AI
   const living = ALLIES.filter(id => sim.byId[id].hp > 0), spear = living.find(id => ['jari', 'naginata', 'nagae'].includes(sim.byId[id].weapon));
@@ -392,6 +393,7 @@ async function finish() {
   if (mine !== gen) return;
   review = r;
   renderCard();
+  if (T) saga.prepare(T); // další scénka se chystá, zatímco si čteš hodnocení
 }
 function renderEnd(c) {
   $('cardTitle').textContent = sim.over === 'win' ? 'Vítězství' : 'Porážka';
@@ -469,11 +471,11 @@ function sure(b, go) {
   setTimeout(() => { delete b.dataset.sure; b.textContent = b.dataset.t; }, 2500);
 }
 function openStory() {
-  cancelAI(); gen++; setQuiz(false); setBusy(false); planning = null; phase = 'story'; tale = null; menu.hide(); view.cam.mode = 'lobby'; view.cam.turn = 0;
+  if (!saga.preparing) cancelAI(); gen++; setQuiz(false); setBusy(false); planning = null; phase = 'story'; tale = null; menu.hide(); view.cam.mode = 'lobby'; view.cam.turn = 0;
   document.body.classList.add('scene'); $('card').classList.remove('closed'); $('sent').textContent = '';
   saga.open();
 }
-function goHome() { cancelAI(); saga.stop(); document.body.classList.remove('scene'); tale = null; gen++; setQuiz(false); setBusy(false); planning = null; phase = 'menu'; menu.show('home'); }
+function goHome() { if (!saga.preparing) cancelAI(); saga.stop(); document.body.classList.remove('scene'); tale = null; gen++; setQuiz(false); setBusy(false); planning = null; phase = 'menu'; menu.show('home'); }
 for (const [id, go] of [['house', goHome], ['terrain', () => !tale ? newBattle(sim.size) : tale.battle ? newBattle(tale.battle.size, tale.battle.seed, tale) : openStory()]]) { $(id).dataset.t = $(id).textContent; $(id).onclick = () => sure($(id), go); }
 $('arms').onclick = showWeapons;
 $('zin').onclick = () => view.zoom(0.75);
@@ -520,7 +522,7 @@ function loop(now) {
   }
   const quizOn = document.body.classList.contains('quiz');
   if (!quizOn || !quizDrawn) view.frame(sim, dt, briefing(), planning && { sel: planning.sel, order: planning.march?.order ?? planner.formationOf(sim, planning)?.order },
-    { top: phase === 'story' ? 0 : $('hud').offsetHeight, bottom: $('card').getBoundingClientRect().top }, ovals());
+    { marks: phase === 'order' || phase === 'pause' ? drafts.plan.marks : [], top: phase === 'story' ? 0 : $('hud').offsetHeight, bottom: $('card').getBoundingClientRect().top }, ovals());
   quizDrawn = quizOn; // při otázce obraz stojí (a je zamlžený)
 }
 // #mapa=123 otevře konkrétní bojiště, #mapa=123&tym=10 i s velikostí týmu

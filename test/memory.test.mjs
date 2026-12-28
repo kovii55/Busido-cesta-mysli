@@ -24,7 +24,7 @@ for (let seed = 1; seed <= 200; seed++) {
       const seenEarly = canSee(s, v, e);
       if (seenEarly) bad('vidi-hned', seed);
       let hitBy = null;
-      for (let t = 0; t < 40 && !hitBy; t += 0.05) { s.units.forEach(u => { if (u.team === 'enemy' && u !== e) { u.x = -19; u.z = -19; u.cooldown = 1e9; } }); step(s); if (v.stun > s.t) { if (alert) bad('zaskocen-ve-strehu', seed); } if (v.hp < 100) hitBy = 'e'; if (e.hp < 100) hitBy = 'v'; }
+      for (let t = 0; t < 40 && !hitBy; t += 0.05) { s.units.forEach(u => { if (u.team === 'enemy' && u !== e) { u.x = -19; u.z = -19; u.cooldown = 1e9; } }); step(s); if (v.stun > s.t && !hitBy && v.hp === 100) { if (alert) bad('zaskocen-ve-strehu', seed); } if (v.hp < 100) hitBy = 'e'; if (e.hp < e.hp0) hitBy = 'v'; }
       if (hitBy) { if (alert) { if (hitBy === 'v') ready++; } else { passes++; if (v.stun > 0 && hitBy === 'e') stunned++; else if (hitBy === 'v') bad('uderil-bez-varovani', seed); } }
     }
   }

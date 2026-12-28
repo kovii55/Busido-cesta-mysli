@@ -2,7 +2,7 @@
 import { plain, findPlace } from './places.js';
 import { SHAPES as FORMS, SQUADS } from './formations.js';
 export const ACTIONS = ['move_to', 'take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until', 'formation_follow',
-  'detach_from_formation', 'flank', 'shield_wall', 'aim_and_fire', 'engage', 'protect_ally', 'feint_and_retreat', 'retreat_to', 'follow_group'];
+  'detach_from_formation', 'flank', 'shield_wall', 'aim_and_fire', 'engage', 'protect_ally', 'feint_and_retreat', 'retreat_to', 'follow_group', 'fire_at'];
 export const EVENTS = ['arrived', 'after_seconds', 'all_allies_in_position', 'enemy_fires', 'enemy_enters_range', 'ally_hit', 'target_reloading', 'target_eliminated'];
 // Celá sestava; do bitvy jde prvních „size“. Každý má jiné první písmeno (značky na mapě).
 export const ROSTER = ['velitel', 'hattori', 'takeda', 'sanada', 'kiso', 'uesugi', 'mori', 'asano', 'nagao', 'ikeda'];
@@ -40,6 +40,8 @@ function cleanStep(s, id, world, featureIds, warnings) {
   if (step.until && !EVENTS.includes(step.until.event)) { warnings.push(`${NAMES[id]}: neznámý spouštěč „${step.until.event}“`); delete step.until; }
   if (type === 'wait_until' && !step.until) return null;
   if (step.feature && !featureIds.has(step.feature)) { warnings.push(`${NAMES[id]}: terénní prvek „${step.feature}“ neexistuje, vybírám nejbližší`); delete step.feature; }
+  if (type === 'aim_and_fire' && world.features.some(f => f.id === step.feature && f.type === 'bush')) step.type = 'fire_at';
+  if (type === 'fire_at' && !step.feature) { warnings.push(`${NAMES[id]}: nevím, do kterého porostu střílet`); return null; }
   if (type === 'formation_follow' && (!ALLIES.includes(step.leader) || step.leader === id)) { warnings.push(`${NAMES[id]}: formace bez platného vůdce`); return null; }
   return step;
 }
@@ -78,7 +80,12 @@ export function validatePlan(raw, world) {
   for (const [k, f] of Object.entries(raw?.formations ?? {})) if (letter(k) >= 0) per[letter(k)] = { formation: readFormation({ formation: f }, {}) };
   for (const [k, p] of Object.entries(raw?.per ?? {})) per[k] = { formation: readFormation(p, {}), march: readMarch(p), tail: readTail(p) };
   return { summary: String(raw?.summary ?? ''), units, warnings, formation: Object.keys(per).length ? null : readFormation(raw, units), march: readMarch(raw), solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
-    tail: readTail(raw), squads: Object.keys(squads).length ? squads : undefined, per: Object.keys(per).length ? per : undefined, scores: readScores(raw), raw: raw?.raw };
+    tail: readTail(raw), squads: Object.keys(squads).length ? squads : undefined, per: Object.keys(per).length ? per : undefined, scores: readScores(raw), raw: raw?.raw, suspects: readSuspects(raw, world) };
+}
+// Porosty, o kterých hráč řekl, že v nich někdo je
+function readSuspects(raw, world) {
+  const list = (Array.isArray(raw?.suspects) ? raw.suspects : []).map(v => world.features.find(f => f.type === 'bush' && (f.id === v || plain(f.name) === plain(v)))?.id).filter(Boolean);
+  return [...new Set(list)];
 }
 function readMarch(raw) {
   const m = raw?.march;

@@ -44,6 +44,27 @@ export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
     else if (kind < 0.55) { hill.shape = 'ridge'; hill.h = Math.min(h, 2.8); }
     hills.push(hill);
   }
+  // Táhlá pohoří: lomená čára s vrcholy a sedly. Vlastní náhoda, aby se nezměnilo rozmístění ostatních věcí.
+  const g = rng(seed + 303), gb = (a, b) => a + g() * (b - a);
+  const kinds = { 'Horská řeka': 3, 'Hornatý kraj': 3, 'Kopce a údolí': 2, 'Říční údolí': 2, 'Klikatá řeka': 1, 'Kamenitá pláň': 1 }[biome], tall = mountain ? [3.6, 5.8] : [1.8, 3.2];
+  hills.splice(biome === 'Kamenitá pláň' ? 1 : 0, hills.length, ...(biome === 'Kamenitá pláň' ? [] : hills.slice(0, 1).map(q => ({ ...q, h: Math.min(q.h, 1.6) }))));
+  const start = Math.floor(g() * 4);
+  for (let i = 0; i < kinds; i++) {
+    const way = (start + i) % 4, pts = [], n = 8, H = gb(...tall), s = mountain ? gb(2.5, 3.5) : gb(2.4, 3.6), pass = 2 + Math.floor(g() * 4), bend = gb(1.2, 2.8), ph = gb(0, 6);
+    const line = way < 2 ? { x: (way ? 1 : -1) * gb(11.5, 15.5), z: -30, dx: gb(-1.5, 1.5), dz: 58 } // podél křídla od severu k jihu
+      : way === 2 ? { x: g() < 0.5 ? -31 : 31, z: -gb(5, 8.5), dx: gb(28, 38), dz: gb(-4, 3) } // napříč nepřátelskou polovinou
+      : { x: g() < 0.5 ? -31 : 31, z: gb(4.5, 6.5), dx: gb(20, 26), dz: gb(-6, 0) }; // výběžek na naší straně
+    if (way > 1 && line.x > 0) line.dx *= -1;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, wob = Math.sin(t * 7 + ph) * bend + gb(-0.6, 0.6);
+      let x = line.x + line.dx * t + (way < 2 ? wob : 0), z = line.z + line.dz * t + (way < 2 ? 0 : wob);
+      if (z > 8.5 && Math.abs(x) < 13) x = Math.sign(x || 1) * 13; // náš tábor zůstane volný
+      const saddle = k === pass || k === pass + 3 ? 0.32 : 1; // sedlem se dá projít
+      pts.push({ x, z, h: H * saddle * gb(0.72, 1.05) * (way > 1 && k === n ? 0.15 : 1) });
+    }
+    const top = pts.filter(p => Math.abs(p.x) < 17 && Math.abs(p.z) < 17).sort((a, b) => b.h - a.h)[0];
+    if (top) hills.push({ shape: 'range', pts, s, h: top.h, x: top.x, z: top.z });
+  }
   const river = hasRiver ? { amp: between(1, 2.5), f: between(0.15, 0.28), p: between(0, 6.28), w: 1.5 } : null;
   const riverZ = x => river ? river.amp * Math.sin(x * river.f + river.p) : 0;
   const crossings = [];
@@ -102,7 +123,7 @@ export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
   if (river) {
     for (const c of crossings) add(c.type, c.x, riverZ(c.x), c.half);
   }
-  for (const h of hills) if (h.h > 1) add('hill', h.x, h.z, h.s);
+  for (const h of hills) if (h.h > 1) { const f = add('hill', h.x, h.z, h.s); if (h.shape === 'range') f.kind = 'range'; }
 
   // Pevné překážky – přesné kruhy a zábradlí mostů
   const solids = [];
@@ -114,13 +135,25 @@ export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
 
   const baseH = (x, z) => {
     let y = 0;
+    let crest = 0;
     for (const h of hills) {
+      if (h.shape === 'range') {
+        let best = 0;
+        for (let i = 1; i < h.pts.length; i++) {
+          const a = h.pts[i - 1], b = h.pts[i], vx = b.x - a.x, vz = b.z - a.z, k = Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz)));
+          const d2 = (x - a.x - vx * k) ** 2 + (z - a.z - vz * k) ** 2;
+          if (d2 < h.s * h.s * 5) { const e = k * k * (3 - 2 * k), v = (a.h + (b.h - a.h) * e) * Math.exp(-d2 / (h.s * h.s * 0.85)); if (v > best) best = v; }
+        }
+        // žebra a rozsochy, ať hřeben není hladký val
+        crest = Math.max(crest, best * (0.9 + 0.1 * Math.sin(x * 1.3 + z * 0.9) * Math.cos(z * 1.1 - x * 0.6)));
+        continue;
+      }
       const dx = x - h.x, dz = z - h.z;
       if (h.shape === 'mesa') { const k = Math.max(0, Math.min(1, (h.s * 1.15 - Math.hypot(dx, dz)) / (h.s * 0.65))); y += h.h * k * k * (3 - 2 * k); }
       else if (h.shape === 'ridge') { const u = (dx * Math.cos(h.a) + dz * Math.sin(h.a)) / 1.7, v = (dz * Math.cos(h.a) - dx * Math.sin(h.a)) / 0.75; y += h.h * Math.exp(-(u * u + v * v) / (h.s * h.s * 0.6)); }
       else y += h.h * Math.exp(-(dx * dx + dz * dz) / (h.s * h.s * 0.6));
     }
-    return y;
+    return Math.max(y, crest) + Math.min(y, crest) * 0.3;
   };
   const height = (x, z) => {
     let y = baseH(x, z);

@@ -87,13 +87,14 @@ export function makeSim(world, { fixed = false } = {}) {
     units.push(mk(ENEMIES[i][0], ENEMIES[i][1], 'enemy', theirs[i], taken ? p.x + 1.4 : p.x, taken ? p.z - 1.4 : p.z));
   }
   const byId = Object.fromEntries(units.map(u => [u.id, u]));
-  const sim = { dt: 0.05, size, tick: 0, squads: SQUADS.map(() => ({ ...EMPTY })), cur: 0, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [], march: null, muster: null, away: null, known: {}, seen: {}, events: [], seg: 0, alert: {}, marks: [], signals: {}, seq: 0 };
+  const sim = { dt: 0.05, size, tick: 0, squads: SQUADS.map(() => ({ ...EMPTY })), cur: 0, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [], march: null, muster: null, away: null, known: {}, seen: {}, events: [], seg: 0, alert: {}, marks: [], signals: {}, seq: 0, suspects: {} };
   if (!fixed) hideSpy(sim, rng(world.seed + 13));
   setDoctrine(sim, doctrine);
+  if (!fixed) for (const u of units) if (u.team === 'enemy') u.hp = size === 3 ? 128 : 110;
   for (const u of units) u.hp0 = u.hp;
   if (!fixed && wr() < 0.35) { // někdo z nepřátel přišel už zraněný
     const u = units.filter(e => e.team === 'enemy' && !e.lurk).at(-1);
-    u.hp = u.hp0 = 65; sim.limping = u.id;
+    u.hp = u.hp0 = 75; sim.limping = u.id;
   }
   updateStealth(sim, true);
   // V informačním kole je zahlédnut nejvýš jeden nebo dva nepřátelé, někdy žádný.
@@ -168,12 +169,13 @@ function updateStealth(sim, initial = false) {
     u.inBush = inside;
     if (u.lurk && inside && u.hp > 0) {
       // číhá: bez varování ho nikdo neuvidí; kdo je ve střehu, všimne si ho zavčas
-      const guard = !initial && alive(sim, 'ally').find(a => sim.alert[u.id]?.includes(a.id) && dist(a, u) < 8 && !blockedBy(sim, a, u) && !terrainBlocked(sim, a, u));
+      const guard = !initial && alive(sim, 'ally').find(a => (sim.alert[u.id]?.includes(a.id) || inSuspect(sim, u)) && dist(a, u) < 8 && !blockedBy(sim, a, u) && !terrainBlocked(sim, a, u));
       if (guard) {
         u.lurk = false; u.spotted = true; u.crouch = false; u.stun = sim.t + 3; // překvapený je teď on
         sim.log.push({ t: sim.t, text: `${guard.name} byl ve střehu a skrytého nepřítele si všiml včas` });
       } else { u.hidden = true; continue; }
     }
+    if (inside && !initial && u.team === 'enemy' && !u.spotted && inSuspect(sim, u) && alive(sim, 'ally').some(a => dist(a, u) < 8 && !blockedBy(sim, a, u))) u.spotted = true;
     u.hidden = inside && !u.spotted && u.reveal <= 0 && !foesOf(sim, u).some(f => dist(f, u) < CLOSE);
   }
 }
@@ -220,7 +222,8 @@ export const awayIn = (sim, k) => k === sim.cur ? sim.away : sim.squads[k].away;
 // Kdo právě (nebo po splnění dřívějších kroků) jde ve formaci a za kým
 export const followStep = u => u.queue.slice(u.step).find(s => s.type === 'formation_follow');
 const signature = steps => JSON.stringify(steps.filter(s => !['formation_follow', 'detach_from_formation'].includes(s.type)).map(s => [s.type, s.feature, s.side, !!s.cross, s.point]));
-export const spacingFrom = (value, old = 1.7) => Math.max(1.2, Math.min(4, value === 'wider' ? old + 0.8 : value === 'tighter' ? old - 0.5 : Number(value) || old));
+export const GAP_MIN = 0.7; // těsněji už by se těla prolínala
+export const spacingFrom = (value, old = 1.7) => Math.max(GAP_MIN, Math.min(4, value === 'wider' ? old + 0.8 : value === 'tighter' ? old - 0.5 : Number(value) || old));
 
 // Vidí nepřítele někdo z týmu? (před rozkazem jen ti zahlédnutí)
 export const seenByTeam = (sim, e, briefing) => briefing ? sim.glimpsed.includes(e.id)
@@ -341,7 +344,30 @@ function followed(sim, who) {
   return ids.length ? { lead: sim.byId[ids[0]], depth: f ? Math.max(0, ...layout(f, ids).map(p => p.back)) * f.spacing : 0 } : null;
 }
 
+// Hráč nahlásil, že v porostu někdo je: všichni jsou ve střehu a střelec tam může vystřelit naslepo.
+// Hlášení je v bitvě jen pár, takže se nedá obejít paměť tím, že se nahlásí všechno.
+export const suspectLimit = sim => sim.size > 3 ? 3 : 2;
+export const suspectsLeft = sim => suspectLimit(sim) - Object.keys(sim.suspects).length;
+export function suspect(sim, id) {
+  const f = sim.world.features.find(q => q.id === id);
+  if (f?.type !== 'bush' || sim.suspects[id] || suspectsLeft(sim) <= 0) return false;
+  sim.suspects[id] = { t: sim.t, x: f.x, z: f.z };
+  return true;
+}
+const inSuspect = (sim, e) => Object.entries(sim.suspects).find(([id, s]) => !s.empty && dist(e, s) < sim.world.features.find(f => f.id === id).radius + 0.3);
+
+// Rána naslepo do porostu: co se pohne, je prozrazené
+function rustle(sim, src, p) {
+  const f = sim.world.features.find(q => q.id === p.at), foe = alive(sim, 'enemy').filter(e => dist(e, f) < f.radius + 0.4).sort((a, b) => dist(a, f) - dist(b, f))[0];
+  if (!foe) { sim.log.push({ t: sim.t, text: `${src.name} vystřelil do místa „${f.name}“ – nic se nepohnulo` }); if (sim.suspects[p.at]) sim.suspects[p.at].empty = true; return; }
+  const was = foe.lurk; foe.lurk = false; foe.spotted = true; foe.reveal = 4; foe.crouch = false; foe.go = sim.t; sim.seen[foe.id] = { x: foe.x, z: foe.z, t: sim.t, armed: true };
+  if (was) foe.stun = sim.t + 1.5;
+  sim.log.push({ t: sim.t, text: `${src.name} vystřelil do místa „${f.name}“ a někdo tam byl!` });
+  if (rng(sim.world.seed + Math.floor(sim.t * 20))() < 0.7) hurt(sim, src, foe, WEAPONS[src.weapon].dmg);
+}
+
 export function applyPlan(sim, plan) {
+  for (const id of plan.suspects ?? []) suspect(sim, id);
   // přesun mezi oddíly: nejdřív řádné oddělení ze staré formace
   for (const [id, k] of Object.entries(plan.squads ?? {})) {
     const u = sim.byId[id];
@@ -482,7 +508,7 @@ function startTrail(sim, lead, steps) {
   const p = destination(sim, lead, steps);
   lead.heading = p && dist(p, lead) > 0.5 ? Math.atan2(p.x - lead.x, p.z - lead.z) : lead.face;
   lead.face = lead.heading;
-  lead.trail = [];
+  lead.trail = []; lead.course = lead.heading; lead.lateT = 0;
 }
 
 // Bod na stopě vůdce ve vzdálenosti „back“ za ním (zástup tak drží pořadí i v zatáčkách)
@@ -506,7 +532,12 @@ function rankOf(sim, u, leaderId) {
 }
 
 // Velká formace se u mostu a brodu stáhne do zástupu a za ním se zase rozvine
-const squeezed = (sim, lead, f) => f.order?.length > 3 && f.shape !== 'column' && sim.world.river && lead.path?.length && Math.abs(lead.z - sim.world.riverZ(lead.x)) < 4.5;
+const squeezed = (sim, lead, f) => {
+  if (f.shape === 'column' || !sim.world.river || !f.order) return false;
+  const off = o => o.z - sim.world.riverZ(o.x);
+  if (lead.path?.length && Math.abs(off(lead)) < (f.order.length > 3 ? 4.5 : 3)) return true;
+  return f.order.some(id => { const o = sim.byId[id]; return o.hp > 0 && o !== lead && o.queue[o.step]?.type === 'formation_follow' && off(o) * off(lead) < 0; }); // zbytek je ještě za řekou
+};
 function slotOf(sim, u, leaderId) {
   const f = sim.formation;
   if (!f) return { back: rankOf(sim, u, leaderId) + 1, side: 0 };
@@ -522,9 +553,12 @@ function slotPoint(sim, u, leaderId) {
   let p;
   if (!sim.muster && (f.shape === 'column' || squeezed(sim, real, f))) p = trailPoint(real, gap * (rankOf(sim, u, leaderId) + 1));
   else {
-    const q = slotOf(sim, u, leaderId), h = !sim.muster && f.order?.length > 3 ? real.course ?? real.face : lead.face;
+    const q = slotOf(sim, u, leaderId), h = !sim.muster ? real.course ?? real.face : lead.face;
     const from = !sim.muster && f.shape === 'double' && q.back ? trailPoint(real, gap * q.back) : { x: lead.x - Math.sin(h) * gap * q.back, z: lead.z - Math.cos(h) * gap * q.back };
     p = { x: from.x + Math.cos(h) * gap * q.side, z: from.z - Math.sin(h) * gap * q.side };
+    // místo ve vodě, za řekou nebo v překážce: stáhne se blíž k vedoucímu, aby nikdo neobíhal
+    const bank = o => sim.world.river ? Math.sign(o.z - sim.world.riverZ(o.x)) : 0, ok = o => walkable(sim.grid, o.x, o.z) && (!sim.world.river || bank(o) === bank(lead) || Math.abs(lead.z - sim.world.riverZ(lead.x)) < sim.world.river.w);
+    for (const k of [0.85, 0.7, 0.55, 0.4]) { if (ok(p)) break; const c = { x: lead.x + (p.x - lead.x) * k, z: lead.z + (p.z - lead.z) * k }; if (ok(c)) { p = c; break; } }
   }
   return nearestFree(sim.grid, p.x, p.z);
 }
@@ -607,6 +641,7 @@ function goTo(sim, u, p, exact = false) {
 
 function move(sim, u, dt, mult = 1) {
   if (!u.path.length) return true;
+  if (u.team === 'ally' && sim.formation?.order[0] === u.id && sim.away !== u.id && !sim.muster) mult *= u.pace ?? 1; // čeká na svou formaci
   const p = u.path[0], d = dist(u, p), w = sim.world, h = w.height;
   // skoro se nehne (stojící spolubojovník ho tlačí zpět) – na chvíli kolem něj projde
   const m = u.mark;
@@ -620,14 +655,14 @@ function move(sim, u, dt, mult = 1) {
   v *= dt;
   if (d <= Math.max(v, 0.15) && walkable(sim.grid, p.x, p.z)) { u.x = p.x; u.z = p.z; u.path.shift(); return !u.path.length; }
   // na cílovém místě už stojí spolubojovník – stačí být vedle
-  if (u.path.length === 1 && d < 1.2 && !(u.hide && dist(p, u.hide) < 0.05) && alive(sim, u.team).some(o => o !== u && !o.path.length && dist(o, p) < 0.9)) { u.path = []; return true; }
+  if (u.path.length === 1 && d < 1.2 && !(u.hide && dist(p, u.hide) < 0.05) && alive(sim, u.team).some(o => o !== u && !o.path.length && dist(o, p) < elbow(sim, o, u) * 0.94)) { u.path = []; return true; }
   const a0 = Math.atan2(p.x - u.x, p.z - u.z);
   u.face = a0;
   const others = alive(sim).filter(o => o !== u && !(o.team === u.team && u.ghost > sim.t));
   const offs = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
   const clear = off => { // nevrážet do někoho, kdo stojí v cestě
     const x = u.x + Math.sin(a0 + off) * 0.6, z = u.z + Math.cos(a0 + off) * 0.6;
-    return walkable(sim.grid, x, z) && others.every(o => Math.hypot(o.x - x, o.z - z) > 0.85 || Math.hypot(o.x - x, o.z - z) >= dist(o, u));
+    return walkable(sim.grid, x, z) && others.every(o => Math.hypot(o.x - x, o.z - z) > Math.min(0.85, elbow(sim, o, u) * 0.9) || Math.hypot(o.x - x, o.z - z) >= dist(o, u));
   };
   const best = d > 1 ? offs.find(clear) : undefined;
   for (const off of best === undefined ? offs : [best, ...offs]) {
@@ -641,13 +676,20 @@ function move(sim, u, dt, mult = 1) {
   return false;
 }
 
+// Nejmenší odstup dvou těl: v těsné formaci se spolubojovníci pustí blíž k sobě
+const elbow = (sim, a, b) => {
+  if (a.team !== 'ally' || b.team !== 'ally' || a.squad !== b.squad) return RADIUS * 1.6;
+  const f = formationIn(sim, a.squad);
+  return f && f.order.includes(a.id) && f.order.includes(b.id) ? Math.min(RADIUS * 1.6, f.spacing * 0.85) : RADIUS * 1.6;
+};
 function separate(sim) {
   const list = alive(sim);
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j], d = dist(a, b);
     if (a.team === b.team && (a.ghost > sim.t || b.ghost > sim.t)) continue;
-    if (d >= RADIUS * 1.6 || d === 0) continue;
-    const push = (RADIUS * 1.6 - d) / 2, dx = (a.x - b.x) / d * push, dz = (a.z - b.z) / d * push;
+    const near = elbow(sim, a, b);
+    if (d >= near || d === 0) continue;
+    const push = (near - d) / 2, dx = (a.x - b.x) / d * push, dz = (a.z - b.z) / d * push;
     if (walkable(sim.grid, a.x + dx, a.z + dz)) { a.x += dx; a.z += dz; }
     if (walkable(sim.grid, b.x - dx, b.z - dz)) { b.x -= dx; b.z -= dz; }
   }
@@ -669,9 +711,16 @@ function spring(sim, u, tgt) {
   const from = nearestPlace(sim, u, 5)?.name;
   u.lurk = false; u.spotted = true; u.reveal = 3; u.crouch = false; u.cooldown = 0;
   sim.seen[u.id] = { x: u.x, z: u.z, t: sim.t, armed: true };
-  for (const a of alive(sim, 'ally')) if (dist(a, u) < 7 && !sim.alert[u.id]?.includes(a.id)) { a.stun = sim.t + (a.misled ? 2.6 : 1.6); a.misled = false; a.path = []; a.goal = null; }
+  for (const a of alive(sim, 'ally')) if (dist(a, u) < 7 && !sim.alert[u.id]?.includes(a.id) && !inSuspect(sim, u)) { a.stun = sim.t + (a.misled ? 2.6 : 1.6); a.misled = false; a.path = []; a.goal = null; }
   sim.log.push({ t: sim.t, text: `Přepad! ${u.name} vyskočil z úkrytu na: ${tgt.name}` });
   if (from) note(sim, 'ambush', u, tgt, { place: from });
+}
+
+// Kolik spolubojovníků z téže formace stojí tak blízko, že kryjí bok
+function shoulder(sim, u) {
+  if (u.team !== 'ally') return 0;
+  const f = formationIn(sim, u.squad);
+  return f?.order.includes(u.id) ? f.order.filter(id => id !== u.id && sim.byId[id].hp > 0 && dist(sim.byId[id], u) < 2.4).length : 0;
 }
 
 function hurt(sim, src, tgt, dmg) {
@@ -682,6 +731,12 @@ function hurt(sim, src, tgt, dmg) {
     const a = Math.atan2(src.x - tgt.x, src.z - tgt.z);
     if (Math.abs(Math.atan2(Math.sin(a - tgt.face), Math.cos(a - tgt.face))) < 1.1) dmg = Math.round(dmg * (WEAPONS[src.weapon].ranged ? 0.1 : 0.5));
   }
+  // taktika se vyplácí: rána do zad, přepad z porostu, a spolubojovníci těsně vedle sebe se kryjí
+  const melee = !WEAPONS[src.weapon].ranged, side = Math.atan2(src.x - tgt.x, src.z - tgt.z) - tgt.face;
+  if (melee && src.team === 'ally' && src.hidden) { dmg = Math.round(dmg * 1.6); tgt.stun = Math.max(tgt.stun ?? 0, sim.t + 1); sim.log.push({ t: sim.t, text: `${src.name} udeřil z úkrytu` }); }
+  else if (melee && Math.cos(side) < -0.5) dmg = Math.round(dmg * 1.35);
+  const guard = shoulder(sim, tgt);
+  if (guard) dmg = Math.round(dmg * (guard > 1 ? 0.7 : 0.82));
   tgt.hp = Math.max(0, tgt.hp - dmg);
   tgt.hitT = sim.t;
   if (src.weapon === 'kusarigama') tgt.stun = Math.max(tgt.stun ?? 0, sim.t + 0.6); // řetěz
@@ -690,7 +745,7 @@ function hurt(sim, src, tgt, dmg) {
   sim.log.push({ t: sim.t, text: `${src.name} zasáhl: ${tgt.name} (−${dmg})${tgt.hp ? '' : ', padl'}` });
 }
 
-function fire(sim, u, tgt) {
+function fire(sim, u, tgt, at = null) {
   const w = WEAPONS[u.weapon];
   u.cooldown = w.cd; u.aim = 0; u.reveal = 3; u.atk = sim.t;
   if (u.inBush && noticedBy(sim, u)) u.spotted = true;
@@ -698,10 +753,11 @@ function fire(sim, u, tgt) {
   let block = blockedBy(sim, u, tgt, w.arc);
   if (!block && !w.arc) { const hit = terrainBlocked(sim, u, tgt); if (hit) block = { ...hit, feature: null }; }
   const end = block ?? tgt;
-  sim.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, block: block ? block.feature?.id ?? 'ground' : null });
+  sim.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, at, block: block ? block.feature?.id ?? 'ground' : null });
   if (u.team === 'enemy') sim.lastEnemyShot = sim.t;
   if (u.weapon === 'teppo') sim.fx.push({ type: 'smoke', x: u.x, z: u.z, t: sim.t });
   if (u.team === 'enemy') sim.seen[u.id] = { x: u.x, z: u.z, t: sim.t, armed: true }; // výstřel ho prozradí
+  if (at) { u.fired = at; return; }
   note(sim, 'shot', u, tgt, { place: nearestPlace(sim, u, 5)?.name, blocked: !!block });
   sim.log.push({ t: sim.t, text: `${u.name} vystřelil (${w.name}) na: ${tgt.name}` });
 }
@@ -749,7 +805,7 @@ function attack(sim, u, tgt, dt, mult = 1) {
       if (back && dist(back, u) > 1 && dist(back, tgt) > d + 1 && u.cooldown > 0) { goTo(sim, u, back); move(sim, u, dt); }
       else { u.path = []; u.goal = null; if (u.cooldown <= 0) drawShot(sim, u, tgt); }
     }
-  } else if (d > w.range * 0.85) { goTo(sim, u, tgt); move(sim, u, dt, mult); }
+  } else if (d > w.range * 0.85) { if (!u.path.length) u.goal = null; goTo(sim, u, tgt); move(sim, u, dt, mult); }
   else { u.path = []; u.goal = null; strikeInReach(sim, u, tgt); }
 }
 
@@ -768,7 +824,7 @@ function eventMet(sim, u, step) {
   }
 }
 
-function nextStep(u) { u.step++; u.stepT = 0; u.path = []; u.goal = null; u.waiting = false; u.lockId = null; u.spot = null; u.route = null; u.foe = null; }
+function nextStep(u) { u.step++; u.again = 0; u.stepT = 0; u.path = []; u.goal = null; u.waiting = false; u.lockId = null; u.spot = null; u.route = null; u.foe = null; }
 
 // Kde jsou nepřátelští střelci, o kterých tým ví
 const threats = sim => Object.entries(sim.known).filter(([id]) => sim.byId[id].hp > 0).map(([, p]) => p);
@@ -788,7 +844,7 @@ function coverSpot(sim, u, f) {
   const mates = alive(sim, u.team).filter(o => o !== u && o.hide).map(o => o.hide);
   // volné místo, které balvan opravdu kryje před co nejvíce střelci
   let pick = null, best = 0;
-  for (const rad of [0.75, 0.95, 1.2, 1.5]) {
+  for (const rad of [0.75, 0.95, 1.2, 1.5, ...((sim.formation?.order.length ?? 0) > 3 ? [2, 2.5, 3.1] : [])]) {
     for (const off of [0, 0.45, -0.45, 0.25, -0.25, 0.65, -0.65]) {
       const rr = f.radius + rad, p = { x: f.x + Math.sin(a + off) * rr, z: f.z + Math.cos(a + off) * rr };
       if (!walkable(sim.grid, p.x, p.z) || mates.some(m => dist(m, p) <= 1.05)) continue;
@@ -806,10 +862,11 @@ function coverSpot(sim, u, f) {
 
 // Velká formace se rozdělí za několik sousedních balvanů, po třech
 function rockFor(sim, u, rock) {
+  const room = (sim.formation?.order.length ?? 0) > 6 ? 5 : 6;
   if (!rock || (sim.formation?.order.length ?? 0) <= 3) return rock;
   const at = f => alive(sim, u.team).filter(o => o !== u && o.hide?.id === f.id).length;
-  if (u.hide && at({ id: u.hide.id }) < 3) return sim.world.features.find(f => f.id === u.hide.id);
-  return sim.world.features.filter(f => f.type === 'boulder' && f.radius > 0.9).sort((a, b) => dist(a, rock) - dist(b, rock)).find(f => at(f) < 3) ?? rock;
+  if (u.hide && at({ id: u.hide.id }) < room) return sim.world.features.find(f => f.id === u.hide.id);
+  return sim.world.features.filter(f => f.type === 'boulder' && f.radius > 0.9).sort((a, b) => dist(a, rock) - dist(b, rock)).find(f => at(f) < room) ?? rock;
 }
 
 const turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -896,8 +953,8 @@ function intercept(sim, u, s, dt) {
   const ranged = WEAPONS[u.weapon].ranged;
   const radius = attacking ? (ranged ? 12 : 6) : (ranged ? 6 : 3.8);
   // čelo klínu jde i po nepříteli, který míří na někoho z jeho formace
-  const mates = sim.formation && leadsFirst(sim.formation.shape) && sim.formation.order[0] === u.id && s.type !== 'engage' ? followersOf(sim, u) : [];
-  const near = foesOf(sim, u).filter(f => (dist(u, f) <= radius + (f.id === u.foe ? 1.5 : 0) || mates.some(m => dist(m, f) <= 3.8)) && canSee(sim, u, f))
+  const mates = sim.formation?.order[0] === u.id && sim.away !== u.id ? followersOf(sim, u) : [];
+  const near = foesOf(sim, u).filter(f => (dist(u, f) <= radius + (f.id === u.foe ? 1.5 : 0) || mates.some(m => dist(m, f) <= 4.2)) && canSee(sim, u, f))
     .sort((a, b) => dist(a, u) - dist(b, u));
   const foe = near.find(f => f.id === u.foe) ?? near[0];
   if (!foe) {
@@ -947,9 +1004,9 @@ function runStep(sim, u, dt) {
       } else if (s.feature) p = placePoint(sim, u, sim.world.features.find(f => f.id === s.feature));
       else if (s.point) p = s.point;
       u.status = s.peace ? 'Přesun bez boje' : label ?? { move_to: 'Přesun', retreat_to: 'Ústup', hold_position: 'Drží pozici', take_cover: 'Do krytu', hide_in_bush: 'Do keře', flank: 'Obchvat ' + (s.side === 'right' ? 'zprava' : 'zleva'), shield_wall: 'Štítová hradba' }[s.type];
-      const lagging = sim.away !== u.id && followersOf(sim, u).some(o => dist(o, u) > Math.max((sim.formation?.spacing ?? 1.7) * (sim.size > 3 && sim.formation?.shape !== 'column' ? 1 : rankOf(sim, o, u.id) + 1), slotDist(sim, o, u)) + 2.5);
-      if (p) { goTo(sim, u, p, true); move(sim, u, dt, lagging ? 0.5 : 1); }
-      const arrived = !u.path.length;
+      if (p) { goTo(sim, u, p, true); move(sim, u, dt); }
+      let arrived = !u.path.length;
+      if (arrived && s.type === 'move_to' && p && dist(u, p) > 1.8 && (u.again ?? 0) < 5) { u.again = (u.again ?? 0) + 1; u.goal = null; arrived = false; } // jen se zasekl, zkusí to znovu
       if (s.type === 'take_cover' && arrived) u.crouch = true;
       if (!s.peace && (arrived || !WEAPONS[u.weapon].ranged)) strikeInReach(sim, u);
       if (s.type === 'hold_position' && !p) keepCover(sim, u, dt);
@@ -985,6 +1042,16 @@ function runStep(sim, u, dt) {
       return;
     }
     case 'detach_from_formation': done(); return;
+    case 'fire_at': { // výstřel do porostu
+      const f = sim.world.features.find(q => q.id === s.feature), w = WEAPONS[u.weapon];
+      if (!f || !w.ranged || u.fired === s.feature) { u.fired = null; done(); return; }
+      const spot = { id: null, name: f.name, x: f.x, z: f.z }, d = dist(u, f);
+      u.status = label ?? `Střílí do: ${f.name}`; u.crouch = false; u.waiting = false;
+      if (d > w.range * 0.92 || (d > 5 && (blockedBy(sim, u, spot, w.arc) || (!w.arc && terrainBlocked(sim, u, spot))))) { if (!u.path.length) u.goal = null; goTo(sim, u, spot); move(sim, u, dt); return; }
+      u.path = []; u.goal = null; u.face = Math.atan2(f.x - u.x, f.z - u.z); u.aimT = sim.t;
+      if (u.cooldown <= 0) { u.aim += dt; if (u.aim >= 0.7) fire(sim, u, spot, f.id); }
+      return;
+    }
     case 'signal': sim.signals[s.key] = true; done(); return;
     case 'break_up': {
       sim.signals[s.key] = true;
@@ -1041,14 +1108,20 @@ function runStep(sim, u, dt) {
       u.status = s.tail ? `Jde za formací (${s.tail} m)` : label ?? `${n + 2}. ve formaci za: ${lead.name}${s.peace ? ' (bez boje)' : ''}`;
       // formace bojuje spolu s vůdcem a brání se, když na ni někdo jde
       const leadStep = lead.queue[lead.step];
-      const busy = lead.foe && sim.byId[lead.foe].hp > 0 ? sim.byId[lead.foe] : null;
       const locked = leadStep?.type === 'engage' ? pickTarget(sim, lead, lead.lockId ?? leadStep.target) : null;
+      const busy = lead.foe && sim.byId[lead.foe].hp > 0 ? sim.byId[lead.foe] : locked;
       if (leadStep?.type === 'engage') s.attacking = true;
-      const threat = foesOf(sim, u).filter(f => dist(u, f) <= 3.8 && canSee(sim, u, f)).sort((a, b) => dist(a, u) - dist(b, u))[0];
-      const tgt = threat ?? busy ?? (locked && dist(lead, locked) < 4.5 ? locked : null);
       const patient = !s.tail && waitsForLead(sim, u, lead), strike = !s.peace && !leadStep?.peace && !patient;
+      // Bojuje se jako celek: z místa se vybíhá jen na pár kroků k tomu, na koho se dá dosáhnout, a hned se vrací
+      const spot = s.tail || sim.muster ? u : slotPoint(sim, u, s.leader), arm = WEAPONS[u.weapon].ranged ? 0 : WEAPONS[u.weapon].range;
+      const close = busy && dist(lead, busy) < 5, lunge = arm + (close ? 2.1 : 1.5);
+      const tgt = foesOf(sim, u).filter(f => (dist(u, f) <= WEAPONS[u.weapon].range || dist(spot, f) <= lunge) && canSee(sim, u, f)).sort((a, b) => dist(a, u) - dist(b, u))[0] ?? null;
       if (tgt && patient && !s.peace) u.status = `V klínu – první udeří: ${lead.name}`;
-      if (tgt && strike) { u.waiting = false; u.status = `Bojuje ve formaci: ${tgt.name}`; attack(sim, u, tgt, dt); return; }
+      if (tgt && strike && arm && (dist(u, tgt) <= arm || dist(u, spot) < 2.4)) {
+        u.waiting = false; u.status = `Bojuje ve formaci: ${tgt.name}`;
+        if (dist(u, tgt) <= arm) { strikeInReach(sim, u, tgt); if (dist(u, spot) < 1.2 || u.cooldown > 0.25) { u.path = []; u.goal = null; u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z); return; } }
+        else { attack(sim, u, tgt, dt); return; }
+      }
       // vedoucí se kryje nebo leží v keři: formace udělá totéž u stejného místa
       const still = !leadStep || ['take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until'].includes(leadStep.type);
       const rock = still && lead.hide && rockFor(sim, u, sim.world.features.find(f => f.id === lead.hide.id));
@@ -1073,7 +1146,7 @@ function runStep(sim, u, dt) {
       if (d > 0.3) {
         if (d < 3 && clearLine(sim.grid, u, p)) { u.goal = p; u.path = [p]; }
         else goTo(sim, u, p);
-        move(sim, u, dt, d > 1.5 ? 1.25 : 0.95);
+        move(sim, u, dt, d > 3 ? 1.5 : d > 0.9 ? 1.32 : 1.02);
       } else {
         u.path = []; u.goal = null;
         const own = s.tail ? null : slotOf(sim, u, s.leader).face; // v kruhu hledí každý ven
@@ -1105,56 +1178,113 @@ function runStep(sim, u, dt) {
         if (!u.lockId) { done(); return; }
       }
       const tgt = sim.byId[u.lockId];
+      if (u.queue[u.step + 1]?.key !== undefined && (!s.target || s.target === 'nearest') && !foesOf(sim, u).some(f => dist(f, u) < 6 && canSee(sim, u, f))) { done(); return; }
       u.status = label ?? `Útočí na: ${tgt.name}`;
-      // vůdce formace počká na opozdilce
-      const followers = followersOf(sim, u);
-      const lag = followers.some(o => dist(o, u) > Math.max((sim.formation?.spacing ?? 1.7) * 2, slotDist(sim, o, u)) + 1.5) && dist(u, tgt) > 4;
-      attack(sim, u, tgt, dt, lag ? 0.55 : followers.length ? 0.9 : 1);
+      attack(sim, u, tgt, dt);
       return;
     }
   }
 }
 
+// Velení nepřátel: dvakrát za sekundu vybere společný cíl a rozhodne, jestli se útočí, nebo čeká u střelců
+function commandEnemies(sim) {
+  const us = alive(sim, 'enemy').filter(e => !e.lurk), foes = alive(sim, 'ally').filter(f => !f.hidden);
+  if (!us.length) return;
+  const guns = us.filter(isGun), hub = guns[0] ?? us[0], brain = sim.mind ??= { focus: null, hub: null, alarm: 0 };
+  brain.hub = { x: hub.x, z: hub.z };
+  if (!sim.alarm && (us.some(e => sim.t - e.hitT < 0.3) || foes.some(f => us.some(e => dist(e, f) < 10)))) { // poplach: celá jednotka se sejde
+    sim.alarm = true; brain.alarm = sim.t;
+    for (const o of us) o.go = Math.min(o.go, sim.t + 0.4);
+  }
+  // nejvýhodnější cíl: blízko k nám, daleko od svých, zraněný nebo střelec
+  let best = null;
+  for (const f of foes) {
+    const near = us.map(e => dist(e, f)).sort((a, b) => a - b).slice(0, 3), help = foes.filter(o => o !== f && dist(o, f) < 3.5).length;
+    const v = near.reduce((a, d) => a + d, 0) / near.length + help * 1.1 + f.hp * 0.035 - (isGun(f) ? 1.5 : 0) - (f.id === brain.focus ? 1.2 : 0);
+    if (!best || v < best.v) best = { id: f.id, v };
+  }
+  brain.focus = best?.id ?? null;
+}
+
 function enemyAI(sim, u, dt) {
   const w = WEAPONS[u.weapon], foes = foesOf(sim, u);
   if (u.stun > sim.t) { u.path = []; return; }
-  if (sim.size > 3 && !sim.alarm && (sim.t - u.hitT < 0.2 || foes.some(f => dist(f, u) < 9 && !f.hidden))) { // poplach: celá jednotka se sejde
-    sim.alarm = true;
-    for (const o of alive(sim, 'enemy')) o.go = Math.min(o.go, sim.t + 0.5);
-  }
   if (u.lurk) {
     const prey = foes.filter(f => dist(f, u) < Math.max(2.4, w.range + 0.6)).sort((a, b) => dist(a, u) - dist(b, u))[0];
     if (prey) { spring(sim, u, prey); attack(sim, u, prey, dt); return; }
     // zbyl sám nebo ho nikdo dlouho nepotkal: opustí úkryt
-    if (sim.t > 45 || alive(sim, 'enemy').length === 1) { u.lurk = false; u.crouch = false; }
+    const missed = sim.alarm && sim.t - sim.mind.alarm > 4 && !foes.some(f => dist(f, u) < 9); // boj je jinde: připlíží se zezadu
+    if (sim.t > 45 || missed || alive(sim, 'enemy').length === 1) { u.go = sim.t; u.lurk = false; u.crouch = false; }
     else { u.path = []; u.status = 'Číhá'; return; }
   }
+  const open = foes.filter(f => !f.hidden).sort((a, b) => dist(a, u) - dist(b, u)), near = open[0], mates = alive(sim, 'enemy').filter(o => o !== u && !o.lurk);
+  const goal = p => { goTo(sim, u, p); };
   if (w.ranged) {
-    // střelec drží post, míří a pálí i na přikrčené za balvanem
-    const open = foes.filter(f => !f.hidden).sort((a, b) => dist(a, u) - dist(b, u));
-    const t = open.find(f => dist(u, f) <= w.range && !terrainBlocked(sim, u, f));
+    // střelec: ustupuje před tím, kdo jde na tělo, míří na odkryté a zraněné, bez výhledu si hledá místo
+    const danger = near && !WEAPONS[near.weapon].ranged && dist(near, u) < (w.thrown ? 4 : 6) ? near : null;
+    u.kite = danger ? u.kite ?? 0 : Math.max(0, (u.kite ?? 0) - dt * 0.3); // věčně couvat nevydrží
+    if (danger && u.cooldown > 0.5 && u.kite < 3.5) {
+      const d = dist(danger, u) || 1, help = mates.filter(o => !WEAPONS[o.weapon].ranged).sort((a, b) => dist(a, u) - dist(b, u))[0];
+      let dx = (u.x - danger.x) / d, dz = (u.z - danger.z) / d;
+      if (help && dist(help, u) > 2) { const k = dist(help, u); dx += (help.x - u.x) / k * 0.9; dz += (help.z - u.z) / k * 0.9; }
+      const l = Math.hypot(dx, dz) || 1, p = nearestFree(sim.grid, u.x + dx / l * 4, u.z + dz / l * 4);
+      if (dist(p, danger) > d + 0.8) { u.kite += dt; u.status = 'Ustupuje'; u.aim = 0; goal(p); move(sim, u, dt, 0.95); return; }
+    }
+    const shots = open.filter(f => dist(u, f) <= w.range && !terrainBlocked(sim, u, f) && !(w.arc ? blockedBy(sim, u, f, true) : false));
+    const free = shots.filter(f => !blockedBy(sim, u, f, w.arc)), focus = sim.mind?.focus;
+    const t = (free.length ? free : shots).sort((a, b) => dist(a, u) + a.hp * 0.05 - (a.id === focus ? 4 : 0) - dist(b, u) - b.hp * 0.05 + (b.id === focus ? 4 : 0))[0];
     u.status = u.cooldown > 0 ? 'Nabíjí' : 'Míří';
     if (t && u.cooldown <= 0) {
+      u.path = []; u.goal = null;
       u.face = Math.atan2(t.x - u.x, t.z - u.z);
       u.aim += dt;
-      const running = foes.some(f => f.path.length); // první ránu si šetří na usazený cíl
-      if (u.aim > 1.2 && sim.t > 6.5 && (!running || sim.lastEnemyShot >= 0 || sim.t > 11)) fire(sim, u, t);
+      const running = foes.some(f => f.path.length); // první ránu si šetří na usazený cíl nebo na toho, kdo je blízko
+      if (u.aim > (w.thrown ? 0.4 : 0.9) && sim.t > 4 && (free.length || sim.t > 11) && (!running || sim.lastEnemyShot >= 0 || dist(t, u) < 15 || sim.t > 9)) fire(sim, u, t);
     } else u.aim = 0;
-    if (!t && sim.t > 10 && open[0]) attack(sim, u, open[0], dt, 0.7); // nevidí-li nikoho, hledá si místo
-    else u.path = [];
+    if ((!t || !free.length) && sim.t > 10 && near && u.cooldown <= 0.8) attack(sim, u, near, dt, 0.8); // nevidí-li nikoho odkrytého, hledá si místo
+    else if (u.cooldown > 0 || t) u.path = [];
     return;
   }
-  const seen = foes.filter(f => !f.hidden).sort((a, b) => dist(a, u) - dist(b, u))[0];
-  const aggro = DOCTRINES[sim.doctrine].aggro;
-  if (strikeInReach(sim, u)) return;
-  if (seen && (dist(u, seen) < aggro || u.hp < u.hp0)) { attack(sim, u, seen, dt, 0.85); return; }
-  if (sim.t > u.go && u.via) { // nejdřív po křídle, potom do zad
-    if (dist(u, u.via) < 2.5 || sim.t > u.go + 14) u.via = null;
-    else { goTo(sim, u, u.via); move(sim, u, dt, 0.85); return; }
+  const focus = sim.byId[sim.mind?.focus], aggro = DOCTRINES[sim.doctrine].aggro;
+  if (strikeInReach(sim, u, focus)) return;
+  const at = near && dist(near, u), tgt = focus?.hp > 0 && !focus.hidden && dist(focus, u) < Math.max(11, at + 3) && at > w.range ? focus : near;
+  if (!tgt) { // nikoho nevidí: po chvíli prohledává porosty na naší straně
+    const spots = sim.world.features.filter(f => f.type === 'bush' && f.z > -2).concat(sim.world.features.filter(f => f.type === 'boulder' && f.z > 4));
+    if (sim.t < 22 || !spots.length) { u.path = []; return; }
+    const f = spots[(sim.units.indexOf(u) + Math.floor(sim.t / 11)) % spots.length];
+    u.status = 'Prohledává okolí'; if (dist(f, u) > f.radius + 0.9) { goal(nearestFree(sim.grid, f.x, f.z)); move(sim, u, dt, 0.7); } else u.path = [];
+    return;
   }
-  // ve velké bitvě si jdou na pomoc: kdo vidí, že soused bojuje, přidá se
-  if (sim.size > 3 && seen && dist(u, seen) < 16 && alive(sim, 'enemy').some(o => o !== u && dist(o, u) < 9 && (sim.t - o.hitT < 4 || (o.atk >= 0 && sim.t - o.atk < 3 && !isGun(o))))) { attack(sim, u, seen, dt, 0.95); return; }
-  if (sim.t > u.go && seen) { attack(sim, u, seen, dt, sim.size > 3 ? 0.9 : 0.75); return; }
+  if (at <= w.range) { u.path = []; u.face = Math.atan2(near.x - u.x, near.z - u.z); return; } // čeká na další úder, nikam neuhýbá
+  const pack = mates.filter(o => dist(o, u) < 6).length + 1, crowd = open.filter(f => dist(f, u) < 6).length;
+  // sám proti přesile ustoupí k ostatním a vrátí se s nimi
+  if (crowd >= pack + 2 && at > 2.4 && mates.length && u.fled !== true && sim.t - (u.fledT ?? sim.t) < 5) {
+    u.fledT ??= sim.t;
+    const hub = mates.sort((a, b) => dist(a, u) - dist(b, u))[0];
+    if (dist(hub, u) > 5) { u.status = 'Ustupuje k ostatním'; goal(hub); move(sim, u, dt, 1); return; }
+  }
+  if (sim.t > u.go && u.via && at > 7) { // nejdřív po křídle, potom do zad
+    if (dist(u, u.via) < 2.5 || sim.t > u.go + 14) u.via = null;
+    else { goal(u.via); move(sim, u, dt, 1); return; }
+  }
+  if (sim.t > u.go || at < aggro || u.hp < u.hp0) {
+    // dorazit společně: kdo je napřed, počká, až bude aspoň jeden další nablízku
+    const d = dist(tgt, u), ahead = mates.filter(o => !WEAPONS[o.weapon].ranged && !o.via && o.go < sim.t && dist(o, tgt) > d + 3 && dist(o, tgt) < 16);
+    const alone = d > 5 && d < 11 && ahead.length && !mates.some(o => dist(o, tgt) <= d + 2) && (u.waitT ?? 0) < 5;
+    if (alone) { u.waitT = (u.waitT ?? 0) + dt; u.path = []; u.goal = null; u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z); u.status = 'Čeká na ostatní'; return; }
+    // obklíčit: každý jde na cíl z trochu jiné strany
+    const same = mates.filter(o => o.prey === tgt.id && !WEAPONS[o.weapon].ranged), n = same.filter(o => o.id < u.id).length;
+    u.prey = tgt.id;
+    if (d > w.range + 0.8 && d < 7 && same.length) {
+      const a = Math.atan2(u.x - tgt.x, u.z - tgt.z) + (n ? (n % 2 ? 1 : -1) * 0.7 : 0), p = { x: tgt.x + Math.sin(a) * w.range * 0.75, z: tgt.z + Math.cos(a) * w.range * 0.75 };
+      if (walkable(sim.grid, p.x, p.z)) { goal(p); move(sim, u, dt, 1); return; }
+    }
+    attack(sim, u, tgt, dt, 1); return;
+  }
+  // do té doby drží pohromadě u svého střelce
+  u.prey = null;
+  const hub = sim.mind?.hub, i = sim.units.indexOf(u);
+  if (hub && sim.t > 3 && dist(hub, u) > 6 && sim.doctrine !== 'obchvat') { const p = nearestFree(sim.grid, hub.x + ((i % 5) - 2) * 1.7, hub.z + 2 - (i % 2) * 1.4); if (dist(p, u) > 1) { u.status = 'Svírá šik'; goal(p); move(sim, u, dt, 0.7); return; } }
   u.path = [];
 }
 
@@ -1169,6 +1299,7 @@ export function step(sim, dt = 0.05) {
     if (seen) sim.seen[e.id] = { x: e.x, z: e.z, t: sim.t, armed: true };
     if (isGun(e) && (e.reveal > 0 || seen)) sim.known[e.id] = { x: e.x, z: e.z }; // poloha střelce se pamatuje, i když se pak schová
   }
+  if (sim.tick % 10 === 1) commandEnemies(sim);
   for (const u of alive(sim)) {
     if (u.hp <= 0) continue;
     if (u.team === 'ally') { enter(sim, u.squad); runStep(sim, u, dt); snipe(sim, u); } else enemyAI(sim, u, dt);
@@ -1181,6 +1312,7 @@ export function step(sim, dt = 0.05) {
     p.k += dt / Math.max(p.dur, 0.05);
     if (p.k < 1) continue;
     const src = sim.byId[p.src], tgt = sim.byId[p.tgt];
+    if (p.at) { if (p.block) sim.log.push({ t: sim.t, text: `Střela od: ${src.name} narazila cestou do překážky` }); else rustle(sim, src, p); continue; }
     if (p.arc && (p.block || tgt.hp <= 0 || Math.hypot(tgt.x - p.to.x, tgt.z - p.to.z) >= 1.2)) sim.fx.push({ type: 'stuck', x: p.to.x, z: p.to.z, fx: p.from.x, fz: p.from.z, t: sim.t });
     if (p.block) sim.log.push({ t: sim.t, text: `Střela od: ${src.name} ${p.block === 'ground' ? 'skončila v kopci' : 'narazila do balvanu'}` });
     else if (tgt.hp > 0 && Math.hypot(tgt.x - p.to.x, tgt.z - p.to.z) < 1.2) hurt(sim, src, tgt, WEAPONS[src.weapon].dmg);
@@ -1192,13 +1324,13 @@ export function step(sim, dt = 0.05) {
 
 const formationLeader = (sim, u) => { const f = formationIn(sim, u.squad); return f ? sim.byId[f.order[0]] : null; };
 // stopa, po které jdou ostatní
-function leaveTrail(lead, dt) {
+function leaveTrail(lead, dt, rate = 1.3) {
   lead.trail ??= [];
   const last = lead.trail.at(-1);
-  if (!last || dist(last, lead) >= 0.25) { lead.trail.push({ x: lead.x, z: lead.z }); if (lead.trail.length > 160) lead.trail.shift(); }
+  if (!last || dist(last, lead) >= 0.25) { lead.trail.push({ x: lead.x, z: lead.z }); if (lead.trail.length > 240) lead.trail.shift(); }
   // čelo velké formace se natáčí pozvolna, aby křídla neběhala dokola
   const turn = Math.atan2(Math.sin(lead.face - (lead.course ?? lead.face)), Math.cos(lead.face - (lead.course ?? lead.face)));
-  lead.course = (lead.course ?? lead.face) + Math.max(-1.3 * dt, Math.min(1.3 * dt, turn));
+  lead.course = (lead.course ?? lead.face) + Math.max(-rate * dt, Math.min(rate * dt, turn));
 }
 
 function stepSquad(sim, dt) {
@@ -1214,5 +1346,21 @@ function stepSquad(sim, dt) {
     }
   }
   const lead = sim.formation && sim.byId[sim.formation.order[0]];
-  if (lead) leaveTrail(lead, dt);
+  if (lead) {
+    const f = sim.formation, reach = f.shape === 'column' ? 1 : Math.max(1, ...layout(f).map(p => Math.hypot(p.back, p.side))) * f.spacing;
+    leaveTrail(lead, dt, Math.min(2.4, 3 / reach)); // křídla musí otočce stačit
+    // tempo podle nejopožděnějšího; na zaseklého se nečeká věčně
+    const late = Math.max(0, ...followersOf(sim, lead).filter(o => !(o.stun > sim.t)).map(o => dist(o, slotPoint(sim, o, lead.id))));
+    lead.lateT = late > 1.6 ? (lead.lateT ?? 0) + dt : Math.max(0, (lead.lateT ?? 0) - 2 * dt);
+    const want = lead.lateT > 9 ? 0.8 : late < 0.7 ? 1 : Math.max(0.12, 1 - (late - 0.7) / 1.9);
+    lead.pace = (lead.pace ?? 1) + (want - (lead.pace ?? 1)) * Math.min(1, dt * 5);
+    if (lead.lateT > 14) lead.lateT = 0;
+  }
+}
+
+// Jak daleko je člen formace od svého místa (pro testy a pro ukazatel v kartě)
+export function offSlot(sim, id) {
+  const u = sim.byId[id]; enter(sim, u.squad);
+  const f = sim.formation, out = !f || !f.order.includes(id) || f.order[0] === id || sim.byId[f.order[0]].hp <= 0 ? null : dist(u, slotPoint(sim, u, f.order[0]));
+  enter(sim, 0); return out;
 }

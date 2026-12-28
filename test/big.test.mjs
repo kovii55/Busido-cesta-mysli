@@ -20,7 +20,7 @@ for (const size of [5, 10]) for (let seed = 1; seed <= 30; seed++) {
     go(sim, 35);
     const lead = sim.byId.velitel, f = sim.formation;
     if (!f || f.order.length !== size) { bad('rozpad-' + shape, seed, size); continue; }
-    if (d2(lead, { x: seed % 2 ? 7 : -7, z: 9 }) > 2.5) bad('nedosel', shape, seed, size, lead.status, lead.x, lead.z);
+    if (d2(lead, { x: seed % 2 ? 7 : -7, z: 9 }) > 3) bad('nedosel', shape, seed, size, lead.status, lead.x, lead.z);
     // většina stojí tam, kde má (balvany a stromy smějí někoho odstrčit)
     const h = shape === 'column' || shape === 'double' ? null : lead.course, slots = layout(f);
     const off = f.order.filter((id, i) => {

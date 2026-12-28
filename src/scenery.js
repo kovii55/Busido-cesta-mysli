@@ -125,14 +125,16 @@ export function buildScenery(w, r, group) {
     c.copy(g0).lerp(g1, smooth(0.25, 0.75, n));
     const river = w.river ? Math.abs(z - w.riverZ(x)) - w.river.w : 99;
     let road = Math.max(smooth(1.5, 0.75, roadDist(x, z) + (noise(x * 0.9, z * 0.9) - 0.5) * 0.7), smooth(1.9, 0.5, river), smooth(0.72, 0.86, fbm(x * 0.3 + 40, z * 0.3)) * 0.8);
-    let stone = Math.max(smooth(0.62, 1.05, slope + (n - 0.5) * 0.5), smooth(2.6, 3.8, y + n));
+    let stone = Math.max(smooth(0.62, 1.05, slope + (n - 0.5) * 0.5), smooth(1.7, 2.9, y + (n - 0.5) * 1.6));
     if (river < 0.4) stone = 0;
     c.lerp(dirt, road).lerp(rock, stone);
     if (L.snow && y > 1.6) c.lerp(snowy, smooth(1.6, 3, y) * (1 - stone * 0.5));
     if (river < 0.5) c.multiplyScalar(0.62 + 0.38 * smooth(-0.6, 0.5, river)); // mokrý břeh
+    // stínování reliéfu: světlo od severozápadu, takže je hřeben čitelný i shora na mapě
+    if (y > 0.25) { const lit = ((visual(x + 0.6, z) - visual(x - 0.6, z)) + (visual(x, z + 0.6) - visual(x, z - 0.6))) / 1.2; c.multiplyScalar(Math.max(0.5, Math.min(1.5, 1 - lit * 0.5))); }
     const inside = Math.abs(x) <= HALF && Math.abs(z) <= HALF;
     const band = Math.abs(((y * 2 + 100.5) % 1) - 0.5);
-    if (inside && y > 0.15 && band < 0.06) c.multiplyScalar(0.78); // tušové vrstevnice
+    if (inside && y > 0.15 && band < 0.07) c.multiplyScalar(0.66); // tušové vrstevnice
     if (!inside) c.multiplyScalar(0.66);
     c.multiplyScalar(0.9 + n * 0.22);
     colors.push(c.r, c.g, c.b); splat.push(road, stone);
@@ -342,7 +344,7 @@ export function buildScenery(w, r, group) {
   const fall = new THREE.Points(pg, new THREE.PointsMaterial({ color: L.fall[0], size: L.fall[2] })); fall.frustumCulled = false; group.add(fall);
 
   const sky = skyTexture(L.sky); own.push(sky);
-  return { ground, far, blockers, visual, sky, fog: L.fog, light: L.light,
+  return { ground, far, fall, blockers, visual, sky, fog: L.fog, light: L.light,
     dispose() { for (const o of own) o.dispose(); },
     tick(dt, camera, horizon) {
       far.visible = horizon;

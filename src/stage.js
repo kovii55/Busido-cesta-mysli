@@ -1,109 +1,167 @@
-// Scénka příběhu ve 3D: rekvizity, herci, světlo a kamera, která sleduje, kdo mluví.
+// Scénka příběhu ve 3D: hraje režii z direct.js – kulisy, počasí, herce, gesta a záběry.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { makeFigure, weaponMesh } from './figure.js';
-import { MOODS, ROLES } from './stageset.js';
+import { makePiece } from './pieces.js';
+import { MOODS, ROLES, BACK } from './stageset.js';
 
-export const Z0 = 16.4; // tábor stojí na volném místě vpředu, stejně jako v menu
-export const CLUE_AT = [[-0.95, -1.55], [0.25, -1.95], [1.45, -1.5]];
-const PLACE = { velitel: [-1.25, 0.25], takeda: [-2.45, 0.95], hattori: [2.65, 1.15], npc0: [1.25, 0.2], npc1: [0.35, 1.35], npc2: [-0.75, 1.6] };
-
-const mat = c => new THREE.MeshLambertMaterial({ color: c });
-const mesh = (g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(g, typeof c === 'string' ? mat(c) : c); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; return m; };
-const box = (a, b, c) => new THREE.BoxGeometry(a, b, c), cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
-const glow = c => new THREE.MeshBasicMaterial({ color: c });
-
-function prop(key) {
-  const g = new THREE.Group(), wood = '#4b3322';
-  if (key === 'ohniste') {
-    for (let i = 0; i < 8; i++) g.add(mesh(new THREE.DodecahedronGeometry(0.11), '#6b645b', Math.sin(i * 0.785) * 0.4, 0.05, Math.cos(i * 0.785) * 0.4));
-    for (let i = 0; i < 3; i++) g.add(mesh(cyl(0.045, 0.05, 0.7, 6), wood, 0, 0.13, 0, 1.35, i * 1.05, 0));
-    g.userData.flames = [0, 1, 2].map(i => { const f = mesh(new THREE.ConeGeometry(0.16 - i * 0.04, 0.5 + i * 0.12, 7), glow(['#e8541e', '#ff9a2e', '#ffe08a'][i]), 0, 0.36, 0); f.castShadow = false; g.add(f); return f; });
-    g.userData.light = 0.9;
-  } else if (key === 'stan') {
-    const s = new THREE.Shape([[-1.1, 0], [0, 1.6], [1.1, 0]].map(p => new THREE.Vector2(...p)));
-    g.add(mesh(new THREE.ExtrudeGeometry(s, { depth: 1.8, bevelEnabled: false }), '#cbb68c', 0, 0, -0.9), mesh(box(0.05, 1.75, 0.05), wood, 0, 0.87, -0.95), mesh(box(0.55, 1.05, 0.02), '#2a1c14', 0, 0.5, -0.92), mesh(cyl(0.12, 0.12, 0.02, 14), '#9e1b24', 0, 1.18, -0.92, Math.PI / 2));
-  } else if (key === 'prapory') for (const x of [-0.55, 0.55]) g.add(mesh(cyl(0.03, 0.03, 3, 6), wood, x, 1.5, 0), mesh(box(0.5, 1.7, 0.02), x < 0 ? '#9e1b24' : '#e9d9b4', x + 0.27, 2.05, 0), mesh(cyl(0.14, 0.14, 0.01, 16), x < 0 ? '#e9d9b4' : '#9e1b24', x + 0.27, 2.35, -0.016, Math.PI / 2));
-  else if (key === 'lucerna') {
-    g.add(mesh(cyl(0.22, 0.27, 0.15, 6), '#8a867c', 0, 0.07), mesh(cyl(0.09, 0.11, 0.7, 6), '#8a867c', 0, 0.48), mesh(box(0.4, 0.07, 0.4), '#8a867c', 0, 0.86), mesh(box(0.22, 0.22, 0.22), glow('#ffd58a'), 0, 1), mesh(new THREE.ConeGeometry(0.38, 0.24, 4), '#77736a', 0, 1.23, 0, 0, Math.PI / 4), mesh(new THREE.SphereGeometry(0.06, 8, 6), '#77736a', 0, 1.39));
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mesh(box(0.04, 0.24, 0.04), '#8a867c', x * 0.12, 1, z * 0.12));
-    g.userData.light = 1.05;
-  } else if (key === 'stul') { g.add(mesh(box(1.1, 0.06, 0.65), '#6b4a2c', 0, 0.5, 0), mesh(box(0.75, 0.01, 0.45), '#e9d9b4', 0, 0.537, 0, 0, 0.12), mesh(box(0.3, 0.012, 0.03), '#9e1b24', 0.05, 0.545, 0.02, 0, 0.6)); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mesh(box(0.06, 0.5, 0.06), wood, x * 0.48, 0.25, z * 0.26)); }
-  else if (key === 'vuz') { g.add(mesh(box(1.7, 0.1, 0.9), '#6b4a2c', 0, 0.6, 0), mesh(box(1.7, 0.25, 0.05), '#5a3d24', 0, 0.76, 0.43), mesh(box(1.7, 0.25, 0.05), '#5a3d24', 0, 0.76, -0.43), mesh(cyl(0.035, 0.035, 1.5, 6), wood, 1.4, 0.5, 0.25, 0, 0, 1.45), mesh(cyl(0.035, 0.035, 1.5, 6), wood, 1.4, 0.5, -0.25, 0, 0, 1.45)); for (const z of [-0.54, 0.54]) { g.add(mesh(new THREE.TorusGeometry(0.46, 0.045, 6, 20), wood, -0.1, 0.46, z)); for (let i = 0; i < 4; i++) g.add(mesh(box(0.05, 0.9, 0.04), wood, -0.1, 0.46, z, 0, 0, i * Math.PI / 4)); } for (const [x, z] of [[-0.45, 0.1], [0.1, -0.12], [0.5, 0.12]]) g.add(mesh(new THREE.SphereGeometry(0.27, 9, 7), '#bfa878', x, 0.8, z)); }
-  else if (key === 'sudy') for (const [x, z, y] of [[0, 0, 0.32], [0.55, 0.12, 0.32], [0.27, 0.05, 0.92]]) g.add(mesh(cyl(0.25, 0.25, 0.58, 12), '#c2a26a', x, y, z), mesh(cyl(0.258, 0.258, 0.05, 12), '#5a3d24', x, y + 0.14, z), mesh(cyl(0.258, 0.258, 0.05, 12), '#5a3d24', x, y - 0.14, z));
-  else if (key === 'trosky') { for (const [x, z, ry, rz, l] of [[0, 0, 0.4, 0.5, 2.2], [0.4, 0.2, -0.5, 1.2, 1.9], [-0.5, 0.1, 1.2, 0.9, 1.6], [0.1, -0.2, 0.1, 1.5, 2.4]]) g.add(mesh(box(0.15, l, 0.15), '#1f1814', x, l * 0.32 * Math.cos(rz) + 0.12, z, 0, ry, rz)); g.add(mesh(box(0.17, 1.9, 0.17), '#2a1f18', -1, 0.95, 0.3)); }
-  else if (key === 'kameny') for (const [x, z, r] of [[0, 0, 0.45], [0.6, 0.2, 0.3], [-0.45, 0.25, 0.25]]) g.add(mesh(new THREE.DodecahedronGeometry(r), '#6f6a60', x, r * 0.6, z, x, z, 0));
-  return g;
-}
-const SPOT = { ohniste: [0.05, -0.75, 0], stan: [3.5, 3, 0.5], prapory: [-3.5, 2.7, 0.15], lucerna: [3.45, 0.2, 0.2], stul: [-0.15, 1.35, 0.1], vuz: [-4.1, 0.9, 0.5], sudy: [3.9, -0.4, 0], trosky: [-2.9, 3, 0.2], kameny: [4.6, 1.4, 0] };
+export const Z0 = 16.4; // jeviště stojí na volném místě vpředu, stejně jako tábor v menu
+export const CLUE_AT = [[0.95, -1.55], [-0.25, -1.95], [-1.45, -1.5]];
+const wx = x => -x, wz = y => Z0 - 1.5 + y; // jeviště z pohledu diváka → svět
+const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), hash = i => { const s = Math.sin(i * 127.1) * 43758.5; return s - Math.floor(s); };
+const DOWN = ['kleci', 'sedi'];
 
 export function createStage({ scene, pose }) {
-  let group = null, actors = {}, flames = [], light = null, h = () => 0, t = 0, shot = null, eye = null, aim = null, clues = [], glideNow = true;
-  const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
+  let group = null, actors = {}, flames = [], lights = [], smokes = [], rain = null, h = () => 0, t = 0, shot = null, eye = null, aim = null, clues = [], cut = true, dir = null, beat = -1, shake = 0;
+  const live = () => Object.values(actors).filter(a => Math.abs(a.x) < 6.6 && !a.extra);
+
+  function person(id, look, at, more = {}) {
+    const f = makeFigure({ crest: 'none', back: 'none', ...look }, { ink: true }), w = weaponMesh(look.weapon);
+    group.add(f.root); f.arms[0].hand.add(w);
+    const x = wx(at[0]), z = wz(at[1]), from = more.enter;
+    actors[id] = { ...f, id, weapon: w, kind: look.weapon ?? 'none', x: from === 'vlevo' ? wx(-7.5) : from === 'vpravo' ? wx(7.5) : x, z: from === 'pozadu' ? wz(8.8) : z, gx: x, gz: z, pace: 1.9, wait: 0, face: Math.PI, low: 0, act: null, posture: 'stoji', seed: hash(x * 3 + z) * 6, ...more };
+    actors[id].posture = more.pose ?? 'stoji'; delete actors[id].pose;
+  }
+  // počasí: body v kvádru kolem jeviště
+  const FALL = { kvety: ['#f6b3c4', 0.12, 170, 0.55, 0.5], listi: ['#d8702c', 0.15, 130, 0.7, 0.6], snih: ['#ffffff', 0.075, 420, 0.8, 0.25], dest: ['#aebfca', 0.07, 620, 9, 0.1], popel: ['#ff9a4a', 0.07, 150, -0.5, 0.6], svetlusky: ['#f4f08a', 0.12, 46, 0, 0.5] };
+  function weather(kind) {
+    const f = FALL[kind]; if (!f) return null;
+    const p = new Float32Array(f[2] * 3); for (let i = 0; i < f[2]; i++) p.set([(hash(i) - 0.5) * 18, hash(i + 500) * 7, Z0 - 5 + hash(i + 900) * 17], i * 3);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    const o = new THREE.Points(g, new THREE.PointsMaterial({ color: f[0], size: f[1], transparent: true, opacity: 0.85 })); o.frustumCulled = false; group.add(o);
+    return { o, p, kind, v: f[3], sway: f[4] };
+  }
+  const spotOf = at => typeof at === 'string' ? actors[at] && { x: actors[at].x, z: actors[at].z } : Array.isArray(at) ? { x: wx(at[0]), z: wz(at[1]) } : null;
+
   const api = {
     on: false, mood: MOODS.soumrak,
     set(spec, { h: height, hero }) {
-      api.clear(); h = height; t = 0; group = new THREE.Group(); scene.add(group); api.on = true; api.mood = MOODS[spec.mood] ?? MOODS.soumrak;
-      const at = (o, x, z, ry = 0) => { o.position.set(x, h(x, Z0 + z), Z0 + z); o.rotation.y = ry; group.add(o); return o; };
-      let lamp = null;
-      for (const key of new Set(spec.props)) if (SPOT[key]) { const g = at(prop(key), ...SPOT[key]); if (g.userData.flames) flames.push(...g.userData.flames); if (g.userData.light && !lamp) lamp = { x: g.position.x, y: g.position.y + g.userData.light, z: g.position.z }; }
-      if (lamp) { light = new THREE.PointLight('#ff9d4a', api.mood.fire, 13, 1.6); light.position.set(lamp.x, lamp.y, lamp.z); group.add(light); }
-      const cast = [['velitel', { ...hero, weapon: 'katana' }], ['takeda', { helmet: 'kasa', armor: '#7d2429', lace: '#f08a7a', mon: 'kruh', monColor: '#f08a7a', weapon: 'jari' }], ['hattori', { helmet: 'kabuto', armor: '#7d2429', lace: '#8fc7b5', mon: 'kruh', monColor: '#8fc7b5', weapon: 'katana' }], ...spec.npcs.slice(0, 3).map((n, i) => [n.id, ROLES[n.role] ?? ROLES.rolnik, PLACE['npc' + i]])];
-      cast.forEach(([id, look, place], i) => {
-        if (spec.absent?.includes(id)) return;
-        const f = makeFigure({ crest: 'none', back: 'none', ...look }, { ink: true }), [x, z] = place ?? PLACE[id], w = weaponMesh(look.weapon);
-        group.add(f.root); f.arms[0].hand.add(w); f.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-        const npc = i > 2, side = x < 0 ? -1 : 1;
-        actors[id] = { ...f, weapon: w, kind: look.weapon ?? 'none', x: x + side * (npc ? 3.2 : 2.2), z: z + (npc ? 1.2 : 1.8), gx: x, gz: Z0 + z, wait: npc ? 1.1 : i * 0.25, face: 0, to: null, bow: 0, npc };
-        actors[id].z += Z0;
+      api.clear(); t = 0; group = new THREE.Group(); scene.add(group); api.on = true; api.mood = MOODS[spec.mood] ?? MOODS.soumrak; dir = spec.dir; beat = -1; h = height;
+      if (dir.backdrop === 'sin') { let top = -9; for (let x = -7; x <= 7; x++) for (let z = -5; z <= 9; z++) top = Math.max(top, height(x, Z0 + z)); h = () => top + 0.08; } // rovná podlaha síně
+      const snow = spec.theme === 'zima' && dir.backdrop !== 'sin', spots = [];
+      for (const p of [...(BACK[dir.backdrop] ?? []), ...dir.set]) {
+        const g = makePiece(p.key, { snow, size: p.size }); if (!g) continue;
+        const x = wx(p.at[0]), z = wz(p.at[1]), y = p.key === 'voda' ? Math.max(h(x, z), h(x - 3, z), h(x + 3, z)) : h(x, z);
+        g.position.set(x, y - (p.at[1] > 7 && p.key !== 'voda' && p.key !== 'sin' ? 0.12 : 0), z); g.rotation.y = -p.turn * Math.PI / 180; group.add(g);
+        flames.push(...g.userData.flames);
+        const up = v => { const q = new THREE.Vector3(...v).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y); return q.add(g.position); };
+        if (g.userData.light) spots.push(up(g.userData.light));
+        if (g.userData.smoke && smokes.length < 15) { const q = up(g.userData.smoke); for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), new THREE.MeshLambertMaterial({ color: '#3a3431', transparent: true, depthWrite: false })); group.add(m); smokes.push({ m, x: q.x, y: q.y, z: q.z, k: i / 5 }); } }
+      }
+      // telefon zvládne dvě bodová světla: ta nejblíž hercům
+      spots.sort((a, b) => Math.hypot(a.x, a.z - Z0) - Math.hypot(b.x, b.z - Z0));
+      for (const [i, p] of spots.slice(0, 2).entries()) { const l = new THREE.PointLight('#ff9d4a', 1, i ? 16 : 13, 1.6); l.position.copy(p); l.userData.k = i ? 1.3 : 1; group.add(l); lights.push(l); }
+      const HERO = { velitel: { ...hero, weapon: 'katana' }, takeda: { helmet: 'kasa', armor: '#7d2429', lace: '#f08a7a', mon: 'kruh', monColor: '#f08a7a', weapon: 'jari' }, hattori: { helmet: 'kabuto', armor: '#7d2429', lace: '#8fc7b5', mon: 'kruh', monColor: '#8fc7b5', weapon: 'katana' } };
+      const looks = { ...HERO, ...Object.fromEntries(spec.npcs.map(n => [n.id, { ...(ROLES[n.role] ?? ROLES.rolnik), ...(n.armor ? { armor: n.armor } : {}), ...(n.lace ? { lace: n.lace } : {}), ...(n.helmet ? { helmet: n.helmet } : {}) }])) };
+      for (const [id, a] of Object.entries(dir.actors)) if (looks[id]) person(id, looks[id], a.at, { enter: a.enter, pose: a.pose, stare: a.face, npc: !HERO[id] });
+      let n = 0;
+      for (const c of dir.crowd) for (let i = 0; i < c.count && n < 6; i++, n++) person('dav' + n, ROLES[c.role], [c.at[0] + (i - (c.count - 1) / 2) * 0.95, c.at[1] + (i % 2) * 0.5], { pose: c.pose, extra: true, npc: true });
+      clues = (spec.clues ?? []).map((c, i) => {
+        const [x, z] = CLUE_AT[i], g = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.19), new THREE.MeshLambertMaterial({ color: '#e9d9b4' })), b = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.018, 5, 26), new THREE.MeshBasicMaterial({ color: '#ffd98a' }));
+        a.position.y = 0.03; a.rotation.y = i; b.position.y = 0.05; b.rotation.x = Math.PI / 2; g.add(a, b); g.visible = false; g.position.set(x, h(x, Z0 + z), Z0 + z); group.add(g); return g;
       });
-      clues = (spec.clues ?? []).map((c, i) => { const [x, z] = CLUE_AT[i], g = new THREE.Group(); g.add(mesh(box(0.26, 0.02, 0.19), '#e9d9b4', 0, 0.03, 0, 0, i), mesh(new THREE.TorusGeometry(0.28, 0.018, 5, 26), glow('#ffd98a'), 0, 0.05, 0, Math.PI / 2)); g.visible = false; return at(g, x, z); });
-      api.look(null); glideNow = true;
+      rain = weather(dir.weather); shot = { type: 'celek' }; cut = true; eye = aim = null;
     },
-    clear() { if (group) { group.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); group.removeFromParent(); } group = null; actors = {}; flames = []; light = null; clues = []; api.on = false; },
-    // kdo mluví (null = celek)
-    look(id) { shot = actors[id] ? { id } : null; for (const k in actors) actors[k].talk = k === id ? t : null; },
+    clear() { if (group) { group.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); group.removeFromParent(); } group = null; actors = {}; flames = []; lights = []; smokes = []; clues = []; rain = null; api.on = false; },
+    // replika i: záběr a co kdo dělá
+    beat(i, who) {
+      const b = dir.beats[i]; if (!b) return;
+      for (const a of Object.values(actors)) a.talk = a.id === who ? t : null;
+      shot = b.shot; cut = beat < 0 || ['pres_rameno', 'nadhled', 'pohled'].includes(b.shot.type) || Math.abs(i - beat) !== 1; shot.t = t;
+      if (i > beat) b.do.forEach((d, k) => { const a = actors[d.who]; if (!a) return;
+        if (d.act === 'jdi' || d.act === 'bez') { a.gx = wx(d.to[0]); a.gz = wz(d.to[1]); a.pace = d.act === 'bez' ? 3.7 : 1.9; a.wait = k * 0.25; a.posture = 'stoji'; return; }
+        const delay = k * 0.3;
+        if (d.act === 'poklekni') { a.posture = 'kleci'; return; } if (d.act === 'sedni') { a.posture = 'sedi'; return; } if (d.act === 'vstan') { a.posture = 'stoji'; return; }
+        if (d.act === 'lekni') { a.gz += a.gz < a.z ? 0 : 0.5; a.pace = 2.6; shake = 0.25; }
+        a.act = { kind: d.act, t: t + delay, at: d.at ?? null };
+      });
+      beat = Math.max(beat, i);
+    },
     skip() { for (const a of Object.values(actors)) { a.wait = 0; a.x = a.gx; a.z = a.gz; } },
-    bow(id) { if (actors[id]) actors[id].bow = t + 1.6; },
+    bow(id) { if (actors[id]) actors[id].act = { kind: 'ukloni', t }; },
     showClues(left) { clues.forEach((c, i) => { c.visible = left.includes(i); }); },
-    inspect(i) { const a = actors.velitel, [x, z] = CLUE_AT[i] ?? [0, 0]; shot = { x, z: Z0 + z }; if (a) { a.gx = x - 0.15; a.gz = Z0 + z + 0.55; a.kneel = true; } },
-    back() { const a = actors.velitel; if (a) { [a.gx, a.gz] = [PLACE.velitel[0], Z0 + PLACE.velitel[1]]; a.kneel = false; } api.look(null); },
+    inspect(i) { const a = actors.velitel, [x, z] = CLUE_AT[i] ?? [0, 0]; shot = { type: 'stopa', x, z: Z0 + z, t }; if (a) { a.home ??= [a.gx, a.gz]; a.gx = x + 0.15; a.gz = Z0 + z + 0.6; a.posture = 'kleci'; } },
+    back() { const a = actors.velitel; if (a?.home) { [a.gx, a.gz] = a.home; a.home = null; a.posture = 'stoji'; } for (const q of Object.values(actors)) q.talk = null; shot = { type: 'celek', t }; },
     tick(dt) {
       t += dt;
-      const speaker = shot?.id && actors[shot.id];
-      for (const [id, a] of Object.entries(actors)) {
+      const talker = Object.values(actors).find(a => a.talk !== null && a.talk !== undefined);
+      for (const a of Object.values(actors)) {
         let walking = false;
         if ((a.wait -= dt) <= 0) {
-          const dx = a.gx - a.x, dz = a.gz - a.z, d = Math.hypot(dx, dz), v = Math.min(d, 1.9 * dt);
-          if (d > 0.02) { a.x += dx / d * v; a.z += dz / d * v; walking = d > 0.05; a.want = Math.atan2(dx, dz); }
+          const dx = a.gx - a.x, dz = a.gz - a.z, d = Math.hypot(dx, dz), v = Math.min(d, a.pace * dt);
+          if (d > 0.03) { a.x += dx / d * v; a.z += dz / d * v; walking = d > 0.06; if (walking) a.want = Math.atan2(dx, dz); }
         }
-        if (!walking) { // dívá se na toho, kdo mluví, ale tvář nechá napůl ke kameře
-          const o = speaker && speaker !== a ? speaker : a.npc ? actors.velitel : Object.values(actors).find(q => q.npc) ?? actors.velitel;
+        const act = a.act, s = act ? t - act.t : 0;
+        if (!walking) { // dívá se na mluvčího (nebo na to, na co ukazuje), tvář napůl ke kameře
+          const o = act?.at && s < 2.6 ? spotOf(act.at) : talker && talker !== a ? talker : a.stare === 'kamera' ? null : actors[a.stare] ?? (a.npc ? actors.velitel : Object.values(actors).find(q => q.npc && !q.extra) ?? actors.velitel);
           const to = o && o !== a ? Math.atan2(o.x - a.x, o.z - a.z) : Math.PI;
-          a.want = a.kneel ? Math.PI : Math.PI + angle(to - Math.PI) * 0.62;
+          a.want = a.posture === 'kleci' && a.home ? Math.PI : Math.PI + angle(to - Math.PI) * (act?.kind === 'ukaz' && s < 2.6 ? 0.5 : 0.66);
         }
         a.face += angle((a.want ?? Math.PI) - a.face) * (1 - Math.exp(-7 * dt));
-        const y = h(a.x, a.z);
-        a.root.position.set(a.x, y, a.z); a.root.rotation.y = a.face;
-        pose({ t }, { weapon: a.kind, atk: -9, aim: 0, status: '', hp: 100 }, a, walking);
-        const low = a.kneel && !walking;
-        a.body.scale.y += ((low ? 0.66 : 1) - a.body.scale.y) * Math.min(1, dt * 7);
-        if (a.bow > t) a.body.rotation.x = Math.sin((a.bow - t) / 1.6 * Math.PI) * 0.6; else if (low) a.body.rotation.x = 0.35;
-        if (a.talk !== null && a.talk !== undefined && !walking) { const s = t - a.talk; a.arms[1].arm.rotation.x = -0.55 - Math.sin(s * 3.1) * 0.28; a.arms[1].arm.rotation.z = 0.25 + Math.sin(s * 2.1) * 0.15; }
-        a.body.position.y = walking ? Math.abs(Math.sin(t * 11)) * 0.025 : Math.sin(t * 1.4 + a.gx) * 0.008;
+        a.root.position.set(a.x, h(a.x, a.z), a.z); a.root.rotation.set(0, a.face, 0);
+        pose({ t: t + a.seed }, { weapon: a.kind, atk: -9, aim: 0, status: '', hp: 100 }, a, walking);
+        // klek a sed: tělo dolů, nohy dozadu
+        a.low += ((DOWN.includes(a.posture) && !walking ? 1 : 0) - a.low) * Math.min(1, dt * 6);
+        const B = a.body, [r, l] = a.arms;
+        B.position.y = (walking ? Math.abs(Math.sin(t * 11)) * 0.025 : Math.sin(t * 1.4 + a.seed) * 0.008) - a.low * 0.44;
+        if (a.low > 0.02) { a.legs.forEach((q, i) => { q.rotation.x = a.low * 1.45; q.rotation.z = (i ? 1 : -1) * a.low * 0.12; }); if (a.posture === 'kleci') B.rotation.x += a.low * 0.12; }
+        if (a.talk !== null && a.talk !== undefined && !walking && !(act && s >= 0 && s < 2)) { const q = t - a.talk; l.arm.rotation.x = -0.55 - Math.sin(q * 3.1) * 0.28; l.arm.rotation.z = 0.25 + Math.sin(q * 2.1) * 0.15; B.rotation.z = Math.sin(q * 1.7) * 0.02; }
+        if (act && s >= 0) {
+          const k = n => Math.sin(Math.min(1, s / n) * Math.PI), hold = n => Math.min(1, s * 4) * (s > n ? Math.max(0, 1 - (s - n) * 3) : 1); // hold: rychle nahoru, výdrž, zpět
+          const mixArm = (arm, x, z, w) => { arm.rotation.x += (x - arm.rotation.x) * w; arm.rotation.z += (z - arm.rotation.z) * w; };
+          switch (act.kind) {
+            case 'ukloni': B.rotation.x += k(1.7) * 0.62; break;
+            case 'ukaz': mixArm(l.arm, -1.52, 0.1, hold(2.2)); break;
+            case 'mavni': mixArm(l.arm, -0.3, 2.5 + Math.sin(s * 9) * 0.3, hold(1.9)); break;
+            case 'tas': mixArm(r.arm, -1.9, -0.25, hold(2.6)); B.rotation.x += hold(2.6) * 0.1; if (a.weapon) a.weapon.rotation.x = 0.45 + 1.9 - hold(2.6) * 0.7; break;
+            case 'pokyv': B.rotation.x += Math.max(0, Math.sin(s * 7)) * 0.16 * hold(1.3); break;
+            case 'zavrt': a.root.rotation.y += Math.sin(s * 8) * 0.24 * hold(1.4); break;
+            case 'zaloz': mixArm(l.arm, -1.0, -0.75, hold(5)); mixArm(r.arm, -0.9, 0.7, a.kind === 'none' ? hold(5) : 0); break;
+            case 'oslav': mixArm(l.arm, -2.7 + Math.sin(s * 8) * 0.2, 0.3, hold(2.3)); mixArm(r.arm, -2.7 + Math.cos(s * 8) * 0.2, -0.3, hold(2.3)); B.position.y += Math.abs(Math.sin(s * 6)) * 0.09 * hold(2.3); break;
+            case 'smutek': B.rotation.x += hold(4) * 0.3; mixArm(l.arm, 0, 0.05, hold(4)); break;
+            case 'lekni': B.rotation.x -= k(1) * 0.3; mixArm(l.arm, -1.3, 0.5, hold(0.9)); mixArm(r.arm, -1.2, -0.5, a.kind === 'none' ? hold(0.9) : 0); break;
+            case 'padni': { const f = Math.min(1, s * 1.8); B.rotation.x = f * f * 1.45; B.position.y = -f * 0.32; break; }
+            case 'mluvi': l.arm.rotation.x = -0.7 - Math.sin(s * 3.4) * 0.35; l.arm.rotation.z = 0.35 + Math.sin(s * 2.3) * 0.25; break;
+          }
+          if (s > 6 && act.kind !== 'padni') a.act = null;
+        }
       }
-      flames.forEach((f, i) => { const k = 0.85 + Math.sin(t * (9 + i * 3) + i) * 0.17; f.scale.set(1 / k, k, 1 / k); f.rotation.y = t * (2 + i); });
-      if (light) light.intensity = api.mood.fire * (0.86 + Math.sin(t * 11) * 0.08 + Math.sin(t * 17.3) * 0.06);
+      flames.forEach((f, i) => { const k = 0.85 + Math.sin(t * (9 + (i % 3) * 3) + i) * 0.17; f.scale.set(1 / k, k, 1 / k); f.rotation.y = t * (2 + (i % 3)); });
+      lights.forEach((l, i) => { l.intensity = api.mood.fire * l.userData.k * (0.86 + Math.sin(t * 11 + i) * 0.08 + Math.sin(t * 17.3 + i * 2) * 0.06); });
+      for (const s of smokes) { const k = (s.k + t * 0.16) % 1; s.m.position.set(s.x + k * 1.1 + Math.sin(t + s.k * 9) * 0.15, s.y + k * 3.6, s.z); s.m.scale.setScalar(0.6 + k * 2.4); s.m.material.opacity = 0.42 * (1 - k) * Math.min(1, k * 6); }
       clues.forEach((c, i) => { c.children[1].scale.setScalar(1 + Math.sin(t * 3 + i) * 0.14); });
+      if (rain) {
+        const { p, kind, v, sway } = rain, base = h(0, Z0);
+        for (let i = 0; i < p.length; i += 3) {
+          if (kind === 'svetlusky') { p[i] += Math.sin(t * 0.7 + i) * dt * 0.5; p[i + 1] = base + 0.6 + (Math.sin(t * 0.5 + i * 1.7) + 1) * 1.1; p[i + 2] += Math.cos(t * 0.6 + i * 0.7) * dt * 0.4; continue; }
+          p[i + 1] -= v * dt * (0.7 + hash(i) * 0.6); p[i] += Math.sin(t * 1.3 + i) * sway * dt;
+          if (p[i + 1] < base - 0.2) p[i + 1] += 7; else if (p[i + 1] > base + 7) p[i + 1] -= 7;
+        }
+        rain.o.geometry.attributes.position.needsUpdate = true;
+        if (kind === 'svetlusky') rain.o.material.opacity = 0.55 + Math.sin(t * 2.2) * 0.35;
+      }
+      shake = Math.max(0, shake - dt);
     },
     camera(cam, dt, ground, height) {
-      const base = height(0, Z0), wide = cam.aspect < 0.8 ? 1.3 : 1;
+      const S = shot ?? { type: 'celek' }, tall = cam.aspect < 0.8, wide = tall ? 1.18 : 1, age = t - (S.t ?? 0), on = actors[S.on], other = actors[S.with], y = a => h(a.x, a.z) - a.low * 0.42;
+      const crew = live(), xs = crew.map(a => a.gx), cx = crew.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0, span = crew.length ? Math.max(...xs) - Math.min(...xs) : 4, base = h(0, Z0);
+      const near = crew.length ? Math.min(...crew.map(a => a.gz)) : Z0, dist = Math.max(5.2, Math.min(tall ? 8.2 : 7.4, (span / 2 + 0.7) / Math.tan(cam.fov * Math.PI / 360) / Math.max(cam.aspect, 0.5)));
       let e, l;
-      const a = shot?.id && actors[shot.id];
-      if (a) { const s = a.x < 0 ? 1 : -1; e = [a.x + s * 0.75, height(a.x, a.z) + 1.75, a.z - 2.7 * wide]; l = [a.x + s * 0.12, height(a.x, a.z) + 1.35, a.z]; }
-      else if (shot) { const y = height(shot.x, shot.z); e = [shot.x + 1.1, y + 1.2, shot.z - 2.2 * wide]; l = [shot.x, y + 0.5, shot.z + 0.2]; }
-      else { e = [Math.sin(t * 0.18) * 0.6, base + 2.15, Z0 - 6.4 * wide]; l = [0, base + 0.95, Z0 + 0.6]; }
-      e[1] = Math.max(e[1], ground(e[0], e[2]) + 0.55);
-      const k = glideNow ? 1 : 1 - Math.exp(-2.6 * dt); glideNow = false;
+      const all = () => { e = [cx + Math.sin(t * 0.18) * 0.5, base + 2.25, near - dist]; l = [cx, base + 1, near + 1.4]; };
+      if (S.type === 'stopa') { const q = h(S.x, S.z); e = [S.x - 1.1, q + 1.25, S.z - 2.3 * wide]; l = [S.x, q + 0.45, S.z + 0.3]; }
+      else if (S.type === 'jizda') { const k = Math.sin(Math.min(1, age / 9) * Math.PI - Math.PI / 2); e = [cx + k * Math.max(1.6, span * 0.45), base + 1.9 + age * 0.03, near - dist * 0.86]; l = [cx + k * Math.max(0.5, span * 0.28), base + 1.15, near + 2.2]; }
+      else if (S.type === 'pohled' && S.at) { const p = { x: wx(S.at[0]), z: wz(S.at[1]) }; e = [p.x * 0.45, base + 2, near - 1.6 + Math.min(1.2, age * 0.12)]; l = [p.x, h(p.x, p.z) + 1.3, p.z]; }
+      else if (S.type === 'detail' && on) { const s = on.x < 0 ? 1 : -1; e = [on.x + s * 0.62, y(on) + 1.62, on.z - 2.15 * wide + Math.min(0.35, age * 0.05)]; l = [on.x + s * 0.06, y(on) + 1.27, on.z]; }
+      else if (S.type === 'podhled' && on) { const s = on.x < 0 ? 1 : -1; e = [on.x + s * 0.95, y(on) + 0.45, on.z - 2.35 * wide]; l = [on.x, y(on) + 1.35, on.z]; }
+      else if (S.type === 'nadhled' && on) { e = [on.x + 1.4, y(on) + 5.4, on.z - 4.4 * wide]; l = [on.x, y(on) + 0.7, on.z + 0.3]; }
+      else if (S.type === 'pres_rameno' && on && other) { // za zády jednoho na druhého; když by kamera byla za kulisami, vezme je z boku
+        const dx = on.x - other.x, dz = on.z - other.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, side = uz > -0.2 ? (ux > 0 ? 1 : -1) : 1;
+        e = [other.x - ux * 1.9 * wide + uz * 0.95 * side, y(other) + 1.9, other.z - Math.max(uz, 0.35) * 1.9 * wide - 1.15]; l = [on.x, y(on) + 1.28, on.z];
+      }
+      else if (S.type === 'dvojice' && on && other) { const mx = (on.x + other.x) / 2, mz = (on.z + other.z) / 2, w = Math.abs(on.x - other.x), q = Math.max(2.9 * wide, (w / 2 + 0.65) / Math.tan(cam.fov * Math.PI / 360) / Math.max(cam.aspect, 0.5)); e = [mx + 0.3, y(on) + 1.65, Math.min(on.z, other.z) - Math.min(7, q)]; l = [mx, y(on) + 1.12, mz]; }
+      else all();
+      e[1] = Math.max(e[1], ground(e[0], e[2]) + 0.5, height(e[0], e[2]) + 0.5);
+      if (shake > 0) { e[0] += Math.sin(t * 60) * shake * 0.08; e[1] += Math.cos(t * 53) * shake * 0.06; }
+      const k = cut ? 1 : 1 - Math.exp(-2.6 * dt); cut = false;
       eye = eye ? eye.map((v, i) => v + (e[i] - v) * k) : e; aim = aim ? aim.map((v, i) => v + (l[i] - v) * k) : l;
       cam.position.set(...eye); cam.lookAt(...aim);
     },

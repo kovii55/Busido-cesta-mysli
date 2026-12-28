@@ -4,8 +4,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 const mat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
 
+export const vc = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 // parts: [geometrie, barva, x, y, z, rx, ry, rz, sx, sy, sz]
-function merge(parts) {
+export function merge(parts) {
   const pos = [], nor = [], colr = [], c = new THREE.Color(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3();
   for (const [geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1] of parts) {
     const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, n = g.attributes.normal;
@@ -93,7 +94,6 @@ export function starMesh(s = 1) {
 
 export function makeFigure(look, { ink = false } = {}) {
   const root = new THREE.Group(), body = new THREE.Group(), skin = '#d8ab82', dark = '#1d1512', A = look.armor, L = look.lace;
-  const vc = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const gold = '#e3bd62', steel = '#aeb4b8', open = (rt, rb, h, from, len, n = 14) => new THREE.CylinderGeometry(rt, rb, h, n, 1, true, from, len);
   const parts = [[ball(0.19, 12), skin, 0, 1.53], [box(0.045, 0.02, 0.02), dark, -0.07, 1.545, 0.18], [box(0.045, 0.02, 0.02), dark, 0.07, 1.545, 0.18], [box(0.07, 0.012, 0.02), '#8a5a44', 0, 1.455, 0.175]];
   if (look.civil) parts.push([cyl(0.2, 0.3, 0.72, 10), A, 0, 1.02], [cyl(0.29, 0.38, 0.62, 10), A, 0, 0.4], [cyl(0.292, 0.3, 0.09, 10), L, 0, 0.78], [box(0.52, 0.13, 0.26), A, 0, 1.3], [box(0.035, 0.32, 0.02), L, -0.06, 1.22, 0.225, -0.12, 0, 0.35], [box(0.035, 0.32, 0.02), L, 0.06, 1.22, 0.225, -0.12, 0, -0.35]);

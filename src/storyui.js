@@ -1,5 +1,7 @@
 // Přehrání scénky: titulky, stopy a rozhodnutí v kartě, obraz řídí stage.js.
 import * as story from './story.js';
+import { directPrompt, readDirection } from './direct.js';
+import { setPatience } from './ai.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const LOOKS = 2; // kolik stop se stihne prohlédnout
@@ -7,7 +9,7 @@ export const LOOKS = 2; // kolik stop se stihne prohlédnout
 // deps: view, show(theme) připraví krajinu, withAI, aiOn(), battle(state), home()
 export function createStory({ view, show, withAI, aiOn, battle, home, redraw }) {
   let s = null, part = 'load', line = 0, why = '', chosen = null, seen = null, own = '', note = '', run = 0, busy = false;
-  const speak = () => { const l = s.scene.lines[line]; view.stage.look(l.who === 'vypravec' ? null : l.who); if (line === s.scene.lines.length - 1) view.stage.bow(s.scene.npcs[0]?.id); };
+  const speak = () => view.stage.beat(line, s.scene.lines[line].who);
   const left = () => s.scene.clues.map((_, i) => i).filter(i => !s.found.includes(i));
   function goto(p) {
     part = p; note = '';
@@ -17,6 +19,29 @@ export function createStory({ view, show, withAI, aiOn, battle, home, redraw }) 
     if (p === 'end' && s.scene.ending) { s.step = 'done'; s.ending = s.scene.ending; story.save(s); }
     redraw();
   }
+  // Scénku tvoří AI nadvakrát: scenárista napíše děj a repliky, režisér k nim kulisy, pohyb, gesta a kameru.
+  let making = null, step = '';
+  function make(state) {
+    return making ??= (async () => {
+      setPatience(70);
+      try {
+        step = 'Scenárista píše, co se stane…'; redraw();
+        const r = await withAI(story.scenePrompt(state), j => story.readScene(j, state), () => story.localScene(state), 0.95), reasons = [r.why].filter(Boolean);
+        const scene = story.readScene(r, state);
+        if (!r.why) { // vlastní scénka od AI dostane i vlastní režii
+          step = 'Režisér staví kulisy a rozestavuje herce…'; redraw();
+          const d = await withAI(directPrompt(scene), j => readDirection(j, scene, true), () => ({ spare: true }), 0.8);
+          if (d.spare) reasons.push('Děj napsala AI, režii hra.\n' + d.why); else { scene.dir = d; scene.directed = true; }
+        }
+        return { scene, why: reasons.join('\n\n') };
+      } finally { setPatience(25); making = null; }
+    })();
+  }
+  // po bitvě se další scénka chystá na pozadí, aby hráč nečekal
+  function prepare(state) {
+    if (!aiOn() || state.step !== 'scene' || state.scene) return;
+    make(state).then(({ scene, why: w }) => { const now = story.load(); if (now && now.step === 'scene' && now.node === state.node && !now.scene && !w) { now.scene = scene; now.found = []; story.save(now); } }).catch(() => {});
+  }
   async function open() {
     const mine = ++run;
     s = story.load() ?? story.fresh(); chosen = null; seen = null; own = ''; why = ''; busy = false;
@@ -24,9 +49,9 @@ export function createStory({ view, show, withAI, aiOn, battle, home, redraw }) 
     if (s.step === 'battle') { battle(s); return; }
     if (!s.scene) {
       part = 'load'; redraw();
-      const r = await withAI(story.scenePrompt(s), j => story.readScene(j, s), () => story.localScene(s), 0.7);
+      const r = await make(s);
       if (mine !== run) return;
-      why = r.why ?? ''; s.scene = story.readScene({ ...r, ending: r.ending }, s); s.found = [];
+      why = r.why; s.scene = r.scene; s.found = [];
       story.save(s);
     }
     show(s.scene.theme); view.playScene(view.sim(), s.scene);
@@ -51,19 +76,21 @@ export function createStory({ view, show, withAI, aiOn, battle, home, redraw }) 
     const S = s.scene;
     title.textContent = part === 'load' ? 'Příběh pokračuje…' : S.title;
     const skip = '<button class="shout" id="skip">⏭ Přeskočit rozhovor</button>';
-    if (part === 'load') { c.innerHTML = `<p class="small">${esc(story.heading(s))}. AI píše další scénku podle tvých rozhodnutí.</p><button class="shout" id="nowait">Nečekat, použít připravenou</button>`; return; }
+    if (part === 'load') { c.innerHTML = `<p class="small">${esc(story.heading(s))}. ${esc(step || 'AI připravuje další scénku.')}</p><button class="shout" id="nowait">Nečekat, použít připravenou</button>`; return; }
     if (part === 'talk') {
       const l = S.lines[line], name = story.nameOf(S, l.who);
       c.innerHTML = `<div class="say${name ? '' : ' tale'}">${name ? `<b>${esc(name)}</b>` : ''}<p>${esc(l.text)}</p></div><button class="seal" id="next">${line < S.lines.length - 1 ? 'Dál ▸' : S.decision ? 'Rozhlédnout se ▸' : 'Konec ▸'}</button>
-        <div class="chips two">${line ? '<button id="prev">◂ Zpět</button>' : ''}${S.lines.length - line > 2 ? skip.replace('shout', '') : ''}</div>${why ? `<details><summary class="small">Scénku napsala hra</summary><pre class="err">${esc(why)}</pre></details>` : ''}`;
+        <div class="chips two">${line ? '<button id="prev">◂ Zpět</button>' : aiOn() ? '<button id="redo">🎬 Vymyslet jinou scénku</button>' : ''}${S.lines.length - line > 2 ? skip.replace('shout', '') : ''}</div>${why ? `<details><summary class="small">Část scénky připravila hra</summary><pre class="err">${esc(why)}</pre></details>` : ''}`;
       c.querySelector('#next').onclick = () => { if (line < S.lines.length - 1) { line++; speak(); redraw(); } else goto(S.decision ? 'clues' : 'end'); };
       const p = c.querySelector('#prev'), k = c.querySelector('#skip');
+      const again = c.querySelector('#redo');
+      if (again) again.onclick = () => { s.scene = null; s.found = []; story.save(s); view.endScene(); open(); };
       if (p) p.onclick = () => { line--; speak(); redraw(); };
       if (k) k.onclick = () => { view.stage.skip(); goto(S.decision ? 'clues' : 'end'); };
     } else if (part === 'clues') {
       const rest = LOOKS - s.found.length;
       c.innerHTML = seen !== null ? `<div class="say"><b>${esc(S.clues[seen].name)}</b><p>${esc(S.clues[seen].text)}</p></div><button class="seal" id="ok">Zapamatovat ▸</button>`
-        : `<p>Než se rozhodneš, stihneš si prohlédnout ${rest === 1 ? 'ještě jednu věc' : `${rest} věci ze ${S.clues.length}`}. Co najdeš, využiješ v bitvě.</p>${left().map(i => `<button class="opt" data-clue="${i}">🔍 ${esc(S.clues[i].name)}</button>`).join('')}<button class="shout" id="enough">Stačí, rozhodnout se ▸</button>`;
+        : `<p>Než se rozhodneš, stihneš si prohlédnout ${rest === 1 ? 'ještě jednu věc' : S.clues.length > 2 ? `${rest} věci ze ${S.clues.length}` : 'obě věci'}. Co najdeš, využiješ v bitvě.</p>${left().map(i => `<button class="opt" data-clue="${i}">🔍 ${esc(S.clues[i].name)}</button>`).join('')}<button class="shout" id="enough">Stačí, rozhodnout se ▸</button>`;
       c.querySelectorAll('[data-clue]').forEach(b => b.onclick = () => { seen = +b.dataset.clue; s.found.push(seen); story.save(s); view.stage.inspect(seen); redraw(); });
       const ok = c.querySelector('#ok'), en = c.querySelector('#enough');
       if (ok) ok.onclick = () => { seen = null; goto('clues'); };
@@ -85,5 +112,5 @@ export function createStory({ view, show, withAI, aiOn, battle, home, redraw }) 
       c.querySelector('#done').onclick = home;
     }
   }
-  return { open, render, stop() { run++; view.endScene(); }, get part() { return part; } };
+  return { open, prepare, render, get preparing() { return !!making; }, stop() { run++; view.endScene(); }, get part() { return part; } };
 }

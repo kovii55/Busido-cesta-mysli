@@ -267,6 +267,7 @@ export function createView(canvas, labelLayer) {
     else sun.castShadow = false;
   }
 
+  const alarms = {};
   const v3 = new THREE.Vector3(), stage = createStage({ scene, pose });
   function frame(sim, dt, briefing = false, planning = null, area = null, ovals = null) {
     lastSim = sim;
@@ -392,6 +393,16 @@ export function createView(canvas, labelLayer) {
       p.el.style.display = show ? '' : 'none';
       if (show) p.el.style.transform = `translate3d(${((v3.x + 1) / 2 * W).toFixed(2)}px,${((1 - v3.y) / 2 * H).toFixed(2)}px,0) translate(-50%,-100%)`;
     }
+    // vykřičníky nad nahlášenými porosty
+    const flagged = act || lobby ? [] : [...Object.keys(sim.suspects).filter(id => !sim.suspects[id].empty), ...(area?.marks ?? [])];
+    for (const id of new Set([...Object.keys(alarms), ...flagged])) {
+      if (!flagged.includes(id)) { alarms[id].remove(); delete alarms[id]; continue; }
+      const f = sim.world.features.find(q => q.id === id), el = alarms[id] ??= Object.assign(document.createElement('div'), { className: 'label alarm', textContent: '❗' });
+      if (!el.isConnected) labelLayer.append(el);
+      v3.set(f.x, h(f.x, f.z) + (f.kind === 'bamboo' ? 3.6 : 1.9), f.z).project(camera);
+      el.style.display = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1 ? '' : 'none';
+      el.style.transform = `translate3d(${((v3.x + 1) / 2 * W).toFixed(1)}px,${((1 - v3.y) / 2 * H).toFixed(1)}px,0) translate(-50%,-100%)`;
+    }
     drawOvals(sim, lobby ? [] : ovals ?? liveOvals(sim), map);
     if (act) stage.tick(dt);
     // střely, kouř, seky
@@ -479,6 +490,7 @@ export function createView(canvas, labelLayer) {
   function playScene(sim, spec) {
     stage.set(spec, { h: sim.world.height, hero: heroLook, lights: { hemi, sun } });
     const m = stage.mood; cam.mode = 'scene';
+    scenery.fall.visible = false; // počasí si vede scénka sama
     scenery.far.traverse(o => o.material?.color.lerp(col(m.sky), { mlha: 1, noc: 1 }[spec.mood] ?? 0.6)); // obzor se ztrácí v oparu
     scene.background = col(m.sky); scene.fog.color.set(m.sky); scene.fog.near = m.near; scene.fog.far = m.far;
     hemi.color.set(m.hemi[0]); hemi.intensity = m.hemi[1]; sun.color.set(m.sun[0]); sun.intensity = m.sun[1];

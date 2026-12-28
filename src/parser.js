@@ -44,9 +44,29 @@ export function parseOrder(text, sim, only = null) {
 
   const form = parseFormation(t.replace(PEACE, ' '), living, spear);
   const quiet = new Set(), byName = new Set();
+  // „pozor, v levém keři u nepřítele někdo je“ = hlášení, ne rozkaz ke schování
+  const suspects = [], BUSH = /\bker\b|kere|keri|krov|porost|zarost|bambus|\bhaj(e|i|em|ku)?\b|\btrav|rakos/;
+  const reported = c => BUSH.test(c) && !/(schovej|schovat|skryj|ukryj|nalic|udelej|priprav|cekej|bodej|bodni|jdi|jdete|bezte|vlez)/.test(c) && /(pozor|nepritel|nekdo|\bje tam|lecka|leck[uy]|ciha|skryv|schovav|schovan|podezr|sedi)/.test(c);
+  function bushIn(c) {
+    const exact = sim.world.features.filter(f => f.type === 'bush' && c.includes(norm(f.name))).sort((a, b) => b.name.length - a.name.length)[0];
+    if (exact) return exact; // celé jméno místa má přednost
+    let place = findPlace(c, sim.world, { x: 0, z: 0 }), list = sim.world.features.filter(f => f.type === 'bush');
+    if (!place && /porost|zarost|krov/.test(c)) place = findPlace(c.replace(/porost\w*|zarost\w*|krov\w*/, 'keri'), sim.world, { x: 0, z: 0 });
+    if (!place) return null;
+    if (place.types[0] !== 'bush') return null;
+    if (place.kind) list = list.filter(f => f.kind === place.kind);
+    else if ((place.q.left || place.q.right || place.q.middle) && list.some(f => f.kind === 'bush')) list = list.filter(f => f.kind === 'bush');
+    const side = place.q.far ? 'north' : place.q.near ? 'south' : /\b(uprostred|ve? stredu)\b/.test(c) && !place.q.left && !place.q.right ? 'middle' : null;
+    if (side && list.some(f => f.side === side)) list = list.filter(f => f.side === side);
+    list.sort((a, b) => a.x - b.x);
+    return (place.q.left ? list[0] : place.q.right ? list.at(-1) : place.q.middle ? [...list].sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0] : [...list].sort((a, b) => Math.hypot(a.x - sim.byId[living[0]].x, a.z - sim.byId[living[0]].z) - Math.hypot(b.x - sim.byId[living[0]].x, b.z - sim.byId[living[0]].z))[0]) ?? null;
+  }
+  const shots = /strilej|strelej|vystrel(te|i)?\b|vypal|strel(te|it)?\b/;
   // „oddíl B ať jde za oddílem A šest metrů“: následování, ne formace
   const FOLLOW = /\bza (?:oddil\w*|skupin\w*|druzstv\w*) ([abc])\b/;
-  for (let c of clauses) {
+  for (let c of clauses.flatMap((x, i) => /\b\d$/.test(clauses[i - 1] ?? '') && /^zleva/.test(x) ? [] : /\b\d$/.test(x) && /^zleva/.test(clauses[i + 1] ?? '') ? [`${x}. ${clauses[i + 1]}`] : [x])) { // „2. zleva“ není konec věty
+    const tip = !shots.test(c) && reported(c) ? bushIn(c) : null;
+    if (tip) { suspects.push(tip.id); if (!/utoc|zautoc|napad|znic|zabi/.test(c)) continue; c = c.replace(BUSH, ' ').replace(/\bkeri?\b|\bkere\b/g, ' '); push(only ? [only] : living, { type: 'move_to', feature: tip.id }); }
     const chase = !only && FOLLOW.exec(c);
     if (chase) {
       const ahead = SQUADS.indexOf(chase[1].toUpperCase()), before = c.slice(0, chase.index), own = SQUAD_RE.findIndex(re => re.test(before));
@@ -74,6 +94,11 @@ export function parseOrder(text, sim, only = null) {
     if (!subj.length) continue;
     const touch = () => subj.forEach(id => mentioned.add(id));
     if (calm) { subj.forEach(id => quiet.add(id)); touch(); }
+    if (shots.test(c) && !calm && BUSH.test(c)) { // „střelci ať vystřelí do pravého keře“
+      const f = bushIn(c), who = subj.filter(id => WEAPONS[sim.byId[id].weapon].ranged);
+      if (f && who.length) { suspects.push(f.id); push(who, { type: 'fire_at', feature: f.id }); who.forEach(id => { mentioned.add(id); byName.add(id); }); continue; }
+      if (f) notes.push('Nikdo z vybraných nemá střelnou zbraň.');
+    }
 
     const ref = sim.byId[subj[0]];
     const place = findPlace(c, sim.world, ref);
@@ -150,10 +175,10 @@ export function parseOrder(text, sim, only = null) {
     if (!u.steps.some(s => s.peace)) { delete units[id]; ask.push(id); }
   }
   // formace vyslovená u pochodu bez boje platí jen pro tu cestu
-  if (quiet.size && form && form !== 'none') return { summary: 'Offline výklad rozkazu', units, notes, formation: null, march: form, quiet: [...quiet], ask };
+  if (quiet.size && form && form !== 'none') return { summary: 'Offline výklad rozkazu', units, notes, formation: null, march: form, quiet: [...quiet], ask, suspects };
   const skip = /\b(preskoc\w*|necekej\w*|(ne|pre)cekat|prestan\w* cekat|uz neceke\w*)\b/.test(t);
-  if (!form && !Object.keys(units).length && !ask.length && !skip && !squads) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
-  return { summary: 'Offline výklad rozkazu', units, notes, formation: form, quiet: [...quiet], ask, squads, skip,
+  if (!form && !Object.keys(units).length && !ask.length && !skip && !squads && !suspects.length) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
+  return { summary: 'Offline výklad rozkazu', units, notes, formation: form, quiet: [...quiet], ask, squads, skip, suspects,
     // „a potom ještě…“ navazuje, „místo toho“ začíná znovu
     append: /^\W*(a |pak|potom|jeste|nakonec|pote|az )/.test(t) && !/misto toho/.test(t),
     solo: !form && byName.size < living.length ? [...byName] : [] };

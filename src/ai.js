@@ -36,7 +36,7 @@ export function snapshot(sim, inputType) {
 const FORMAT = `{"summary":"krátce česky, jak jsi rozkaz pochopil",
  "units":{"velitel":{"steps":[KROK,...],"reactions":[REAKCE,...]},"hattori":{...},"takeda":{...}},
  "formation":{"shape":"TVAR","order":["první","druhý","třetí"],"spacing":1.7},
- "march":{"shape":"...","order":[...],"spacing":1.7}, "solo":["id"], "tail":{"ids":["id"],"gap":3},
+ "march":{"shape":"...","order":[...],"spacing":1.7}, "suspects":["id porostu"], "solo":["id"], "tail":{"ids":["id"],"gap":3},
  "logicScore":0-100,"logicReason":"jedna krátká věta","memoryScore":0-100,"memoryReason":"jedna krátká věta"}`;
 
 const RULES = `ZÁKLAD
@@ -44,7 +44,7 @@ const RULES = `ZÁKLAD
 - Do "units" dej jen toho, koho se rozkaz týká. Ostatní vynech, pokračují podle standingSteps. Stejné kroky pro víc lidí napiš jednou: "hattori,takeda":{...} nebo "all":{...}.
 - "steps" je vždy CELÝ nový seznam. Rozkaz obvykle navazuje na dřívější: co hráč nezměnil (standingSteps), v seznamu nech, doplněné přidej na správné místo, vypuštěné ("už nečekejte", "přeskočte to", "místo toho") vyřaď. Úplně nový rozkaz staré kroky nahradí.
 - "já" = velitel, "my dva" = zbylí dva, "všichni" = celý tým.
-- Klíče formation, march, solo, tail, reactions uveď jen tehdy, když je rozkaz potřebuje.
+- Klíče formation, march, solo, tail, reactions, suspects uveď jen tehdy, když je rozkaz potřebuje.
 - Kroky se plní po pořadě a žádný se nepřeskočí. Útok jako poslední krok trvá, dokud stojí nějaký nepřítel.
 - Role podle zbraně ("ten s kopím", "střelec", "ten se štítem") čti z units.weapon a role v SITUACI, ne ze jména.
 KROK {"type":T,"feature":id,"point":{"x":0,"z":0},"side":"left|right|south|north","target":"shooter|nearest|weakest|id nepřítele","ally":id,"cross":true,"peace":true,"until":{"event":E,"value":číslo},"label":"krátce česky"} – vyplň jen potřebné.
@@ -53,16 +53,17 @@ E: ${EVENTS.join(', ')}
 - take_cover = za balvan (stranu odvrácenou od střelce najde hra). hide_in_bush + ambush_in_bush = léčka: bodá z keře a nevychází z něj.
 - "až X vystřelí / až nabíjí / až budou všichni na místě" = wait_until s enemy_fires / target_reloading / all_allies_in_position a teprve potom další krok.
 - Obchvat = flank se side left/right (a feature mostu, jde-li přes něj), potom engage. "zaútoč na místo" = move_to tam a potom engage.
+- Řekne-li hráč, že v některém porostu (type bush) je nebo číhá nepřítel, dej id porostu do "suspects" a nikoho tam kvůli tomu neposílej. "Vystřel do keře" = krok fire_at s feature toho porostu, jen střelci.
 - "braň / drž místo" = move_to feature, potom hold_position. "přes most/brod" = move_to s "cross":true.
 REAKCE {"when":{"event":E,"value":číslo},"do":KROK} – jednorázová odpověď na událost, potom se bojovník vrátí k plánu. Příklad: "když vystřelí, zvedni štít" = {"when":{"event":"enemy_fires"},"do":{"type":"shield_wall"}}.
 FORMACE
-- TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== 'custom').map(([k, v]) => `${k} = ${v.name} (aspoň ${v.min}; ${v.info})`).join(' ')} wedge = i "trojúhelník". spacing 1.2 až 4 m.
+- TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== 'custom').map(([k, v]) => `${k} = ${v.name} (aspoň ${v.min}; ${v.info})`).join(' ')} wedge = i "trojúhelník". spacing 0.7 (úplně těsně) až 4 m.
 - Pořadí v "order" ber doslova z rozkazu ("Takeda první, Hattori druhý"). Pohyb a útok dej JEN prvnímu, ostatní jdou s ním sami.
 - Formace platí i v dalších kolech. "v této formaci" nebo beze zmínky = klíč formation vynech. Jen jiné rozestupy = {"spacing":číslo}. Zrušení = "formation":"none".
 - Z formace člen odejde jen krokem detach_from_formation ("oddělte se") nebo zrušením. Jiný vlastní úkol člena je odbočka, po ní se vrátí.
 - Rozkaz jen jednomu jmenovanému, i vedoucímu = přidej "solo":["id"]; formace na vedoucího počká. Rozkaz celé formaci dej prvnímu bez "solo".
 - "Hattori ať jde za formací" (není její součástí) = "tail":{"ids":["hattori"],"gap":metry 2 až 10}.
-- "oddíl B ať jde za oddílem A, 6 metrů" nebo "Hattori ať jde za Takedou" (není to formace) = krok {"type":"follow_group","who":"A" nebo "takeda","gap":metry 2 až 12} tomu, kdo jde vzadu (u formace jejímu prvnímu). Je to další krok seznamu, předchozí kroky nech.
+- "oddíl B ať jde za oddílem A, X metrů" nebo "Hattori ať jde za Takedou" (není to formace) = krok {"type":"follow_group","who":"A" nebo "takeda","gap":metry 2 až 12} tomu, kdo jde vzadu (u formace jejímu prvnímu). Je to další krok seznamu, předchozí kroky nech.
 - Kroky form_up a break_up ve standingSteps jsou už domluvené společné kroky, neopisuj je; hra je zachová.
 BEZ BOJE
 - "bez boje", "neútočte", "utečte" = krokům pohybu dej "peace":true a nepoužij engage ani aim_and_fire. Formace jen pro tu cestu patří do "march"; po příchodu se obnoví původní.
@@ -148,16 +149,18 @@ export const parseJson = extractAndRepairJson;
 // --- volání ---
 const running = new Set(); // právě běžící dotazy, aby šly zrušit
 export function cancelAI() { for (const c of running) c.abort('cancel'); }
+let patience = 25000; // dlouhé scénky potřebují víc času
+export const setPatience = s => { patience = s * 1000; };
 async function post(url, body, headers = {}) {
   let res, text;
-  const c = new AbortController(), timer = setTimeout(() => c.abort('timeout'), 25000);
+  const c = new AbortController(), timer = setTimeout(() => c.abort('timeout'), patience);
   running.add(c);
   try {
     res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: c.signal });
     text = await res.text();
   } catch (e) {
     const why = c.signal.aborted ? c.signal.reason : null;
-    throw Object.assign(new Error(why === 'cancel' ? 'Zrušeno.' : why === 'timeout' ? 'Model neodpověděl do 25 s.' : `Síťová chyba (fetch): ${e.message}`), { transient: !why, cancelled: why === 'cancel' });
+    throw Object.assign(new Error(why === 'cancel' ? 'Zrušeno.' : why === 'timeout' ? 'Model neodpověděl včas.' : `Síťová chyba (fetch): ${e.message}`), { transient: !why, cancelled: why === 'cancel' });
   } finally { clearTimeout(timer); running.delete(c); }
   if (!res.ok) {
     let msg = text;
