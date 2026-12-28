@@ -1,0 +1,43 @@
+// Čtení formací z textu: kdo, jaký tvar, kdo vede
+import { makeWorld } from '../src/terrain.js';
+import { makeSim, applyPlan, formationIn, WEAPONS } from '../src/sim.js';
+import { validatePlan, ALLIES } from '../src/plan.js';
+import { parseOrder } from '../src/parser.js';
+import { SQUADS } from '../src/formations.js';
+import * as P from '../src/planner.js';
+import { formGap, fixForms } from '../src/understand.js';
+const fail = {}, bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] < 9) console.log(k, ...x); };
+const W = ['katana', 'jumi', 'jari', 'tate', 'odaci', 'naginata', 'teppo', 'katana', 'nagae', 'jumi'];
+const fresh = size => { const s = makeSim(makeWorld(5, { size })); ALLIES.forEach((id, i) => s.byId[id].weapon = W[i]); return s; };
+export const CASES = [ // [velikost, text, { tvar: 'pořadí nebo množina' }], „!“ = přesné pořadí
+  [10, 'Kiso, Mori a Asano udělají klín, Kiso první.', { wedge: '!kiso,mori,asano' }],
+  [10, 'Takeda, Sanada a Kiso do klínu, Sanada v čele, a zaútočte zprava. Já s Hattorim v zástupu za balvany.', { wedge: '!sanada,takeda,kiso', column: 'velitel,hattori' }],
+  [10, 'Uesugi jde na most a ostatní utvoří kruh.', { circle: 'velitel,hattori,takeda,sanada,kiso,mori,asano,nagao,ikeda' }],
+  [10, 'Utvořte klín: Nagao, Ikeda, Mori.', { wedge: '!nagao,ikeda,mori' }],
+  [10, 'Střelci se seřadí do řady, kopiníci do čtverce.', { line: 'hattori,uesugi?', block: 'takeda,uesugi,nagao' }],
+  [10, 'Všichni kromě Takedy a Sanady udělejte jeřábí křídla.', { crane: 'velitel,hattori,kiso,uesugi,mori,asano,nagao,ikeda' }],
+  [5, 'Takeda povede klín z Hattoriho a Sanady, Kiso zůstane.', { wedge: '!takeda,hattori,sanada' }],
+  [5, 'Hattori a Kiso za sebou, Kiso první, Velitel, Takeda a Sanada vedle sebe.', { column: '!kiso,hattori', line: 'velitel,takeda,sanada' }],
+  [3, 'Seřaďte se za sebou, Takeda první, Hattori druhý a já třetí.', { column: '!takeda,hattori,velitel' }],
+  [5, 'Udělejte klín, Takeda první, a jděte na kopec.', { wedge: 'takeda,velitel,hattori,sanada,kiso' }],
+  [10, 'Mori, Asano, Nagao a Ikeda ať se seřadí do rybích šupin s rozestupy 2 metry a jdou k bráně.', { scales: 'mori,asano,nagao,ikeda' }],
+  [5, 'Velitel s Takedou a Sanadou utvoří šíp, Hattori ať vystřelí do keře.', { wedge: 'velitel,takeda,sanada' }],
+];
+for (const [size, text, want] of CASES) {
+  const sim = fresh(size), l = parseOrder(text, sim), p = validatePlan(l, sim.world), d = P.newDraft(); if (l.solo.length) p.solo = l.solo;
+  if (want.line === 'hattori,uesugi?') want.line = ALLIES.filter(id => WEAPONS[sim.byId[id].weapon].ranged).join();
+  P.mergePlan(sim, d, p, {}); applyPlan(sim, validatePlan(P.buildPlan(d), sim.world));
+  const got = Object.fromEntries(SQUADS.map((_, k) => formationIn(sim, k)).filter(Boolean).map(f => [f.shape, f]));
+  for (const [shape, who] of Object.entries(want)) {
+    const g = got[shape]?.order, exact = who[0] === '!', ids = who.replace('!', '').split(',');
+    if (!g || (exact ? g.join() !== ids.join() : [...g].sort().join() !== [...ids].sort().join())) bad('forma', text, shape, g?.join(), 'čekal', who);
+  }
+  if (Object.keys(got).length !== Object.keys(want).length) bad('pocet', text, Object.values(got).map(f => f.shape + ':' + f.order));
+  if (/2 metry/.test(text) && got.scales?.spacing !== 2) bad('rozestup', got.scales?.spacing);
+  // odpověď AI se špatnou sestavou se pozná, správná projde
+  const s2 = fresh(size), l2 = parseOrder(text, s2), d2 = P.newDraft();
+  if (!formGap(l2.lines, validatePlan({ units: {}, formations: [{ shape: 'block', order: ['velitel', 'hattori'] }] }, s2.world), s2, d2)) bad('nepoznal', text);
+  const ok = validatePlan({ units: {}, formations: Object.entries(want).map(([shape, who]) => ({ shape, order: who.replace('!', '').split(',').reverse(), spacing: 3.5 })) }, s2.world), gap = formGap(l2.lines, ok, s2, d2);
+  if (gap) bad('zbytecna-vytka', text, gap);
+}
+console.log('Selhání:', fail);

@@ -2,11 +2,12 @@
 import { makeWorld } from './terrain.js';
 import { makeSim, step, applyPlan, setWeapon, applyEffect, anon, formationIn, WEAPONS } from './sim.js';
 import * as memory from './memory.js';
-import { parseOrder, parseFormation, norm } from './parser.js';
+import { parseOrder, norm } from './parser.js';
+import { understand, tryOrder } from './understand.js';
 import * as planner from './planner.js';
 import { validatePlan, ALLIES, NAMES, COLORS } from './plan.js';
 import { SHAPES } from './formations.js';
-import { loadSettings, saveSettings, callTacticalAI, cancelAI, buildPrompt } from './ai.js';
+import { loadSettings, saveSettings, callTacticalAI, cancelAI } from './ai.js';
 import { createView } from './render.js';
 import { openFormation } from './formwin.js';
 import { createMenu, campOf } from './menu.js';
@@ -20,7 +21,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '2.2', SHOUTS = { 3: 3, 5: 4, 10: 5 };
+const SEG = 5, VERSION = '2.3', SHOUTS = { 3: 3, 5: 4, 10: 5 };
 
 // --- začátek bitvy ---
 async function newBattle(size = store.lastMode(), seed = Math.floor(Math.random() * 1e9), from = null) {
@@ -185,39 +186,7 @@ view.onTap = (x, y) => {
   refreshPlan();
 };
 
-// Text → plán: AI, a když není nebo selže, offline čeština
-async function interpret(text) {
-  const s = loadSettings(), only = solo() ? commander() : null, first = phase === 'order', d = drafts.plan;
-  const local = parseOrder(text, sim, only), usable = p => Object.keys(p.units).length || p.formation || p.tail || p.squads || p.per || p.suspects?.length;
-  let plan = null, raw, source = 'offline parser', note = [], byAI = false;
-  if (s.provider !== 'offline') {
-    try {
-      const soFar = planner.isEmpty(d) ? null : { units: d.units, formation: planner.formationOf(sim, d), popis: planner.describeAll(sim, d) };
-      const res = await callTacticalAI(s, buildPrompt(sim, text, first ? 'initial_team_order' : only ? 'commander_only' : 'team_order', only, soFar), json => {
-        if (!usable(justFor(validatePlan(json, sim.world), only)) && !local.skip) throw new Error('Plán je prázdný: v "units" chybí kroky nebo mají neznámé "type".');
-      });
-      plan = justFor(validatePlan(res.json, sim.world), only); raw = res.raw; byAI = !!usable(plan);
-      source = `${res.model}, ${res.ms} ms`; note = res.errors;
-    } catch (e) { note = ['AI selhala, použit offline parser.', e.message]; }
-  }
-  if (!byAI) { plan = validatePlan(local, sim.world); note.push(...local.notes); }
-  else for (const id of local.quiet) { // „bez boje“ hlídáme i po AI
-    const u = plan.units[id];
-    if (!u || u.steps.some(q => q.peace)) continue;
-    u.steps = u.steps.filter(q => !['engage', 'aim_and_fire', 'ambush_in_bush'].includes(q.type)).map(q => ['move_to', 'retreat_to', 'take_cover', 'hide_in_bush', 'flank'].includes(q.type) ? { ...q, peace: true } : q);
-  }
-  plan.suspects = [...new Set([...(plan.suspects ?? []), ...local.suspects])];
-  if (only) plan.solo = [only]; else if (local.solo.length) plan.solo = local.solo;
-  // pořadí, které hráč výslovně napsal („druhý“, „třetí“), má přednost před tím, co odhadne AI
-  const living = ALLIES.filter(id => sim.byId[id].hp > 0), spear = living.find(id => ['jari', 'naginata', 'nagae'].includes(sim.byId[id].weapon));
-  const said = only || plan.per ? null : parseFormation(norm(text), living, spear);
-  if (said && said !== 'none' && said.explicit && plan.formation !== 'none') {
-    const key = local.quiet.length ? 'march' : 'formation';
-    plan[key] = { shape: said.shapeGiven ? said.shape : plan[key]?.shape ?? said.shape, order: said.order, spacing: said.spacing ?? plan[key]?.spacing };
-    if (key === 'march') plan.formation = null;
-  }
-  return { plan, local, byAI, note, source, raw, ok: !!usable(plan) || local.skip || local.ask.length > 0 };
-}
+const interpret = text => understand({ sim, d: drafts.plan, text, only: solo() ? commander() : null, first: phase === 'order' });
 
 // Přidá napsaný text do společného plánu. Vrací true, když se povedlo a je co potvrdit.
 async function addText() {
@@ -286,10 +255,6 @@ function logOrder(text) {
   sim.orders.push(text);
   (sim.orderLog ??= []).push({ seg: segment, kind: solo() ? 'jen sám sobě' : 'celému týmu', text, logic: drafts.logic?.at(-1) });
   if (phase === 'pause' && kind === 'team' && !paid) { shouts--; paid = true; }
-}
-function justFor(plan, only) {
-  if (!only) return plan;
-  return { ...plan, units: plan.units[only] ? { [only]: plan.units[only] } : {}, formation: null, march: undefined, tail: undefined, squads: undefined, per: undefined };
 }
 function startPause() {
   phase = 'pause'; segment++; paid = false; stash = {}; sim.seg = segment;
@@ -525,6 +490,7 @@ function loop(now) {
     { marks: phase === 'order' || phase === 'pause' ? drafts.plan.marks : [], top: phase === 'story' ? 0 : $('hud').offsetHeight, bottom: $('card').getBoundingClientRect().top }, ovals());
   quizDrawn = quizOn; // při otázce obraz stojí (a je zamlžený)
 }
+window.busido = { zkus: (text, o) => tryOrder(sim.world, text, o) };
 // #mapa=123 otevře konkrétní bojiště, #mapa=123&tym=10 i s velikostí týmu
 const seed = +(/mapa=(\d+)/.exec(location.hash)?.[1] ?? 0), size = +(/tym=(\d+)/.exec(location.hash)?.[1] ?? 0);
 if (seed) newBattle([3, 5, 10].includes(size) ? size : 3, seed); else { phase = 'menu'; menu.show('home'); }

@@ -2,7 +2,7 @@
 import { SHAPES, layout } from './formations.js';
 import { NAMES, COLORS } from './plan.js';
 import { WEAPONS } from './sim.js';
-import { formationOf, setFormation } from './planner.js';
+import { selFormation, setFormation, snap } from './planner.js';
 
 const FRONT = ['tate', 'kanabo', 'odaci', 'katana', 'kusarigama', 'jari', 'naginata', 'nagae', 'wakizasi', 'suriken', 'jumi', 'teppo'];
 
@@ -20,7 +20,7 @@ function bodyTop(id, weapon) {
 
 // V okně jsou vždy jen právě označení bojovníci
 export function openFormation(sim, d, body, done) {
-  const mates = d.sel.filter(id => sim.byId[id].hp > 0), f = formationOf(sim, d), whole = !!f && mates.length === f.order.length && mates.every(id => f.order.includes(id));
+  const mates = d.sel.filter(id => sim.byId[id].hp > 0), f = selFormation(sim, d), whole = !!f && mates.length === f.order.length && mates.every(id => f.order.includes(id));
   const s = { shape: f?.shape ?? 'wedge', order: whole ? [...f.order] : [...mates], spacing: f?.spacing ?? 1.7, slots: whole ? f.slots : undefined, pick: null };
   if (s.shape === 'custom' && !s.slots) s.shape = 'wedge';
   const W = 320, H = 300;
@@ -61,6 +61,7 @@ export function openFormation(sim, d, body, done) {
       if (a === 'lead') s.order = [s.pick, ...s.order.filter(id => id !== s.pick)];
       if (a === 'sort') { const w = id => FRONT.indexOf(sim.byId[id].weapon); s.order.sort((x, y) => w(x) - w(y)); if (s.shape === 'custom') s.shape = 'wedge'; }
       if (a !== 'ok') return draw();
+      snap(d);
       const later = setFormation(sim, d, { shape: s.shape, order: [...s.order], spacing: +s.spacing.toFixed(1), slots: s.shape === 'custom' ? s.slots : undefined });
       d.sel = [...s.order]; d.used = false;
       d.msg = `Formace ${SHAPES[s.shape].name} (${s.order.length})${later ? ' vznikne, až dodělají, co mají teď' : ''}. Teď ťukni, kam má jít.`;

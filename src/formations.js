@@ -11,7 +11,10 @@ export const SHAPES = {
   double: { name: 'dvojstup', icon: '⁞⁞', min: 4, info: 'Dva zástupy vedle sebe. Rychlý přesun.' },
   custom: { name: 'vlastní', icon: '✎', min: 2, info: 'Tvar, který sis poskládal v okně formace.' },
 };
-export const SQUADS = ['A', 'B', 'C'];
+// Oddílů je vždycky dost: každá formace má svůj a ostatní zůstávají volné
+export const SQUADS = [...'ABCDEFGHIJKLMNOPQRSTUVWX'];
+const TINTS = ['#f0d9a0', '#8fd3c4', '#f0a0b6', '#a9c4f5', '#cbe08a', '#e9b06a', '#cfa8ea'];
+export const squadColor = k => TINTS[(k ?? 0) % TINTS.length];
 export const shapeName = f => SHAPES[f.shape]?.name ?? f.shape;
 export const leadsFirst = shape => ['wedge', 'arrow', 'scales'].includes(shape);
 

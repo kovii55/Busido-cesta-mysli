@@ -12,7 +12,7 @@ const go = (sim, sec) => { for (let t = 0; t < sec; t += 0.05) { sim.units.forEa
 const types = (sim, id) => sim.byId[id].queue.slice(sim.byId[id].step).map(s => s.type).join();
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const say = (sim, d, t) => { const l = parseOrder(t, sim, d.cmd), p = validatePlan(l, sim.world); if (l.solo.length) p.solo = l.solo; P.mergePlan(sim, d, p, { append: id => l.append || !!d.units[id] }); };
-const N = 40;
+const N = +process.env.N || 40;
 for (let seed = 1; seed <= N; seed++) {
   // 1) rozdělaná práce, potom formace
   let sim = makeSim(makeWorld(seed)), d = P.newDraft();
@@ -47,7 +47,7 @@ for (let seed = 1; seed <= N; seed++) {
   commit(sim, d); if (types(sim, 'hattori') !== 'move_to,follow_group') bad('nasledovani', types(sim, 'hattori'));
   go(sim, 60); const gap = far(sim.byId.hattori, sim.byId.takeda); if (gap < 3 || gap > 6.5) bad('odstup', seed, gap.toFixed(1), sim.byId.hattori.status);
 }
-for (let seed = 1; seed <= 25; seed++) { // oddíl B za oddílem A
+for (let seed = 1; seed <= Math.min(25, N); seed++) { // oddíl B za oddílem A
   const sim = makeSim(makeWorld(seed, { size: 10 })); let d = P.newDraft();
   for (const id of ['kiso', 'mori', 'asano', 'ikeda']) P.toggle(sim, d, id);
   P.action(sim, d, 'move:1'); P.action(sim, d, 'column'); P.action(sim, d, 'follow'); P.action(sim, d, 'behind:0'); P.action(sim, d, 'followmore'); P.action(sim, d, 'followmore'); P.cardHtml(sim, d, true); P.action(sim, d, 'followok');

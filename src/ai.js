@@ -1,6 +1,6 @@
 // Tenká vrstva pro AI. Klíč je jen v localStorage, nikdy v kódu.
 import { ACTIONS, EVENTS, ALLIES, NAMES } from './plan.js';
-import { WEAPONS, markNo, anon, formationIn, awayIn, membersOf } from './sim.js';
+import { WEAPONS, markNo, anon, formationIn, membersOf } from './sim.js';
 import { SHAPES, SQUADS } from './formations.js';
 
 const KEY = 'busido.ai', GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -9,20 +9,22 @@ export function loadSettings() { try { return { ...defaults, ...JSON.parse(local
 export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
 
 // --- situace pro AI: jen to, co ví hráč; skrytého nepřítele si dohledá hra sama ---
-export function snapshot(sim, inputType) {
+export function snapshot(sim, inputType, groups = null) {
   const r = v => +v.toFixed(1);
-  const form = k => { const f = formationIn(sim, k); return f ? { shape: f.shape, order: f.order, spacing: f.spacing, onlyForThisMarch: !!f.temp, leaderAway: awayIn(sim, k) === f.order[0] } : null; };
+  const form = k => { const f = formationIn(sim, k); return f ? { shape: f.shape, order: f.order, spacing: f.spacing } : null; };
   const used = SQUADS.map((_, k) => k).filter(k => membersOf(sim, k).some(id => sim.byId[id].hp > 0));
-  const standing = u => u.queue.slice(u.step).map(({ type, feature, point, side, target, until, peace, tail, who, gap }) => ({ type, feature, point, side, target, until, peace, tail, who, gap }));
+  // vnitřní značky (znamení, odchod, návrat) AI nepotřebuje
+  const standing = u => u.queue.slice(u.step).filter(s => !['formation_follow', 'signal', 'leave', 'away'].includes(s.type) && !s.rejoin).map(s => s.type === 'form_up' ? { type: 'form_up', shape: s.f.shape, order: s.f.order } : s.type === 'break_up' ? { type: 'break_up' } : strip(s));
+  const strip = ({ type, feature, point, side, target, until, peace, tail, who, gap }) => ({ type, feature, point, side, target, until, peace, tail, who: who?.squad !== undefined ? SQUADS[who.squad] : who?.unit, gap });
   return {
     inputType,
     features: sim.world.features.map(({ id, name, type, side, x, z, radius }) => ({ id, name, type, side, x, z, radius })),
     units: sim.units.filter(u => u.team === 'ally' && u.hp > 0).map(u => {
       const w = WEAPONS[u.weapon];
-      return { id: u.id, weapon: u.weapon, weaponName: w.name, ...(used.length > 1 ? { squad: SQUADS[u.squad] } : {}), role: w.ranged ? 'střelec' : ['jari', 'naginata', 'nagae'].includes(u.weapon) ? 'kopiník' : u.weapon === 'tate' ? 'štít' : 'boj nablízko',
+      return { id: u.id, weapon: u.weapon, weaponName: w.name, role: w.ranged ? 'střelec' : ['jari', 'naginata', 'nagae'].includes(u.weapon) ? 'kopiník' : u.weapon === 'tate' ? 'štít' : 'boj nablízko',
         range: w.range, armor: u.armor, hp: Math.round(u.hp), x: r(u.x), z: r(u.z), hiddenInBush: u.hidden, reloading: u.cooldown > 1, doing: anon(sim, u.status), standingSteps: standing(u) };
     }),
-    ...(used.length > 1 ? { formations: Object.fromEntries(used.map(k => [SQUADS[k], form(k)])) } : { formation: form(used[0] ?? 0) }),
+    groups: groups ?? used.map(k => ({ group: SQUADS[k], members: membersOf(sim, k).filter(id => sim.byId[id].hp > 0), formation: form(k) })),
     playerKnownIntel: {
       reportsBeforeBattle: sim.intel ?? [],
       enemies: Object.entries(sim.seen ?? {}).filter(([id]) => sim.byId[id].hp > 0 && !sim.byId[id].lurk).map(([id, s]) => ({ id, number: markNo(sim, id), x: r(s.x), z: r(s.z), seenSecondsAgo: r(sim.t - s.t), weapon: s.armed ? sim.byId[id].weapon : 'neznámá' })),
@@ -35,7 +37,7 @@ export function snapshot(sim, inputType) {
 
 const FORMAT = `{"summary":"krátce česky, jak jsi rozkaz pochopil",
  "units":{"velitel":{"steps":[KROK,...],"reactions":[REAKCE,...]},"hattori":{...},"takeda":{...}},
- "formation":{"shape":"TVAR","order":["první","druhý","třetí"],"spacing":1.7},
+ "formations":[{"shape":"TVAR","order":["první","druhý",...],"spacing":číslo}], "release":["id"], "disband":["písmeno oddílu"],
  "march":{"shape":"...","order":[...],"spacing":1.7}, "suspects":["id porostu"], "solo":["id"], "tail":{"ids":["id"],"gap":3},
  "logicScore":0-100,"logicReason":"jedna krátká věta","memoryScore":0-100,"memoryReason":"jedna krátká věta"}`;
 
@@ -44,7 +46,7 @@ const RULES = `ZÁKLAD
 - Do "units" dej jen toho, koho se rozkaz týká. Ostatní vynech, pokračují podle standingSteps. Stejné kroky pro víc lidí napiš jednou: "hattori,takeda":{...} nebo "all":{...}.
 - "steps" je vždy CELÝ nový seznam. Rozkaz obvykle navazuje na dřívější: co hráč nezměnil (standingSteps), v seznamu nech, doplněné přidej na správné místo, vypuštěné ("už nečekejte", "přeskočte to", "místo toho") vyřaď. Úplně nový rozkaz staré kroky nahradí.
 - "já" = velitel, "my dva" = zbylí dva, "všichni" = celý tým.
-- Klíče formation, march, solo, tail, reactions, suspects uveď jen tehdy, když je rozkaz potřebuje.
+- Klíče formations, release, disband, squads, march, solo, tail, reactions, suspects uveď jen tehdy, když je rozkaz potřebuje.
 - Kroky se plní po pořadě a žádný se nepřeskočí. Útok jako poslední krok trvá, dokud stojí nějaký nepřítel.
 - Role podle zbraně ("ten s kopím", "střelec", "ten se štítem") čti z units.weapon a role v SITUACI, ne ze jména.
 KROK {"type":T,"feature":id,"point":{"x":0,"z":0},"side":"left|right|south|north","target":"shooter|nearest|weakest|id nepřítele","ally":id,"cross":true,"peace":true,"until":{"event":E,"value":číslo},"label":"krátce česky"} – vyplň jen potřebné.
@@ -57,14 +59,18 @@ E: ${EVENTS.join(', ')}
 - "braň / drž místo" = move_to feature, potom hold_position. "přes most/brod" = move_to s "cross":true.
 REAKCE {"when":{"event":E,"value":číslo},"do":KROK} – jednorázová odpověď na událost, potom se bojovník vrátí k plánu. Příklad: "když vystřelí, zvedni štít" = {"when":{"event":"enemy_fires"},"do":{"type":"shield_wall"}}.
 FORMACE
-- TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== 'custom').map(([k, v]) => `${k} = ${v.name} (aspoň ${v.min}; ${v.info})`).join(' ')} wedge = i "trojúhelník". spacing 0.7 (úplně těsně) až 4 m.
-- Pořadí v "order" ber doslova z rozkazu ("Takeda první, Hattori druhý"). Pohyb a útok dej JEN prvnímu, ostatní jdou s ním sami.
-- Formace platí i v dalších kolech. "v této formaci" nebo beze zmínky = klíč formation vynech. Jen jiné rozestupy = {"spacing":číslo}. Zrušení = "formation":"none".
-- Z formace člen odejde jen krokem detach_from_formation ("oddělte se") nebo zrušením. Jiný vlastní úkol člena je odbočka, po ní se vrátí.
-- Rozkaz jen jednomu jmenovanému, i vedoucímu = přidej "solo":["id"]; formace na vedoucího počká. Rozkaz celé formaci dej prvnímu bez "solo".
-- "Hattori ať jde za formací" (není její součástí) = "tail":{"ids":["hattori"],"gap":metry 2 až 10}.
-- "oddíl B ať jde za oddílem A, X metrů" nebo "Hattori ať jde za Takedou" (není to formace) = krok {"type":"follow_group","who":"A" nebo "takeda","gap":metry 2 až 12} tomu, kdo jde vzadu (u formace jejímu prvnímu). Je to další krok seznamu, předchozí kroky nech.
-- Kroky form_up a break_up ve standingSteps jsou už domluvené společné kroky, neopisuj je; hra je zachová.
+- TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== 'custom').map(([k, v]) => `${k} = ${v.name} (aspoň ${v.min}; ${v.info})`).join(' ')} wedge = i "trojúhelník". řada = line, zástup = column.
+- "formations" = jen formace, které mají tímhle rozkazem VZNIKNOUT nebo změnit tvar či sestavu. Každá skupina, které hráč dá tvar, je samostatná položka seznamu, může jich být víc najednou.
+- Do "order" dej přesně ty, které hráč do té formace určil: nikoho nepřidávej a nikoho nevynech. "ostatní" = všichni živí, kteří v rozkazu ještě nemají jiný úkol. Neurčí-li nikoho, patří do ní všichni, kterých se věta týká.
+- Tvar vezmi doslova z rozkazu, žádný jiný nevymýšlej. Neřekne-li hráč tvar, formaci netvoř.
+- První v "order" vede. Pořadí ber doslova ("Takeda první, Hattori druhý", "vede Kiso"). Když ho hráč neurčí, dej dopředu štít, kopí a boj nablízko, střelce dozadu.
+- "spacing" uveď jen tehdy, když hráč mluví o rozestupech (0.7 úplně těsně až 4 m).
+- Pohyb a útok celé formace dej v "units" JEN prvnímu z "order", ostatní jdou s ním sami. Ostatním kroky nedávej.
+- Formace v groups trvají, dokud je hráč nezruší. Beze zmínky o nich je v "formations" neopakuj. Rozkaz stávající formaci ("klín ať jde na most", "oddíl B") = kroky jejímu prvnímu.
+- Přidat někoho k formaci = "formations" s tím samým tvarem a doplněným "order". Odejít z formace ("oddělte se") = "release". Rozpustit = "disband" s písmenem oddílu.
+- Vlastní úkol člena ("Hattori ať vystřelí do keře", "Kiso se podívá za balvan") = kroky jen jemu a "solo":["id"]. Hra ho pošle, až formace splní dřívější kroky, a potom se sám vrátí. Formaci kvůli tomu neměň.
+- "Hattori ať jde za formací", "oddíl B za oddílem A, X metrů" = krok {"type":"follow_group","who":"písmeno oddílu" nebo "id bojovníka","gap":metry 2 až 12} tomu, kdo jde vzadu (u formace jejímu prvnímu). Přestat následovat = seznam kroků bez follow_group.
+- Kroky form_up a break_up ve standingSteps jsou už domluvené, neopisuj je; hra je zachová.
 BEZ BOJE
 - "bez boje", "neútočte", "utečte" = krokům pohybu dej "peace":true a nepoužij engage ani aim_and_fire. Formace jen pro tu cestu patří do "march"; po příchodu se obnoví původní.
 MÍSTA
@@ -79,30 +85,34 @@ HODNOCENÍ (posuzuj jen text rozkazu)
 // Vzory: každý ukazuje jednu taktiku, kterou hra umí
 const EXAMPLES = [
   ['Všichni za balvany, a až střelec vystřelí, zaútočte v klínu, Takeda první, Hattori druhý.',
-    { summary: 'Kryt, po výstřelu útok v klínu vedený Takedou.', units: Object.fromEntries(['velitel', 'hattori'].map(id => [id, { steps: [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires' } }] }]).concat([['takeda', { steps: [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires' } }, { type: 'engage', target: 'shooter' }, { type: 'engage', target: 'nearest' }] }]])), formation: { shape: 'wedge', order: ['takeda', 'hattori', 'velitel'] } }],
+    { summary: 'Kryt, po výstřelu útok v klínu vedený Takedou.', units: Object.fromEntries(['velitel', 'hattori'].map(id => [id, { steps: [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires' } }] }]).concat([['takeda', { steps: [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires' } }, { type: 'engage', target: 'shooter' }, { type: 'engage', target: 'nearest' }] }]])), formations: [{ shape: 'wedge', order: ['takeda', 'hattori', 'velitel'] }] }],
   ['Takeda do keře a bodá každého, kdo přijde. My dva se oddělíme a obejdeme je zleva.',
-    { summary: 'Takeda léčka, Velitel a Hattori obchvat zleva.', units: { takeda: { steps: [{ type: 'hide_in_bush' }, { type: 'ambush_in_bush' }] }, ...Object.fromEntries(['velitel', 'hattori'].map(id => [id, { steps: [{ type: 'detach_from_formation' }, { type: 'flank', side: 'left' }, { type: 'engage', target: 'nearest' }] }])) } }],
+    { summary: 'Takeda léčka, Velitel a Hattori obchvat zleva.', units: { takeda: { steps: [{ type: 'hide_in_bush' }, { type: 'ambush_in_bush' }] }, 'velitel,hattori': { steps: [{ type: 'flank', side: 'left' }, { type: 'engage', target: 'nearest' }] } }, release: ['velitel', 'hattori'] }],
   ['Já skočím k pravé bráně a vrátím se, vy počkejte.',
     { summary: 'Velitel sám k pravé bráně, ostatní čekají.', units: { velitel: { steps: [{ type: 'move_to', feature: '<id pravá brána>' }] } }, solo: ['velitel'] }],
   ['V zástupu bez boje přejděte levý most.',
     { summary: 'Přesun bez boje přes levý most v zástupu.', units: Object.fromEntries(['velitel', 'hattori', 'takeda'].map(id => [id, { steps: [{ type: 'move_to', feature: '<id levý most>', cross: true, peace: true }] }])), march: { shape: 'column', order: ['velitel', 'hattori', 'takeda'] } }],
 ];
 
-// Velké týmy: skupiny podle zbraní a oddíly s vlastní formací
-const SQUAD_RULES = `ODDÍLY (tým má víc než tři lidi)
+// Velké týmy: skupiny podle zbraní a víc formací najednou
+const SQUAD_RULES = `ODDÍLY
 - "střelci", "kopiníci", "šermíři", "štítonoši" = všichni s odpovídající role v units.
-- Rozdělí-li hráč tým nebo dá-li skupinám různé formace či cíle, vrať "squads":{"A":["velitel",...],"B":[...],"C":[...]} (nejvýš tři, každý bojovník jednou) a místo "formation" použij "formations":{"A":{"shape","order","spacing"},"B":{...}}. Pohyb a útok dej v "units" vždy jen prvnímu z oddílu.
-- "oddíl B" = bojovníci se squad B. Už rozdělené oddíly znovu nedělíš, dokud to hráč neřekne.`;
+- groups v SITUACI: písmeno oddílu, kdo v něm je a jakou má formaci. "oddíl B", "formace B" = members té skupiny.
+- Nová formace dostane vlastní oddíl sama, o písmena se nestarej. "squads":{"B":["id",...]} použij jen tehdy, když hráč mluví o oddílech nebo skupinách a nedává jim tvar.`;
+const BIG = [
+  ['Takeda, Sanada a Kiso udělají klín, Kiso v čele, a zaútočí zprava. Já s Hattorim v zástupu za balvany.',
+    { summary: 'Klín vedený Kisem útočí zprava, Velitel a Hattori v zástupu do krytu.', formations: [{ shape: 'wedge', order: ['kiso', 'takeda', 'sanada'] }, { shape: 'column', order: ['velitel', 'hattori'] }], units: { kiso: { steps: [{ type: 'flank', side: 'right' }, { type: 'engage', target: 'nearest' }] }, velitel: { steps: [{ type: 'take_cover' }] } } }],
+];
 
-export function buildPrompt(sim, order, inputType = 'team_order', only = null, draft = null) {
+export function buildPrompt(sim, order, inputType = 'team_order', only = null, draft = null, groups = null) {
   return `Jsi taktický překladač rozkazů ve hře o samurajích. Přelož český rozkaz do JSON plánu. Odpověz POUZE jedním JSON objektem, bez komentářů a bez markdownu.
 FORMÁT:
 ${FORMAT}
 ${RULES}
 ${sim.size > 3 ? SQUAD_RULES + '\n' : ''}V TÝMU JSOU: ${ALLIES.map(id => `${id} (${NAMES[id]})`).join(', ')}
 PŘÍKLADY (id míst vždy ber ze SITUACE; hodnocení tu není uvedené, ty ho doplň):
-${EXAMPLES.map(([q, a]) => `Rozkaz: ${JSON.stringify(q)}\n${JSON.stringify(a)}`).join('\n')}
-${only ? `TEĎ VELÍ JEN SÁM SOBĚ: rozkaz platí pouze pro "${only}". Do "units" dej jen "${only}", ostatním nic nedávej. Nepoužij formation, march, tail. Chce-li z formace, dej mu detach_from_formation.\n` : ''}SITUACE: ${JSON.stringify(snapshot(sim, inputType))}
+${[...EXAMPLES, ...(sim.size > 3 ? BIG : [])].map(([q, a]) => `Rozkaz: ${JSON.stringify(q)}\n${JSON.stringify(a)}`).join('\n')}
+${only ? `TEĎ VELÍ JEN SÁM SOBĚ: rozkaz platí pouze pro "${only}". Do "units" dej jen "${only}", ostatním nic nedávej. Nepoužij formations, march, squads. Chce-li z formace, dej ho do release.\n` : ''}SITUACE: ${JSON.stringify(snapshot(sim, inputType, groups))}
 ${draft ? `UŽ ROZPRACOVANÝ ROZKAZ Z TÉHLE PAUZY (navazuj na něj, u dotčených vrať celý upravený seznam kroků): ${JSON.stringify(draft)}\n` : ''}ROZKAZ HRÁČE: ${JSON.stringify(order)}`;
 }
 
@@ -137,7 +147,7 @@ export function extractAndRepairJson(text) {
   for (let n = 0; i >= 0 && n < 12; n++, i = s.indexOf('{', i + 1)) {
     try {
       const json = JSON.parse(repairFrom(s, i));
-      if (json.units || json.plans || json.formation || json.ok) return json;
+      if (json.units || json.plans || json.formation || json.formations || json.ok) return json;
       spare ??= json;
     } catch (e) { error ??= e; }
   }

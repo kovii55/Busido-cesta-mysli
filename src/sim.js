@@ -316,9 +316,12 @@ function formTogether(sim, u, s) {
     return false;
   }
   sim.signals[s.key] = true;
-  const order = members.map(o => o.id), [leader, ...rest] = order, old = sim.formation;
+  const order = members.map(o => o.id), [leader, ...rest] = order, home = s.squad ?? sim.cur;
   const after = o => o.queue.slice(o.queue.findIndex((q, i) => i >= o.step && q.key === s.key) + 1);
   const tails = Object.fromEntries(order.map(id => [id, after(sim.byId[id])]));
+  for (const o of members) if (o.squad !== home) { release(sim, o, false); o.squad = home; } // nová formace má vlastní oddíl, z původní jen odejdou
+  enter(sim, home);
+  const old = sim.formation;
   if (rest.length) for (const id of membersOf(sim, sim.cur)) { // kdo šel ve staré formaci a do nové nepatří, zůstane stát
     const o = sim.byId[id], left = o.queue.slice(o.step);
     if (o.hp > 0 && !order.includes(id) && left.some(q => q.type === 'formation_follow')) { const own = left.filter(q => q.type !== 'formation_follow'); resetUnit(o, own.length ? own : [{ type: 'hold_position' }]); }
@@ -366,14 +369,34 @@ function rustle(sim, src, p) {
   if (rng(sim.world.seed + Math.floor(sim.t * 20))() < 0.7) hurt(sim, src, foe, WEAPONS[src.weapon].dmg);
 }
 
+// Bojovník opustí formaci. Ta trvá dál; odejde-li vedoucí, převezme jeho úkoly další v pořadí.
+function release(sim, u, inherit = true) {
+  enter(sim, u.squad);
+  if (sim.march) endMarch(sim);
+  const f = sim.formation; if (!f?.order.includes(u.id)) return;
+  const rest = f.order.filter(id => id !== u.id && sim.byId[id].hp > 0), heir = sim.byId[rest[0]];
+  if (f.order[0] === u.id && heir) {
+    const left = u.queue.slice(u.step);
+    for (const q of left) if (q.type === 'signal') sim.signals[q.key] = true;
+    const tasks = inherit ? left.filter(q => q.type !== 'formation_follow' && q.key === undefined && !q.own && !q.rejoin).map(q => ({ ...q })) : [];
+    for (const id of rest) for (const q of sim.byId[id].queue) if (q.leader === u.id) q.leader = heir.id;
+    const own = heir.queue.slice(heir.step).filter(q => q.type !== 'formation_follow');
+    resetUnit(heir, own.length + tasks.length ? [...own, ...tasks] : [{ type: 'hold_position' }]);
+    startTrail(sim, heir, heir.queue);
+    if (sim.away === u.id) sim.away = null;
+  }
+  sim.muster = null;
+  sim.formation = rest.length > 1 ? { ...f, order: rest } : null;
+}
+
 export function applyPlan(sim, plan) {
   for (const id of plan.suspects ?? []) suspect(sim, id);
   // přesun mezi oddíly: nejdřív řádné oddělení ze staré formace
   for (const [id, k] of Object.entries(plan.squads ?? {})) {
     const u = sim.byId[id];
     if (u.squad === k || u.hp <= 0) continue;
-    enter(sim, u.squad);
-    if (followStep(u) || sim.formation?.order.includes(id)) applyOne(sim, { units: { [id]: { steps: [{ type: 'detach_from_formation' }, { type: 'hold_position' }] } } });
+    release(sim, u);
+    if (followStep(u)) { const own = u.queue.slice(u.step).filter(q => q.type !== 'formation_follow' && q.key === undefined && q.exc === undefined); resetUnit(u, own.length ? own : [{ type: 'hold_position' }]); }
     u.squad = k;
   }
   const used = SQUADS.map((_, k) => k).filter(k => membersOf(sim, k).some(id => sim.byId[id].hp > 0));
@@ -968,6 +991,7 @@ function intercept(sim, u, s, dt) {
 }
 
 // Krok se nikdy nepřeskočí, dokud není splněna jeho podmínka.
+const LASTING = ['hold_position', 'ambush_in_bush', 'engage', 'follow_group'];
 function runStep(sim, u, dt) {
   if (u.stun > sim.t) { u.status = 'Zaskočen!'; u.waiting = false; return; }
   react(sim, u);
@@ -976,6 +1000,10 @@ function runStep(sim, u, dt) {
     u.status = u.queue.length ? 'Drží pozici' : 'Čeká na rozkaz'; u.waiting = true; keepCover(sim, u, dt); strikeInReach(sim, u); return;
   }
   u.stepT += dt;
+  if (s.back && LASTING.includes(s.type)) { // zůstává na místě, dokud formace nevyrazí dál; pak se k ní vrátí
+    const lead = sim.byId[s.back];
+    if (lead.hp <= 0 || (!idle(lead) && lead.queue[lead.step].key !== s.exc && lead.queue[lead.step].type !== 'form_up' && (sim.signals[s.exc] ?? true))) { u.crouch = false; nextStep(u); return; }
+  }
   const label = s.label;
   const done = () => {
     if (s.rejoin && sim.away === u.id) { sim.away = null; u.trail = []; u.heading = u.face; }
@@ -1003,6 +1031,7 @@ function runStep(sim, u, dt) {
         p = u.route.pts[u.route.i];
       } else if (s.feature) p = placePoint(sim, u, sim.world.features.find(f => f.id === s.feature));
       else if (s.point) p = s.point;
+      else if (s.rejoin) p = u.anchor;
       u.status = s.peace ? 'Přesun bez boje' : label ?? { move_to: 'Přesun', retreat_to: 'Ústup', hold_position: 'Drží pozici', take_cover: 'Do krytu', hide_in_bush: 'Do keře', flank: 'Obchvat ' + (s.side === 'right' ? 'zprava' : 'zleva'), shield_wall: 'Štítová hradba' }[s.type];
       if (p) { goTo(sim, u, p, true); move(sim, u, dt); }
       let arrived = !u.path.length;
@@ -1052,11 +1081,19 @@ function runStep(sim, u, dt) {
       if (u.cooldown <= 0) { u.aim += dt; if (u.aim >= 0.7) fire(sim, u, spot, f.id); }
       return;
     }
-    case 'signal': sim.signals[s.key] = true; done(); return;
+    case 'signal': { // znamení, že formace došla sem; „wait“ = počká, až se odeslaní vrátí
+      sim.signals[s.key] = true;
+      const out = (s.wait ?? []).map(id => sim.byId[id]).filter(o => o.hp > 0 && o.queue.slice(o.step).some(q => q.exc === s.key) && !LASTING.includes(o.queue[o.step]?.type));
+      if (out.length && u.queue[u.step + 1] && u.stepT < 30) { u.status = `Čeká na: ${out.map(o => o.name).join(', ')}`; u.waiting = true; u.path = []; u.goal = null; keepCover(sim, u, dt); strikeInReach(sim, u); return; }
+      done(); return;
+    }
+    case 'leave': done(); return;
+    case 'away': sim.away = u.id; sim.formUp = 0; sim.muster = null; u.anchor = { x: u.x, z: u.z }; done(); return; // vedoucí odchází sám, formace čeká
     case 'break_up': {
       sim.signals[s.key] = true;
       if (s.all) { sim.formation = null; sim.muster = null; sim.formUp = 0; }
       else if (sim.formation) { const order = sim.formation.order.filter(id => id !== u.id); sim.formation = order.length > 1 ? { ...sim.formation, order } : null; }
+      if (s.squad !== undefined) u.squad = s.squad;
       done(); return;
     }
     case 'form_up': {

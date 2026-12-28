@@ -27,7 +27,7 @@ function cleanStep(s, id, world, featureIds, warnings) {
     if (byName) step.feature = byName.id;
     else step.feature = findPlace(plain(step.feature), world, { x: 0, z: 8 })?.feature?.id ?? step.feature;
   }
-  if (type === 'follow_group') { // za kým: oddíl A/B/C nebo bojovník
+  if (type === 'follow_group') { // za kým: oddíl (písmeno) nebo bojovník
     const t = step.who?.squad ?? step.who?.unit ?? step.who ?? step.squad ?? step.leader, k = typeof t === 'number' ? t : SQUADS.indexOf(String(t ?? '').trim().toUpperCase().replace(/^ODD[IÍ]L\s*/, ''));
     step.who = k >= 0 && k < SQUADS.length ? { squad: k } : { unit: allyId(t) };
     step.gap = Math.max(2, Math.min(12, Number(step.gap) || 4));
@@ -54,12 +54,12 @@ export function validatePlan(raw, world) {
   // AI někdy vrátí „plans“, seznam místo objektu nebo jména s velkým písmenem
   const src = raw?.units ?? raw?.plans ?? raw ?? {}, given = {};
   for (const [k, v] of Array.isArray(src) ? src.map(o => [o?.id ?? o?.unit ?? '', o]) : Object.entries(src)) for (const id of /^(all|vsichni|tym)$/.test(plain(k)) ? ALLIES : String(k).split(/[,;+]\s*/).map(allyId)) if (ALLIES.includes(id)) given[id] ??= v; // „hattori,kiso“ = stejné kroky pro oba
-  for (const id of ALLIES) {
+  for (const id of Object.keys(given)) { // v pořadí, v jakém o nich rozkaz mluví
     const u = given[id];
     if (!u) continue;
     const list = Array.isArray(u) ? u : u.steps ?? u.stepQueue;
     if (!Array.isArray(list)) continue;
-    const steps = list.slice(0, 10).map(s => cleanStep(s, id, world, featureIds, warnings)).filter(Boolean);
+    const steps = list.slice(0, 16).map(s => cleanStep(s, id, world, featureIds, warnings)).filter(Boolean);
     // reakce: {when: událost, do: krok}
     const reactions = (Array.isArray(u.reactions) ? u.reactions : []).slice(0, 4).map(r => {
       let when = r?.when ?? r?.trigger ?? r?.event, todo = r?.do ?? r?.then ?? r?.action;
@@ -72,14 +72,27 @@ export function validatePlan(raw, world) {
     if (steps.length) units[id] = { steps, reactions };
   }
   // rozdělení na oddíly A, B, C
-  const squads = {}, per = {}, letter = k => { const i = SQUADS.indexOf(String(k).trim().toUpperCase().slice(-1)); return i >= 0 ? i : [0, 1, 2].includes(Number(k)) ? Number(k) : -1; };
+  const squads = {}, per = {}, letter = k => { const i = SQUADS.indexOf(String(k).trim().toUpperCase().slice(-1)); return i >= 0 ? i : k !== '' && Number(k) >= 0 && Number(k) < SQUADS.length ? Number(k) : -1; };
   for (const [k, v] of Object.entries(raw?.squads ?? {})) {
     if (Array.isArray(v)) { if (letter(k) >= 0) for (const id of v.map(allyId)) if (ALLIES.includes(id)) squads[id] = letter(k); }
     else if (allyId(k) && letter(v) >= 0) squads[allyId(k)] = letter(v);
   }
-  for (const [k, f] of Object.entries(raw?.formations ?? {})) if (letter(k) >= 0) per[letter(k)] = { formation: readFormation({ formation: f }, {}) };
+  // „formations“: seznam nových formací (každá dostane vlastní oddíl sama), nebo změna podle písmene oddílu
+  const forms = [], end = (Array.isArray(raw?.disband) ? raw.disband : raw?.disband ? [raw.disband] : []).map(x => allyId(x) ?? letter(x)).filter(x => x !== -1);
+  const list = raw?.forms ?? raw?.formations;
+  if (Array.isArray(list)) { for (const f of list) { const g = readFormation({ formation: f }, {}); if (g?.order) forms.push(g); else if (g && g !== 'none' && letter(f.group ?? '') >= 0) per[letter(f.group)] = { formation: g }; } }
+  else for (const [k, f] of Object.entries(list ?? {})) { const g = readFormation({ formation: f }, {}); if (g?.order) forms.push(g); else if (letter(k) >= 0) per[letter(k)] = { formation: g }; }
+  // každý smí být jen v jedné formaci; pohyb patří prvnímu
+  const used = new Set();
+  for (const f of forms) { f.order = f.order.filter(id => !used.has(id)); f.order.forEach(id => used.add(id)); }
+  const single = raw?.formation && !forms.length ? readFormation(raw, units) : null;
+  for (const f of [...forms, ...(single?.order && !single.derived ? [single] : [])]) {
+    const lead = f.order[0], from = f.order.slice(1).find(id => units[id]?.steps.some(s => ['move_to', 'engage', 'flank', 'retreat_to', 'follow_group'].includes(s.type)));
+    if (!units[lead] && from && !raw?.solo?.length) units[lead] = { steps: units[from].steps.map(s => ({ ...s })), reactions: [] };
+  }
+  for (const id of (Array.isArray(raw?.release) ? raw.release : []).map(allyId).filter(id => ALLIES.includes(id))) { units[id] ??= { steps: [], reactions: [] }; if (!units[id].steps.some(s => s.type === 'detach_from_formation')) units[id].steps.unshift({ type: 'detach_from_formation' }); }
   for (const [k, p] of Object.entries(raw?.per ?? {})) per[k] = { formation: readFormation(p, {}), march: readMarch(p), tail: readTail(p) };
-  return { summary: String(raw?.summary ?? ''), units, warnings, formation: Object.keys(per).length ? null : readFormation(raw, units), march: readMarch(raw), solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
+  return { summary: String(raw?.summary ?? ''), units, warnings, forms: forms.filter(f => f.order.length > 1), end, said: raw?.said, formation: Object.keys(per).length || forms.length ? null : readFormation(raw, units), march: readMarch(raw), solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
     tail: readTail(raw), squads: Object.keys(squads).length ? squads : undefined, per: Object.keys(per).length ? per : undefined, scores: readScores(raw), raw: raw?.raw, suspects: readSuspects(raw, world) };
 }
 // Porosty, o kterých hráč řekl, že v nich někdo je

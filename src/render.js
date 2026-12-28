@@ -3,7 +3,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { rng, HALF } from './terrain.js';
 import { buildScenery } from './scenery.js';
 import { WEAPONS, seenByTeam, markNo, anon, formationIn, awayIn } from './sim.js';
-import { oval, inOval } from './formations.js';
+import { oval, inOval, squadColor } from './formations.js';
 import { createStage } from './stage.js';
 import { NAMES, COLORS } from './plan.js';
 import { makeFigure, weaponMesh, starMesh } from './figure.js';
@@ -223,8 +223,8 @@ export function createView(canvas, labelLayer) {
         g.pos.setXYZ(i * 3 + 2, o.x, my, o.z);
       }
       g.pos.needsUpdate = true;
-      g.line.material.color.set(o.selected ? '#ffffff' : ['#f0d9a0', '#8fd3c4', '#f0a0b6'][o.squad ?? 0]); g.line.material.opacity = map ? 0.95 : 0.6;
-      g.fill.material.color.set(['#f0d9a0', '#8fd3c4', '#f0a0b6'][o.squad ?? 0]); g.fill.material.opacity = o.selected ? 0.3 : 0.12;
+      g.line.material.color.set(o.selected ? '#ffffff' : squadColor(o.squad)); g.line.material.opacity = map ? 0.95 : 0.6;
+      g.fill.material.color.set(squadColor(o.squad)); g.fill.material.opacity = o.selected ? 0.3 : 0.12;
     }
   }
   const liveOvals = sim => sim.squads.map((_, k) => {
