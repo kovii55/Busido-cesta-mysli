@@ -979,6 +979,8 @@ function coverSpot(sim, u, f) {
 
 const turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 function updateCover(sim, u, f) {
+  // střelec už je u samého úkrytu: neobíhat kolem dokola, zůstat a bránit se
+  if (u.hide?.id === f.id && threats(sim).some(g => dist(g, f) < f.radius + 4.5)) return;
   if (!u.hide || u.hide.id !== f.id || turned(coverAngle(sim, u, f), u.hide.a) > 0.4) coverSpot(sim, u, f);
 }
 
@@ -1529,8 +1531,8 @@ function unstick(sim) {
     if (!wants || !p || dist(p, u) > 0.6 || sim.t - Math.max(u.atk ?? -9, u.cutT ?? -9) < 1.5) u.pin = wants ? { x: u.x, z: u.z, t: sim.t } : p && sim.t - p.seen < 0.5 ? p : null;
     if (u.pin && wants) u.pin.seen = sim.t;
     const stuck = u.pin && wants && sim.t - u.pin.t > ((u.pace ?? 1) < 0.5 ? 7 : 4.5);
-    // mačkanice o místo za úkrytem není zaseknutí: tam se o místo dál strká
-    const crush = u.hide && dist(u, u.hide) < 4 && alive(sim, u.team).some(o => o !== u && dist(o, u) < 1.1);
+    // mačkanice o místo za úkrytem nebo ve formaci není zaseknutí: tam se o místo dál strká
+    const spot = u.hide ?? (u.queue[u.step]?.type === 'formation_follow' ? u.path.at(-1) : null), crush = spot && dist(u, spot) < 4 && alive(sim, u.team).some(o => o !== u && dist(o, u) < 1.1);
     if (!(u.jail >= 2) && (!stuck || crush)) continue;
     // z uvěznění jen o kousek vedle; při zaseklé chůzi aspoň metr směrem, kam šel
     const goal = u.path.at(-1), others = alive(sim).filter(o => o !== u), near = u.jail >= 2 ? u : { x: u.x + (goal.x - u.x) / (dist(u, goal) || 1) * 1.2, z: u.z + (goal.z - u.z) / (dist(u, goal) || 1) * 1.2 };

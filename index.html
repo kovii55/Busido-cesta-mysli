@@ -2742,6 +2742,7 @@ function coverSpot(sim2, u, f) {
 }
 var turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 function updateCover(sim2, u, f) {
+  if (u.hide?.id === f.id && threats(sim2).some((g) => dist(g, f) < f.radius + 4.5)) return;
   if (!u.hide || u.hide.id !== f.id || turned(coverAngle(sim2, u, f), u.hide.a) > 0.4) coverSpot(sim2, u, f);
 }
 function keepCover(sim2, u, dt) {
@@ -3624,7 +3625,7 @@ function unstick(sim2) {
     if (!wants || !p || dist(p, u) > 0.6 || sim2.t - Math.max(u.atk ?? -9, u.cutT ?? -9) < 1.5) u.pin = wants ? { x: u.x, z: u.z, t: sim2.t } : p && sim2.t - p.seen < 0.5 ? p : null;
     if (u.pin && wants) u.pin.seen = sim2.t;
     const stuck = u.pin && wants && sim2.t - u.pin.t > ((u.pace ?? 1) < 0.5 ? 7 : 4.5);
-    const crush = u.hide && dist(u, u.hide) < 4 && alive(sim2, u.team).some((o2) => o2 !== u && dist(o2, u) < 1.1);
+    const spot = u.hide ?? (u.queue[u.step]?.type === "formation_follow" ? u.path.at(-1) : null), crush = spot && dist(u, spot) < 4 && alive(sim2, u.team).some((o2) => o2 !== u && dist(o2, u) < 1.1);
     if (!(u.jail >= 2) && (!stuck || crush)) continue;
     const goal = u.path.at(-1), others = alive(sim2).filter((o2) => o2 !== u), near = u.jail >= 2 ? u : { x: u.x + (goal.x - u.x) / (dist(u, goal) || 1) * 1.2, z: u.z + (goal.z - u.z) / (dist(u, goal) || 1) * 1.2 };
     const q = wayOut(sim2.grid, near, others);
