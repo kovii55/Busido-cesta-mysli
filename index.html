@@ -2063,6 +2063,37 @@ function sally(sim2, u, s, dt) {
   }
   return false;
 }
+function defend(sim2, u, s, dt) {
+  if (u.team !== "ally" || s?.peace || WEAPONS[u.weapon].ranged || s && !["hold_position", "take_cover", "hide_in_bush", "ambush_in_bush", "wait_until"].includes(s.type)) {
+    u.guard = null;
+    return false;
+  }
+  const reach = WEAPONS[u.weapon].range, near = foesOf(sim2, u).filter((f) => dist(u, f) < 5 && canSee(sim2, u, f)).sort((a, b) => dist(a, u) - dist(b, u))[0];
+  if (!u.guard) {
+    if (!near || u.path.length || !(sim2.t - (u.cutT ?? -9) < 1.5 || s?.type === "ambush_in_bush" && dist(u, near) < reach + 1.5)) return false;
+    u.guard = { x: u.x, z: u.z };
+  }
+  if (near && dist(u, u.guard) < 4) {
+    u.waiting = false;
+    u.crouch = false;
+    u.status = `Brání se: ${near.name}`;
+    attack(sim2, u, near, dt);
+    return true;
+  }
+  if (dist(u, u.guard) > 0.6 && !(u.guard.back > 5)) {
+    u.guard.back = (u.guard.back ?? 0) + dt;
+    u.waiting = false;
+    u.status = "Vrací se na místo";
+    if (!u.path.length) u.goal = null;
+    goTo(sim2, u, u.guard, true);
+    move(sim2, u, dt);
+    return true;
+  }
+  u.guard = null;
+  u.path = [];
+  u.goal = null;
+  return false;
+}
 function react(sim2, u) {
   const now = u.queue[u.step];
   if (!u.reactions?.length || now?.peace || now?.reaction) return;
@@ -2081,7 +2112,15 @@ function intercept(sim2, u, s, dt) {
   const radius = attacking ? ranged ? 12 : 6 : ranged ? 6 : 3.8;
   const mates = sim2.formation?.order[0] === u.id && sim2.away !== u.id ? followersOf(sim2, u) : [];
   const near = foesOf(sim2, u).filter((f) => (dist(u, f) <= radius + (f.id === u.foe ? 1.5 : 0) || mates.some((m) => dist(m, f) <= 4.2)) && canSee(sim2, u, f)).sort((a, b) => dist(a, u) - dist(b, u));
-  const foe = near.find((f) => f.id === u.foe) ?? near[0];
+  const walking = u.team === "ally" && !attacking && s.type !== "engage", tail = s.type === "follow_group" ? followed(sim2, s.who) : null;
+  const tooFar = (f) => walking && (u.skip?.id === f.id && sim2.t < u.skip.t && dist(u, f) > 2 || tail && dist(u, tail.lead) > tail.depth + s.gap + 4.5 || u.foe === f.id && u.foeAt && dist(u, u.foeAt) > 4.5);
+  const pick = near.find((f) => f.id === u.foe) ?? near.find((f) => !tooFar(f)), foe = pick && !tooFar(pick) ? pick : null;
+  if (pick && !foe) u.skip = { id: pick.id, t: sim2.t + 5 };
+  if (foe && foe.id !== u.foe) u.foeAt = { x: u.x, z: u.z };
+  if (foe && walking && ranged && (dist(u, foe) > WEAPONS[u.weapon].range * 0.85 || dist(u, foe) > 2 && (blockedBy(sim2, u, foe, WEAPONS[u.weapon].arc) || !WEAPONS[u.weapon].arc && terrainBlocked(sim2, u, foe)))) {
+    u.foe = null;
+    return false;
+  }
   if (!foe) {
     if (u.foe) {
       u.foe = null;
@@ -2120,7 +2159,7 @@ function runStep(sim2, u, dt) {
   }
   react(sim2, u);
   const s = u.queue[u.step];
-  if (sally(sim2, u, s, dt)) return;
+  if (sally(sim2, u, s, dt) || defend(sim2, u, s, dt)) return;
   if (!s) {
     u.status = u.queue.length ? "Drží pozici" : "Čeká na rozkaz";
     u.waiting = true;
@@ -2426,12 +2465,13 @@ function runStep(sim2, u, dt) {
       const inReach = !calm && arm ? foesOf(sim2, u).filter((f) => dist(u, f) <= arm && canSee(sim2, u, f) && level(sim2, u, f)) : [];
       const strike = !calm && (w.ranged || !!c?.open || sim2.t - (u.cutT ?? -9) < 1.2 || inReach.length > 0 && inReach.every((e) => dist(e, lead) > 5));
       if (c && !c.open && !calm && arm) u.status = `Drží formaci – první udeří: ${lead.name}`;
-      if (c?.open && !calm && arm) {
-        const leash = 3, main = lead.foe ?? lead.lockId ?? c.foe;
-        const tgt = foesOf(sim2, u).filter((f) => canSee(sim2, u, f) && (dist(u, f) <= arm || dist(spot, f) <= arm + leash && dist(lead, f) <= arm + leash + 1.5)).map((f) => ({ f, d: dist(u, f) - (f.id === main ? 1.5 : 0) })).sort((a, b) => a.d - b.d)[0]?.f;
+      const stabbed = sim2.t - (u.cutT ?? -9) < 1.5;
+      if ((c?.open || stabbed) && !calm && arm) {
+        const leash = 3, main = lead.foe ?? lead.lockId ?? c?.foe;
+        const tgt = foesOf(sim2, u).filter((f) => canSee(sim2, u, f) && (dist(u, f) <= arm || (c?.open ? dist(spot, f) <= arm + leash && dist(lead, f) <= arm + leash + 1.5 : dist(u, f) <= arm + 1.3))).map((f) => ({ f, d: dist(u, f) - (f.id === main ? 1.5 : 0) })).sort((a, b) => a.d - b.d)[0]?.f;
         if (tgt) {
           u.waiting = false;
-          u.status = `Pomáhá čelu: ${tgt.name}`;
+          u.status = `${c?.open ? "Pomáhá čelu" : "Brání se"}: ${tgt.name}`;
           if (dist(u, tgt) <= arm * 0.9 && level(sim2, u, tgt)) {
             u.path = [];
             u.goal = null;
