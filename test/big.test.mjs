@@ -2,12 +2,16 @@
 import { makeWorld } from '../src/terrain.js';
 import { makeSim, applyPlan, step, formationIn, WEAPONS, membersOf } from '../src/sim.js';
 import { validatePlan, ALLIES } from '../src/plan.js';
-import { SHAPES, layout } from '../src/formations.js';
+import { SHAPES, SQUADS, layout } from '../src/formations.js';
+import * as P from '../src/planner.js';
 
 const fail = {}, bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] < 4 && x.length) console.log(k, ...x); };
 const calm = sim => sim.units.forEach((u, i) => { if (u.team === 'enemy') { u.x = -19 + i % 10 * 0.9; u.z = -19; u.cooldown = 1e9; u.lurk = false; } });
 const go = (sim, sec, each) => { for (let t = 0; t < sec; t += 0.05) { calm(sim); step(sim); each?.(); } };
 const plan = (sim, raw) => applyPlan(sim, validatePlan(raw, sim.world));
+// odpověď AI jde ve hře vždy přes plánovač
+const ai = (sim, raw) => { const d = P.newDraft(); P.mergePlan(sim, d, validatePlan(raw, sim.world), {}); applyPlan(sim, validatePlan(P.buildPlan(d), sim.world)); };
+const formOf = (sim, id) => formationIn(sim, sim.byId[id].squad);
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 for (const size of [5, 10]) for (let seed = 1; seed <= 30; seed++) {
@@ -35,19 +39,19 @@ for (const size of [5, 10]) for (let seed = 1; seed <= 30; seed++) {
 // oddíly: každý svou formaci a svůj cíl
 for (let seed = 1; seed <= 40; seed++) {
   const sim = makeSim(makeWorld(seed, { size: 10 }));
-  plan(sim, { squads: { A: ['velitel', 'hattori', 'takeda', 'sanada'], B: ['kiso', 'uesugi', 'mori'], C: ['asano', 'nagao', 'ikeda'] },
+  ai(sim, { squads: { A: ['velitel', 'hattori', 'takeda', 'sanada'], B: ['kiso', 'uesugi', 'mori'], C: ['asano', 'nagao', 'ikeda'] },
     formations: { A: { shape: 'crane', order: ['velitel', 'hattori', 'takeda', 'sanada'] }, B: { shape: 'column', order: ['uesugi', 'kiso', 'mori'] } },
     units: { velitel: { steps: [{ type: 'move_to', point: { x: -9, z: 9 } }] }, uesugi: { steps: [{ type: 'move_to', point: { x: 9, z: 9 } }] }, 'asano, nagao,ikeda': { steps: [{ type: 'take_cover' }, { type: 'hold_position' }] } } });
-  if (membersOf(sim, 1).length !== 3 || formationIn(sim, 1)?.order.join() !== 'uesugi,kiso,mori' || formationIn(sim, 0)?.shape !== 'crane') bad('oddily', seed);
+  if (membersOf(sim, sim.byId.uesugi.squad).length !== 3 || formOf(sim, 'uesugi')?.order.join() !== 'uesugi,kiso,mori' || formOf(sim, 'velitel')?.shape !== 'crane') bad('oddily', seed);
   go(sim, 30);
   if (d2(sim.byId.velitel, { x: -9, z: 9 }) > 3 || d2(sim.byId.uesugi, { x: 9, z: 9 }) > 3) bad('oddily-cil', seed);
   if (d2(sim.byId.mori, sim.byId.uesugi) > 6 || d2(sim.byId.sanada, sim.byId.velitel) > 7) bad('oddily-drzi', seed);
   if (['asano', 'nagao', 'ikeda'].some(id => !sim.byId[id].hide)) bad('oddil-kryt', seed);
   // rozkaz jednomu oddílu nechá druhý být; přesun mezi oddíly
-  plan(sim, { units: { uesugi: { steps: [{ type: 'move_to', point: { x: 3, z: 12 } }] } } });
-  if (formationIn(sim, 1)?.order.length !== 3 || formationIn(sim, 0)?.order.length !== 4) bad('nezavisle', seed);
-  plan(sim, { squads: { A: ['mori'] }, units: {} });
-  if (formationIn(sim, 1)?.order.join() !== 'uesugi,kiso' || membersOf(sim, 0).length !== 5) bad('presun', seed);
+  ai(sim, { units: { uesugi: { steps: [{ type: 'move_to', point: { x: 3, z: 12 } }] } } });
+  if (formOf(sim, 'uesugi')?.order.length !== 3 || formOf(sim, 'velitel')?.order.length !== 4) bad('nezavisle', seed);
+  go(sim, 20); ai(sim, { squads: { [SQUADS[sim.byId.velitel.squad]]: ['mori'] }, units: {} }); go(sim, 25); // k formaci se přidá, z původní odejde
+  if (formOf(sim, 'uesugi')?.order.join() !== 'uesugi,kiso' || formOf(sim, 'velitel')?.order.at(-1) !== 'mori') bad('presun', seed, formOf(sim, 'uesugi'), formOf(sim, 'velitel'));
 }
 // střelec pálí za chůze
 let shots = 0, walks = 0;

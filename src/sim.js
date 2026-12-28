@@ -1093,6 +1093,7 @@ function runStep(sim, u, dt) {
     }
     case 'detach_from_formation': done(); return;
     case 'fire_at': { // výstřel do porostu
+      s.feature ??= sim.world.features.filter(q => q.type === 'bush').sort((a, b) => dist(a, u) - dist(b, u))[0]?.id; // „do nejbližšího keře“
       const f = sim.world.features.find(q => q.id === s.feature), w = WEAPONS[u.weapon];
       if (!f || !w.ranged || u.fired === s.feature) { u.fired = null; done(); return; }
       const spot = { id: null, name: f.name, x: f.x, z: f.z }, d = dist(u, f);

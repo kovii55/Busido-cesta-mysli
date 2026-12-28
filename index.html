@@ -738,10 +738,6 @@ function cleanStep(s, id, world, featureIds, warnings) {
     delete step2.feature;
   }
   if (type === "aim_and_fire" && world.features.some((f) => f.id === step2.feature && f.type === "bush")) step2.type = "fire_at";
-  if (type === "fire_at" && !step2.feature) {
-    warnings.push(`${NAMES[id]}: nevím, do kterého porostu střílet`);
-    return null;
-  }
   if (type === "formation_follow" && (!ALLIES.includes(step2.leader) || step2.leader === id)) {
     warnings.push(`${NAMES[id]}: formace bez platného vůdce`);
     return null;
@@ -2160,6 +2156,7 @@ function runStep(sim2, u, dt) {
       done();
       return;
     case "fire_at": {
+      s.feature ??= sim2.world.features.filter((q) => q.type === "bush").sort((a, b) => dist(a, u) - dist(b, u))[0]?.id;
       const f = sim2.world.features.find((q) => q.id === s.feature), w = WEAPONS[u.weapon];
       if (!f || !w.ranged || u.fired === s.feature) {
         u.fired = null;
@@ -4648,7 +4645,7 @@ function stepText(sim2, s) {
   if (s.type === "formation_follow") return "s formací";
   if (s.type === "form_up") return `utvoří ${SHAPE[s.f.shape]} (${s.f.order.length}, ${s.f.spacing} m)`;
   if (s.type === "break_up") return s.of === void 0 ? `do oddílu ${SQUADS[s.squad]}` : s.squad !== void 0 ? "oddělí se" : "rozpustí formaci";
-  if (s.type === "fire_at") return `výstřel do: ${featureName(sim2, s.feature)}`;
+  if (s.type === "fire_at") return s.feature ? `výstřel do: ${featureName(sim2, s.feature)}` : "výstřel do nejbližšího porostu";
   if (s.type === "follow_group") return `jde za: ${whoName(s.who)} (${s.gap} m)`;
   if (s.peace) return `bez boje ${stepText(sim2, { ...s, peace: false })}`;
   if (s.type === "move_to") return s.feature ? featureName(sim2, s.feature) : "bod na mapě";
@@ -4706,6 +4703,7 @@ function routes(sim2, d, briefing2) {
 }
 function cardHtml(sim2, d, first) {
   const hot = marked(sim2, d), f = hot.length ? formationOf(sim2, d, hot[0]) : null, used = usedSquads(sim2, d), chase = chasers(sim2, d);
+  if (chase.length) d.gap = (d.units[chase[0]] ?? remaining(sim2, chase[0])).findLast((s) => s.type === "follow_group").gap;
   const chip = (id) => {
     const i = d.sel.indexOf(id);
     return `<button data-pick="${id}" class="u-${id}${i >= 0 ? " on" : ""}">${i >= 0 && d.sel.length > 1 ? `<b>${i + 1}.</b> ` : ""}${NAMES[id]}</button>`;
@@ -4748,17 +4746,18 @@ function cardHtml(sim2, d, first) {
 
 // src/understand.js
 var formsOf = (p) => [...p.forms ?? [], ...p.formation?.order ? [p.formation] : [], ...Object.values(p.per ?? {}).map((q) => q.formation).filter((f) => f?.order), ...p.march?.order?.length ? [p.march] : []];
+var kin = (a, b) => a === b || [a, b].sort().join() === "arrow,wedge";
 var sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 function formGap(lines, plan, sim2, d) {
   repairSets(lines, plan);
   const got = formsOf(plan), now = groups(sim2, d).map((g) => g.formation).filter(Boolean);
   for (const f of lines ?? []) {
-    const ok = got.some((g) => g.shape === f.shape && (!f.who || sameSet(g.order, f.who))) || !f.who && [...now, ...Object.values(plan.per ?? {}).map((q) => q.formation).filter(Boolean), plan.formation].some((g) => g?.shape === f.shape);
+    const ok = got.some((g) => kin(g.shape, f.shape) && (!f.who || sameSet(g.order, f.who))) || !f.who && [...now, ...Object.values(plan.per ?? {}).map((q) => q.formation).filter(Boolean), plan.formation].some((g) => g?.shape === f.shape);
     if (!ok) return `V rozkazu je formace „${SHAPES[f.shape].name}“ (${f.shape})${f.who ? ` z těchto bojovníků: ${f.who.join(", ")}` : ""}, ale v "formations" máš: ${JSON.stringify(got.map((g) => ({ shape: g.shape, order: g.order })))}. Oprav ji přesně podle rozkazu, ostatní nech.`;
   }
   return "";
 }
-var FIGHT = /utoc|utok|napad|znic|zabi|sejm|vrhn|vyraz|bojuj|\bboj|pobij|poraz|dobyj|dobijt|obejd|obejit|obchv|oblic|obklic|sevr|kridl|zleva|zprava|bodn|bodej|lecc|leck|vsichni na ne|do nich|chran|kryj/;
+var FIGHT = /proraz|prolom|pronikn|smet|utoc|utok|napad|znic|zabi|sejm|vrhn|vyraz|bojuj|\bboj|pobij|poraz|dobyj|dobijt|obejd|obejit|obchv|oblic|obklic|sevr|kridl|zleva|zprava|bodn|bodej|lecc|leck|vsichni na ne|do nich|chran|kryj/;
 function trim(plan, text) {
   if (FIGHT.test(text)) return;
   for (const u of Object.values(plan.units)) {
@@ -4770,9 +4769,10 @@ function repairSets(lines, plan) {
   const free = [...formsOf(plan)];
   for (const l of lines ?? []) {
     if (!l.who) continue;
-    const near = free.filter((f2) => f2.shape === l.shape).map((f2) => [f2, f2.order.filter((id) => l.who.includes(id)).length]).sort((a, b) => b[1] - a[1])[0];
+    const near = free.filter((f2) => kin(f2.shape, l.shape)).map((f2) => [f2, f2.order.filter((id) => l.who.includes(id)).length]).sort((a, b) => b[1] - a[1])[0];
     if (!near || near[1] * 2 < l.who.length) continue;
     const f = near[0];
+    f.shape = l.shape;
     free.splice(free.indexOf(f), 1);
     if (!sameSet(f.order, l.who)) f.order = [...f.order.filter((id) => l.who.includes(id)), ...l.who.filter((id) => !f.order.includes(id))];
   }

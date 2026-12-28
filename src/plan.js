@@ -41,7 +41,6 @@ function cleanStep(s, id, world, featureIds, warnings) {
   if (type === 'wait_until' && !step.until) return null;
   if (step.feature && !featureIds.has(step.feature)) { warnings.push(`${NAMES[id]}: terénní prvek „${step.feature}“ neexistuje, vybírám nejbližší`); delete step.feature; }
   if (type === 'aim_and_fire' && world.features.some(f => f.id === step.feature && f.type === 'bush')) step.type = 'fire_at';
-  if (type === 'fire_at' && !step.feature) { warnings.push(`${NAMES[id]}: nevím, do kterého porostu střílet`); return null; }
   if (type === 'formation_follow' && (!ALLIES.includes(step.leader) || step.leader === id)) { warnings.push(`${NAMES[id]}: formace bez platného vůdce`); return null; }
   return step;
 }

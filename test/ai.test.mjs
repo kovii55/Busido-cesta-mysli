@@ -25,7 +25,7 @@ const calls = [];
 let script;
 globalThis.fetch = async (url, o) => { calls.push({ url, body: JSON.parse(o.body) }); const r = script.shift(); if (r instanceof Error) throw r; return { ok: r[0] < 400, status: r[0], statusText: '', text: async () => typeof r[1] === 'string' ? r[1] : JSON.stringify(r[1]) }; };
 const good = t => [200, { candidates: [{ content: { parts: [{ text: 'přemýšlím', thought: true }, { text: t }] } }] }];
-const s = { ...defaults, provider: 'gemini', geminiKey: 'TEST' };
+const s = { ...defaults, provider: 'gemini', geminiKey: 'TEST', middle: '' };
 const plan = '{"units":{"takeda":{"steps":[{"type":"engage"}]}}}';
 script = [good(plan)]; let r = await callTacticalAI(s, 'x');
 if (r.model !== 'gemini-flash-lite-latest' || calls[0].body.generationConfig.responseMimeType !== 'application/json' || calls[0].body.generationConfig.responseSchema) bad('hlavni');

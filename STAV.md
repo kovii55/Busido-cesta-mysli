@@ -104,12 +104,21 @@ s nastavitelným odstupem 2–10 m).
 - Prohlížeč: `test/v23.py scenes|ai|hills|mark`.
 - Volnou chůzi po scénkách hráč NECHCE.
 
+## Verze 2.3 – funkčnost bitvy
+- Formace trvá, dokud ji hráč nerozpustí. Mění se jen přidáním, oddělením nebo přesunem člena; jejich ostatním zůstane. `planner.js`: `setFormation`, `breakUp`, `moveTo`, `quit`; `sim.js`: `release`.
+- Každá formace má vlastní oddíl (`home`, `freeSquad`), oddílů je 24 (A–X), v kartě se ukážou jen použité. Označovat jde napříč oddíly. „Rozpustit“, rozestupy a „Zrušit následování“ platí jen pro označené (`marked`, `chasers`).
+- Přesun mezi oddíly nemaže rozkazy. ↶ Zpět vrací poslední změnu celého konceptu (`snap`).
+- Vlastní úkol člena formace (výstřel, kryt…) je krok v pořadí: `errand` dá vedoucímu `signal` (s `wait` na odeslané) a členovi `leave` + úkol + návrat. Vedoucí sám: `away` … `rejoin`. Testy `groups.test.mjs`, `queue.test.mjs`.
+- AI: `understand.js` (text → plán). Formát `formations` je seznam, dál `release` a `disband`; prompt dostává `groups`. Sestava, pořadí a rozestupy se porovnají s tím, co je v textu doslova (`readForms` v parseru), a opraví se. Nevyžádaný útok se zahodí. Mezi modely přibyl `gemini-flash-latest`. Zkoušeno se skutečným Gemini.
+- Zkouška v konzoli prohlížeče bez zásahu do hry: `await busido.zkus('Kiso a Mori do klínu', { before: ['…'] })`.
+- Tvrze (`forts.js`, `fortview.js`): celá a zbořená, výstup po schodech nebo suti, hradba zachytí 45 / 28 % střel zdola, střelba shora +20 %, zblízka se přes hradbu nebojuje. Asi na polovině map, vlastní náhoda (seed + 505), nahradí nejvýš dva balvany. Test `forts.test.mjs`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
 
 ## Další krok (popis od hráče, příloha „hlavní menu a příběh“)
-1. Doladit scénky podle toho, co pošle skutečný Gemini
+1. Příběh (hráč ho odložil, teď je na řadě funkčnost bitvy)
 2. Minihry (paměť, logika, znalosti); brnění v boji; ikona a manifest na plochu
 3. Doladit obtížnost otázek a 10 na 10 podle zkušeností se skutečným Gemini
 

@@ -611,7 +611,7 @@ function stepText(sim, s) {
   if (s.type === 'formation_follow') return 's formací';
   if (s.type === 'form_up') return `utvoří ${SHAPE[s.f.shape]} (${s.f.order.length}, ${s.f.spacing} m)`;
   if (s.type === 'break_up') return s.of === undefined ? `do oddílu ${SQUADS[s.squad]}` : s.squad !== undefined ? 'oddělí se' : 'rozpustí formaci';
-  if (s.type === 'fire_at') return `výstřel do: ${featureName(sim, s.feature)}`;
+  if (s.type === 'fire_at') return s.feature ? `výstřel do: ${featureName(sim, s.feature)}` : 'výstřel do nejbližšího porostu';
   if (s.type === 'follow_group') return `jde za: ${whoName(s.who)} (${s.gap} m)`;
   if (s.peace) return `bez boje ${stepText(sim, { ...s, peace: false })}`;
   if (s.type === 'move_to') return s.feature ? featureName(sim, s.feature) : 'bod na mapě';
@@ -669,6 +669,7 @@ export function routes(sim, d, briefing) {
 
 export function cardHtml(sim, d, first) {
   const hot = marked(sim, d), f = hot.length ? formationOf(sim, d, hot[0]) : null, used = usedSquads(sim, d), chase = chasers(sim, d);
+  if (chase.length) d.gap = (d.units[chase[0]] ?? remaining(sim, chase[0])).findLast(s => s.type === 'follow_group').gap;
   const chip = id => {
     const i = d.sel.indexOf(id);
     return `<button data-pick="${id}" class="u-${id}${i >= 0 ? ' on' : ''}">${i >= 0 && d.sel.length > 1 ? `<b>${i + 1}.</b> ` : ''}${NAMES[id]}</button>`;

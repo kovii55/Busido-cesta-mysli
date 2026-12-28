@@ -7,19 +7,20 @@ import { loadSettings, callTacticalAI, buildPrompt } from './ai.js';
 import * as planner from './planner.js';
 
 const formsOf = p => [...(p.forms ?? []), ...(p.formation?.order ? [p.formation] : []), ...Object.values(p.per ?? {}).map(q => q.formation).filter(f => f?.order), ...(p.march?.order?.length ? [p.march] : [])];
+const kin = (a, b) => a === b || [a, b].sort().join() === 'arrow,wedge'; // malý šíp je klín
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 // Sedí formace od AI s tím, co je v textu doslova? Vrací popis chyby pro opravu.
 export function formGap(lines, plan, sim, d) {
   repairSets(lines, plan);
   const got = formsOf(plan), now = planner.groups(sim, d).map(g => g.formation).filter(Boolean);
   for (const f of lines ?? []) {
-    const ok = got.some(g => g.shape === f.shape && (!f.who || sameSet(g.order, f.who))) || (!f.who && [...now, ...Object.values(plan.per ?? {}).map(q => q.formation).filter(Boolean), plan.formation].some(g => g?.shape === f.shape));
+    const ok = got.some(g => kin(g.shape, f.shape) && (!f.who || sameSet(g.order, f.who))) || (!f.who && [...now, ...Object.values(plan.per ?? {}).map(q => q.formation).filter(Boolean), plan.formation].some(g => g?.shape === f.shape));
     if (!ok) return `V rozkazu je formace „${SHAPES[f.shape].name}“ (${f.shape})${f.who ? ` z těchto bojovníků: ${f.who.join(', ')}` : ''}, ale v "formations" máš: ${JSON.stringify(got.map(g => ({ shape: g.shape, order: g.order })))}. Oprav ji přesně podle rozkazu, ostatní nech.`;
   }
   return '';
 }
 // AI nesmí přidat útok, o kterém hráč nemluvil
-const FIGHT = /utoc|utok|napad|znic|zabi|sejm|vrhn|vyraz|bojuj|\bboj|pobij|poraz|dobyj|dobijt|obejd|obejit|obchv|oblic|obklic|sevr|kridl|zleva|zprava|bodn|bodej|lecc|leck|vsichni na ne|do nich|chran|kryj/;
+const FIGHT = /proraz|prolom|pronikn|smet|utoc|utok|napad|znic|zabi|sejm|vrhn|vyraz|bojuj|\bboj|pobij|poraz|dobyj|dobijt|obejd|obejit|obchv|oblic|obklic|sevr|kridl|zleva|zprava|bodn|bodej|lecc|leck|vsichni na ne|do nich|chran|kryj/;
 function trim(plan, text) {
   if (FIGHT.test(text)) return;
   for (const u of Object.values(plan.units)) { const l = u.steps.filter(s => s.type !== 'engage'); if (l.length) u.steps = l; }
@@ -29,9 +30,9 @@ function repairSets(lines, plan) {
   const free = [...formsOf(plan)];
   for (const l of lines ?? []) {
     if (!l.who) continue;
-    const near = free.filter(f => f.shape === l.shape).map(f => [f, f.order.filter(id => l.who.includes(id)).length]).sort((a, b) => b[1] - a[1])[0];
+    const near = free.filter(f => kin(f.shape, l.shape)).map(f => [f, f.order.filter(id => l.who.includes(id)).length]).sort((a, b) => b[1] - a[1])[0];
     if (!near || near[1] * 2 < l.who.length) continue;
-    const f = near[0]; free.splice(free.indexOf(f), 1);
+    const f = near[0]; f.shape = l.shape; free.splice(free.indexOf(f), 1);
     if (!sameSet(f.order, l.who)) f.order = [...f.order.filter(id => l.who.includes(id)), ...l.who.filter(id => !f.order.includes(id))];
   }
 }

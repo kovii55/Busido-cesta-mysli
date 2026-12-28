@@ -57,4 +57,8 @@ const two = ['Takeda, Sanada a Kiso do klínu, Kiso první', 'Mori a Asano za se
 }
 { const { sim } = after(two, 'Sanada ať vystřelí do keře, potom ať klín pokračuje k pravé bráně.'); if (WEAPONS[sim.byId.sanada.weapon].ranged && type(sim, 'kiso') !== 'signal,move_to') bad('strela-a-dal', type(sim, 'kiso'), type(sim, 'sanada')); if (type(sim, 'kiso').includes('away')) bad('klin-neni-solo', type(sim, 'kiso')); }
 { const { sim, f } = after([], 'Já povedu Hattoriho s Takedou v zástupu k bráně, Sanada s Kisem ať jdou za námi 6 metrů.'); if (f !== 'column:velitel,hattori,takeda' || type(sim, 'sanada') !== 'follow_group' || type(sim, 'velitel') !== 'move_to') bad('za-nami', f, type(sim, 'sanada'), type(sim, 'velitel')); }
+{ // šíp ze dvou až čtyř lidí je klín, AI to smí nazvat šípem
+  const sim = fresh(10), l = parseOrder('Mori, Velitel a Uesugi utvoří šíp a prorazí středem.', sim), p = validatePlan({ units: {}, formations: [{ shape: 'arrow', order: ['mori', 'velitel', 'sanada', 'uesugi'] }] }, sim.world);
+  if (formGap(l.lines, p, sim, P.newDraft()) || p.forms[0].shape !== 'wedge' || p.forms[0].order.join() !== 'mori,velitel,uesugi') bad('sip', p.forms);
+}
 console.log('Selhání:', fail);
