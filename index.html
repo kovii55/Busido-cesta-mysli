@@ -1785,6 +1785,10 @@ function hurt(sim2, src, tgt, dmg) {
   if (guard) dmg = Math.round(dmg * (guard > 1 ? 0.7 : 0.82));
   tgt.hp = Math.max(0, tgt.hp - dmg);
   tgt.hitT = sim2.t;
+  if (!melee) {
+    tgt.pelt = sim2.t - (tgt.peltT ?? -99) < 8 ? tgt.pelt + 1 : 1;
+    tgt.peltT = sim2.t;
+  }
   if (melee) tgt.cutT = sim2.t;
   if (src.weapon === "kusarigama") tgt.stun = Math.max(tgt.stun ?? 0, sim2.t + 0.6);
   if (tgt.team === "ally") sim2.lastAllyHit = sim2.t;
@@ -2278,6 +2282,18 @@ function runStep(sim2, u, dt) {
       u.path = [];
       u.crouch = true;
       strikeInReach(sim2, u);
+      if (u.team === "ally") {
+        const shot = [u, ...followersOf(sim2, u)].find((o2) => o2.pelt >= 2 && sim2.t - o2.peltT < 3);
+        if (shot && foesOf(sim2, u).some((f) => !f.hidden && canSee(sim2, shot, f))) {
+          shot.pelt = 0;
+          u.crouch = false;
+          u.bush = null;
+          sim2.log.push({ t: sim2.t, text: `Léčka je prozrazená, ${u.name} vyráží` });
+          u.queue.splice(u.step, 1, { type: "engage", target: "nearest" });
+          u.stepT = 0;
+          return;
+        }
+      }
       if (s.until && eventMet(sim2, u, s)) {
         u.crouch = false;
         done();

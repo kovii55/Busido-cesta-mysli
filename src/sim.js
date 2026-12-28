@@ -811,7 +811,7 @@ function hurt(sim, src, tgt, dmg) {
   const guard = shoulder(sim, tgt);
   if (guard) dmg = Math.round(dmg * (guard > 1 ? 0.7 : 0.82));
   tgt.hp = Math.max(0, tgt.hp - dmg);
-  tgt.hitT = sim.t; if (melee) tgt.cutT = sim.t; // šíp z dálky formaci k boji zblízka neotevírá
+  tgt.hitT = sim.t; if (!melee) { tgt.pelt = sim.t - (tgt.peltT ?? -99) < 8 ? tgt.pelt + 1 : 1; tgt.peltT = sim.t; } if (melee) tgt.cutT = sim.t; // šíp z dálky formaci k boji zblízka neotevírá
   if (src.weapon === 'kusarigama') tgt.stun = Math.max(tgt.stun ?? 0, sim.t + 0.6); // řetěz
   if (tgt.team === 'ally') sim.lastAllyHit = sim.t;
   note(sim, 'hit', src, tgt, { dmg, dead: tgt.hp <= 0 });
@@ -1164,6 +1164,10 @@ function runStep(sim, u, dt) {
       u.status = label ?? 'Léčka v keři';
       u.waiting = true; u.path = []; u.crouch = true;
       strikeInReach(sim, u);
+      if (u.team === 'ally') { // střelci o léčce vědí: ležet a nechat se ostřelovat nemá smysl
+        const shot = [u, ...followersOf(sim, u)].find(o => o.pelt >= 2 && sim.t - o.peltT < 3);
+        if (shot && foesOf(sim, u).some(f => !f.hidden && canSee(sim, shot, f))) { shot.pelt = 0; u.crouch = false; u.bush = null; sim.log.push({ t: sim.t, text: `Léčka je prozrazená, ${u.name} vyráží` }); u.queue.splice(u.step, 1, { type: 'engage', target: 'nearest' }); u.stepT = 0; return; }
+      }
       if (s.until && eventMet(sim, u, s)) { u.crouch = false; done(); }
       return;
     }
