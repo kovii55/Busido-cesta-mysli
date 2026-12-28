@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#3a2e25">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikona-192.png"><link rel="apple-touch-icon" href="ikona-192.png">
 <title>BUŠIDÓ: Cesta mysli</title>
 <meta name="claude:search" content="Taktická 3D hra o samurajích, v níž hráč vede tým psanými českými rozkazy. Trénuje paměť a logiku. Soumrakový japonský svitek se sakurami a branou torii.">
 <style>
@@ -30,7 +32,7 @@ button{cursor:pointer}button.on{background:#9e1b24;border-color:#e87a96}
 #hud button{flex:none;padding:4px 6px}
 #timer{position:fixed;right:8px;top:calc(46px + env(safe-area-inset-top));font-size:14px;pointer-events:none}
 #sent{position:fixed;left:8px;right:56px;top:calc(46px + env(safe-area-inset-top));font-size:11px;pointer-events:none;text-shadow:0 1px 3px #000;max-height:2.8em;overflow:hidden}
-#zoom{position:fixed;right:6px;top:34%;display:flex;flex-direction:column;gap:5px}
+#zoom{position:fixed;right:6px;top:calc(76px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:5px}
 #zoom button{width:36px;height:36px;padding:0;background:#2a2019bb}
 #card{position:fixed;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));max-width:460px;margin:auto;background:#3a2e25d9;border:1px solid #8a7050;border-radius:12px;backdrop-filter:blur(3px)}
 #cardHead{display:flex;justify-content:space-between;align-items:center;padding:5px 10px}
@@ -47,7 +49,7 @@ dialog{margin:auto;width:min(94vw,520px);max-height:85vh;background:#3a2e25;colo
 dialog::backdrop{background:#0008}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin-top:6px}
 .dh{display:flex;justify-content:space-between;margin-bottom:8px}
-.squads span{align-self:center}#who{display:flex;gap:3px;flex:none}.plan ul{margin:2px 0}.news{color:#ffd98a;font-weight:bold}#cardBody summary{cursor:pointer}.drawers{gap:4px;border-top:1px solid #8a705066;padding-top:5px;margin-top:5px}#card.planning .drawers button{padding:5px 7px}.drawers .on{background:#6a4a2c;border-color:#e0b45a}.code{font-size:34px;letter-spacing:6px;text-align:center;font-weight:bold;color:#ffd98a;margin:8px 0;user-select:all}#code{font-size:18px;width:120px;text-transform:uppercase;letter-spacing:2px}.drawer{display:flex;flex-wrap:wrap;gap:5px;background:#2a201a99;border-radius:8px;padding:5px;margin:4px 0}.drawer .chips{display:contents}.drawer ul,.drawer .gear{width:100%}.drawer .hint{width:100%}#card.planning:has(.drawer) .tabs{display:none}.gear{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.gear label{margin:0}.gear select{font-size:14px;padding:3px;min-width:0}#card.planning .chips{gap:5px;margin:4px 0}#card.planning #cardBody{max-height:45vh}#card.planning .drawer button{font-size:12px;padding:5px 8px}.drawer ul{margin:4px 0;padding-left:18px}
+.squads span{align-self:center}#who{display:flex;gap:3px;flex:none}.plan ul{margin:2px 0}.news{color:#ffd98a;font-weight:bold}#cardBody summary{cursor:pointer}.drawers{gap:4px;border-top:1px solid #8a705066;padding-top:5px;margin-top:5px}#card.planning .drawers button{padding:5px 7px}.drawers .on{background:#6a4a2c;border-color:#e0b45a}.code{font-size:34px;letter-spacing:6px;text-align:center;font-weight:bold;color:#ffd98a;margin:8px 0;user-select:all}#code{font-size:18px;width:120px;text-transform:uppercase;letter-spacing:2px}.drawer{display:flex;flex-wrap:wrap;gap:5px;background:#2a201a99;border-radius:8px;padding:5px;margin:4px 0}.drawer .chips{display:contents}.drawer ul,.drawer .gear{width:100%}.drawer .hint{width:100%}.fullbtn{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));pointer-events:auto;font-size:19px;padding:4px 10px}.nofull .fullbtn,.nofull #full{display:none}.orders{border-top:1px solid #8a705066;margin-top:5px;padding-top:4px}.orders ul{margin:2px 0}.gap{align-self:center}#card.planning .chips{gap:5px;margin:4px 0}#card.planning #cardBody{max-height:50vh}#card.planning .drawer button{font-size:12px;padding:5px 8px}.drawer ul{margin:4px 0;padding-left:18px}
 #card.busy #stop{pointer-events:auto}
 #fw{width:100%;max-height:46vh;touch-action:none;background:#2a2019;border:1px solid #6e573e;border-radius:8px}#fw g{cursor:grab}#fw .hit.pick{stroke:#fff;stroke-width:2.5}.gapl{stroke:#cbb68c;stroke-width:1.2;stroke-dasharray:3 3;fill:none}.gapl.solid{stroke-dasharray:none}
 .ft{fill:#cbb68c;font-size:11px}.fl{fill:#1c0f08;font-size:11px;font-weight:bold;pointer-events:none}.fw{fill:#e8d8b4;font-size:9px;pointer-events:none}.shapes button{font-size:12px}
@@ -91,7 +93,7 @@ table{width:100%;font-size:12.5px;border-collapse:collapse}td{padding:4px 3px;bo
 </div>
 <div id="sent"></div>
 <div id="timer"></div>
-<div id="zoom"><button id="zin">+</button><button id="zc">⌖</button><button id="zout">−</button></div>
+<div id="zoom"><button id="zin">+</button><button id="zc">⌖</button><button id="zout">−</button><button id="full" title="Celá obrazovka">⛶</button></div>
 <div id="card"><div id="cardHead"><b id="cardTitle"></b><button id="fold">Sbalit / rozbalit</button></div><div id="cardBody"></div></div>
 <div id="menu"></div>
 <dialog id="dlg"><div class="dh"><b id="dlgTitle"></b><button id="dlgClose">✕</button></div><div id="dlgBody"></div></dialog>

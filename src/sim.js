@@ -668,10 +668,10 @@ function findFeature(sim, u, step, type) {
   // kryt ve střední linii, ne kdesi za zády
   const line = type === 'boulder' ? list.filter(f => Math.abs(f.z) > 5 && Math.abs(f.z) < 11) : [];
   if (line.length) list = line;
-  // za jeden balvan nebo do jednoho keře se vejdou tři, další si najdou jiný
+  // sami si za jeden kryt nebo do jednoho keře vlezou nejvýš dva, další si najdou jiný
   if (step.pick && sim.world.features.some(f => f.id === step.pick)) return sim.world.features.find(f => f.id === step.pick);
   const crowd = f => alive(sim, u.team).filter(o => o !== u && o.queue[o.step]?.pick === f.id).length;
-  const best = list.sort((a, b) => dist(a, u) + (crowd(a) > 2 ? 40 : 0) - dist(b, u) - (crowd(b) > 2 ? 40 : 0))[0];
+  const best = list.sort((a, b) => dist(a, u) + (crowd(a) > 1 ? 40 : 0) - dist(b, u) - (crowd(b) > 1 ? 40 : 0))[0];
   step.pick = best?.id;
   return best;
 }
@@ -721,10 +721,10 @@ function move(sim, u, dt, mult = 1) {
       if (d > 1 && sim.formation.shape !== 'column' && u.course !== undefined) { const off = turned(Math.atan2(p.x - u.x, p.z - u.z), u.course); if (off > 0.5) mult *= Math.max(0.1, 1 - (off - 0.5) * 1.3); }
     }
   }
-  // skoro se nehne (stojící spolubojovník ho tlačí zpět) – na chvíli kolem něj projde
+  // skoro se nehne (někdo mu stojí v cestě) – na chvíli se začne protlačovat bokem kolem něj
   const m = u.mark;
   if (!m || sim.t - m.seen > 0.2) u.mark = { x: u.x, z: u.z, t: sim.t, seen: sim.t };
-  else if (sim.t - m.t > 1.2) { if (dist(u, m) < 0.4) u.ghost = sim.t + 1; u.mark = { x: u.x, z: u.z, t: sim.t, seen: sim.t }; }
+  else if (sim.t - m.t > 0.7) { if (dist(u, m) < 0.4) u.slip = sim.t + 1; u.mark = { x: u.x, z: u.z, t: sim.t, seen: sim.t }; }
   else m.seen = sim.t;
   const wet = w.crossings.some(c => c.type === 'ford' && Math.abs(u.x - c.x) < c.half && Math.abs(u.z - w.riverZ(u.x)) < w.river.w);
   let v = SPEED * mult * (wet ? 0.65 : 1) * (u.inBush ? 0.55 : 1) * ({ tate: 0.85, nagae: 0.9, wakizasi: 1.12 }[u.weapon] ?? 1) * (sim.t - (u.aimT ?? -9) < 0.12 && u.team === 'ally' && u.queue[u.step]?.type !== 'formation_follow' ? 0.5 : 1); // kdo jde ve formaci, míří za chůze, ale neopozdí se
@@ -739,7 +739,7 @@ function move(sim, u, dt, mult = 1) {
   }
   const a0 = Math.atan2(p.x - u.x, p.z - u.z);
   u.face = a0;
-  const others = alive(sim).filter(o => o !== u && !(o.team === u.team && u.ghost > sim.t));
+  const others = alive(sim).filter(o => o !== u);
   const offs = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
   const clear = off => { // nevrážet do někoho, kdo stojí v cestě
     const x = u.x + Math.sin(a0 + off) * 0.6, z = u.z + Math.cos(a0 + off) * 0.6;
@@ -763,16 +763,27 @@ const elbow = (sim, a, b) => {
   const f = formationIn(sim, a.squad);
   return f && f.order.includes(a.id) && f.order.includes(b.id) ? Math.min(RADIUS * 1.6, f.spacing * 0.85) : RADIUS * 1.6;
 };
+// Těla jsou pevná: kdo se překrývá, odstrčí se. Jdoucí odtlačí stojícího víc než on jeho; kdo se protlačuje, sune se bokem.
 function separate(sim) {
-  const list = alive(sim);
-  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-    const a = list[i], b = list[j], d = dist(a, b);
-    if (a.team === b.team && (a.ghost > sim.t || b.ghost > sim.t)) continue;
-    const near = elbow(sim, a, b);
-    if (d >= near || d === 0) continue;
-    const push = (near - d) / 2, dx = (a.x - b.x) / d * push, dz = (a.z - b.z) / d * push;
-    if (walkable(sim.grid, a.x + dx, a.z + dz)) { a.x += dx; a.z += dz; }
-    if (walkable(sim.grid, b.x - dx, b.z - dz)) { b.x -= dx; b.z -= dz; }
+  const list = alive(sim), walks = u => u.path.length > 0 && u.movedT === sim.t, puppet = u => sim.net && u.team === 'enemy';
+  for (let pass = 0; pass < 6; pass++) {
+    let hit = false;
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j]; let dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
+      const near = elbow(sim, a, b);
+      if (d >= near - 0.01) continue;
+      hit = true;
+      if (d < 0.01) { dx = Math.sin(i * 2.4 + j); dz = Math.cos(i * 2.4 + j); d = 1; } // přesně na sobě
+      const turn = pass < 3 && a.team === b.team && (a.slip > sim.t || b.slip > sim.t) ? 0.9 : 0, c = Math.cos(turn), s = Math.sin(turn), gap = near - Math.min(d, Math.hypot(a.x - b.x, a.z - b.z));
+      const ux = (dx * c + dz * s) / d, uz = (dz * c - dx * s) / d;
+      let part = walks(a) === walks(b) ? 0.5 : walks(a) ? 0.3 : 0.7; // kolik z odstrčení připadne na a
+      if (puppet(a)) part = 0; else if (puppet(b)) part = 1;
+      const shove = (u, k) => { if (k && walkable(sim.grid, u.x + ux * k, u.z + uz * k)) { u.x += ux * k; u.z += uz * k; return true; } return !k; };
+      const okA = shove(a, gap * part), okB = shove(b, -gap * (1 - part));
+      if (!okA && !puppet(b)) shove(b, -gap * part); // kdo má za zády kámen, neuhne, ustoupí ten druhý
+      if (!okB && !puppet(a)) shove(a, gap * (1 - part));
+    }
+    if (!hit) break;
   }
 }
 
@@ -949,10 +960,11 @@ function coverSpot(sim, u, f) {
   const mates = alive(sim, u.team).filter(o => o !== u && o.hide).map(o => o.hide);
   // volné místo, které balvan opravdu kryje před co nejvíce střelci
   let pick = null, best = 0;
-  for (const rad of [0.75, 0.95, 1.2, 1.5, ...((sim.formation?.order.length ?? 0) > 3 ? [2, 2.5, 3.1] : [])]) {
+  const here = mates.filter(m => m.id === f.id).length; // za společným balvanem se mačkají v řadách za sebou
+  for (const rad of [0.75, 0.95, 1.2, 1.5, ...(here > 1 ? [1.9, 2.3, 2.7, 3.1, 3.5, 3.9] : [])]) {
     for (const off of [0, 0.45, -0.45, 0.25, -0.25, 0.65, -0.65]) {
       const rr = f.radius + rad, p = { x: f.x + Math.sin(a + off) * rr, z: f.z + Math.cos(a + off) * rr };
-      if (!walkable(sim.grid, p.x, p.z) || mates.some(m => dist(m, p) <= 1.05)) continue;
+      if (!walkable(sim.grid, p.x, p.z) || mates.some(m => dist(m, p) <= (here > 1 ? 0.9 : 1.05))) continue;
       // s rezervou: kryté musí být i místo o kousek vedle
       const sx = Math.cos(a + off) * 0.25, sz = -Math.sin(a + off) * 0.25;
       const covered = guns.filter(g => blockedBy(sim, g, p) && blockedBy(sim, g, { x: p.x + sx, z: p.z + sz }) && blockedBy(sim, g, { x: p.x - sx, z: p.z - sz })).length;
@@ -963,15 +975,6 @@ function coverSpot(sim, u, f) {
   pick ??= nearestFree(sim.grid, f.x + Math.sin(a) * (f.radius + 0.9), f.z + Math.cos(a) * (f.radius + 0.9));
   u.hide = { id: f.id, a, x: pick.x, z: pick.z };
   u.goal = null;
-}
-
-// Velká formace se rozdělí za několik sousedních balvanů, po třech
-function rockFor(sim, u, rock) {
-  const room = (sim.formation?.order.length ?? 0) > 6 ? 5 : 6;
-  if (!rock || (sim.formation?.order.length ?? 0) <= 3) return rock;
-  const at = f => alive(sim, u.team).filter(o => o !== u && o.hide?.id === f.id).length;
-  if (u.hide && at({ id: u.hide.id }) < room) return sim.world.features.find(f => f.id === u.hide.id);
-  return sim.world.features.filter(f => f.type === 'boulder' && f.radius > 0.9).sort((a, b) => dist(a, rock) - dist(b, rock)).find(f => at(f) < room) ?? rock;
 }
 
 const turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -1315,7 +1318,7 @@ function runStep(sim, u, dt) {
       // vedoucí se kryje nebo leží v keři: formace udělá totéž u stejného místa
       const still = !leadStep || ['take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until'].includes(leadStep.type);
       // (dokud tam vedoucí sám nedojde, jdou všichni dál ve formaci za ním)
-      const rock = still && lead.hide && dist(lead, lead.hide) < 1.6 && rockFor(sim, u, sim.world.features.find(f => f.id === lead.hide.id));
+      const rock = still && lead.hide && dist(lead, lead.hide) < 1.6 && sim.world.features.find(f => f.id === lead.hide.id); // celá formace za tentýž balvan
       if (rock) {
         updateCover(sim, u, rock); keepCover(sim, u, dt);
         u.waiting = dist(u, u.hide) < 0.5; u.status = `V krytu s: ${lead.name}`;
@@ -1526,7 +1529,9 @@ function unstick(sim) {
     if (!wants || !p || dist(p, u) > 0.6 || sim.t - Math.max(u.atk ?? -9, u.cutT ?? -9) < 1.5) u.pin = wants ? { x: u.x, z: u.z, t: sim.t } : p && sim.t - p.seen < 0.5 ? p : null;
     if (u.pin && wants) u.pin.seen = sim.t;
     const stuck = u.pin && wants && sim.t - u.pin.t > ((u.pace ?? 1) < 0.5 ? 7 : 4.5);
-    if (!(u.jail >= 2) && !stuck) continue;
+    // mačkanice o místo za úkrytem není zaseknutí: tam se o místo dál strká
+    const crush = u.hide && dist(u, u.hide) < 4 && alive(sim, u.team).some(o => o !== u && dist(o, u) < 1.1);
+    if (!(u.jail >= 2) && (!stuck || crush)) continue;
     // z uvěznění jen o kousek vedle; při zaseklé chůzi aspoň metr směrem, kam šel
     const goal = u.path.at(-1), others = alive(sim).filter(o => o !== u), near = u.jail >= 2 ? u : { x: u.x + (goal.x - u.x) / (dist(u, goal) || 1) * 1.2, z: u.z + (goal.z - u.z) / (dist(u, goal) || 1) * 1.2 };
     const q = wayOut(sim.grid, near, others);

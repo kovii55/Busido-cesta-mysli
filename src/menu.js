@@ -14,7 +14,7 @@ const SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 }; // míst
 
 export const campOf = theme => SCENES[theme] ?? 3;
 
-export function createMenu({ root, view, start, startStory, showSettings, scene, meet, startDuel }) {
+export function createMenu({ root, view, start, startStory, showSettings, scene, meet, startDuel, full }) {
   let net = { state: 'idle' }, call = null; // hledání soupeře
   let screen = null, size = store.lastMode(), tab = 'helmet', sure = false, note = '';
   const api = {
@@ -66,8 +66,8 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     },
     home() {
       const p = store.profile(), r = store.rank(), [n, vs, , icon] = MODES[size];
-      return `<div class="mtop"><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
-          <div class="who"><b>${esc(p.name || NAMES.velitel)}</b><span>${r.name}</span></div>
+      return `<div class="mtop"><button class="fullbtn" data-full title="Celá obrazovka">⛶</button><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
+          <div class="who"><b>${esc(p.name || NAMES.velitel)}</b><span>${r.name} · ${r.points}</span></div>
           <div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${store.todayLine()}</p></div>
         <div class="mbot">${tale()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small>${vs}</small></span><em>změnit ▸</em></button>
           <button class="seal play" data-play>HRÁT</button>
@@ -95,7 +95,8 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
       const box = ([k, n]) => { const g = store.improvement(k, l); return `<div class="stat"><b>${n}</b> <span class="num">${pct(g.avg)}</span> <span class="small">z ${g.n} ${g.n === 1 ? 'bitvy' : 'bitev'}</span>${line(g.line)}</div>`; };
       const prog = ([k, n]) => { const g = store.progress(k, l); const how = g.value === null ? 'Dnes ještě nemáš výsledek.' : g.days.length ? `${pct(g.today)} dnes × součet předchozích dnů ${Math.round(g.sum)} %` : 'První den řady. Od zítřka se dnešní průměr začne násobit.'; return `<div class="stat"><b>${n}</b> <span class="num">${pct(g.value)}</span><p class="small">${how}</p>${bars(g)}</div>`; };
       return `<div class="page">${back('Pokrok')}
-        <h3>${r.name}</h3><div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${r.next ? `Do hodnosti ${r.next} chybí ${r.need.toFixed(1).replace('.', ',')} bodu. Body dává průměr Paměti a Logiky, vítězství čtvrt bodu navíc.` : 'Nejvyšší hodnost.'}</p>
+        <h3>${r.name}</h3><div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${r.next ? `Máš ${r.points} bodů cti, do hodnosti ${r.next} chybí ${r.need}.` : `Nejvyšší hodnost, ${r.points} bodů cti.`}</p>
+        <p class="small">Výhra čest přidá, prohra ubere, a když jí ubude moc, hodnost klesne. Čím vyšší hodnost, tím méně dá výhra a tím víc bolí prohra. Lepší Paměť a Logika zvyšují zisk a zmírňují ztrátu. Ašigaru o nic nepřichází. Odemčený vzhled ti zůstane.</p>
         <h3>Zlepšení</h3><p class="small">Průměr všech bitev od posledního vynulování.</p>${store.CATS.map(box).join('')}<button class="shout" data-reset>${sure ? 'Opravdu začít počítat od nuly?' : 'Vynulovat zlepšení'}</button>
         <h3>Postup</h3><p class="small">Dnešní průměr násobený součtem průměrů z předchozích dnů, dokud řada není přerušená.</p>${store.CATS.map(prog).join('')}
         <h3>Odznaky</h3><div class="badges">${Object.entries(store.BADGES).map(([k, [i, n, t]]) => `<div class="${store.hasBadge(k, l) ? '' : 'off'}"><span>${i}</span><b>${n}</b><small>${t}</small></div>`).join('')}</div>
@@ -114,6 +115,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     },
     data() {
       return `<div class="page">${back('Nastavení')}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
+        <h3>Celá obrazovka</h3><p class="small">Tlačítko ⛶ schová řádek prohlížeče. Natrvalo: v Chromu otevři nabídku ⋮ a dej „Přidat na plochu“ (Instalovat). Hra se pak spouští z plochy jako aplikace.</p>
         <h3>Záloha postupu</h3><p class="small">Výsledky, odznaky, příběh a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
         <button class="shout" data-export>⬇ Uložit zálohu (JSON)</button><button class="shout" data-import>⬆ Nahrát zálohu</button><input type="file" id="file" accept=".json,application/json" hidden><p class="small" id="dataNote">${esc(note)}</p></div>`;
     },
@@ -132,7 +134,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     on('[data-reset]', () => { if (!sure) { sure = true; return draw(); } sure = false; store.resetImprovement(); draw(); });
     on('[data-tab]', b => { tab = b.dataset.tab; view.cam.turn = ['back', 'mon', 'monColor'].includes(tab) ? Math.PI + 0.35 : 0.35; draw(); });
     on('[data-opt]', b => { const p = store.profile(); p[tab] = b.dataset.opt; store.saveProfile(p); view.cam.weapon = p.weapon; view.setLook(store.lookOf(p)); draw(); });
-    on('[data-ai]', showSettings);
+    on('[data-ai]', showSettings); on('[data-full]', full);
     on('[data-dsize]', b => { size = +b.dataset.dsize; draw(); });
     on('[data-host]', () => seek('host', newCode())); on('[data-random]', () => seek('random'));
     on('[data-hang]', () => { hang(); draw(); });

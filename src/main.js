@@ -23,7 +23,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '2.7', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
+const SEG = 5, VERSION = '2.8', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
 let duel = null; // spojení se soupeřem: { link, size, mine, theirs, peerT, until }
 
 // --- začátek bitvy ---
@@ -126,7 +126,7 @@ function renderCard() {
 const briefing = () => ['scout', 'observe', 'order'].includes(phase) || (phase === 'wait' && !segment);
 function freshDrafts() {
   const cmd = sim && solo() ? commander() : null;
-  drafts = { text: '', plan: planner.newDraft(cmd, cmd ? sim.byId[cmd].squad : 0), said: [], tapped: false }; mode = 'text'; planning = null; view.cam.plan = { zoom: 1, x: 0, z: 0 };
+  drafts = { text: '', plan: planner.newDraft(cmd, cmd ? sim.byId[cmd].squad : 0), said: [], tapped: false }; mode = 'text'; planning = null; view.cam.plan = { zoom: sim?.size === 10 ? 1.2 : 1, x: 0, z: 0 };
 }
 function setMode(m) {
   mode = m;
@@ -138,7 +138,7 @@ function setMode(m) {
   if (planning) refreshPlan(); else { view.drawPlan(sim); renderCard(); }
 }
 function modeTabs() {
-  return `<div class="chips tabs">${[['text', '✍️ Psát'], ['map', '👆 Klikat na mapě'], ['quiet', '🏃 Bez boje na místo…']].map(([k, n]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${n}${k === 'text' && mode !== k && drafts.text.trim() ? ' •' : ''}</button>`).join('')}</div>`;
+  return `<div class="chips tabs">${[['text', '✍️ Psát'], ['map', '👆 Klikat na mapě']].map(([k, n]) => `<button data-mode="${k}" class="${(mode === 'text') === (k === 'text') ? 'on' : ''}">${n}${k === 'text' && mode !== k && drafts.text.trim() ? ' •' : ''}</button>`).join('')}</div>`;
 }
 const gearList = () => phase !== 'order' ? '' : ALLIES.map(id => `<label>${NAMES[id]}<select data-w="${id}">${Object.entries(WEAPONS).map(([k, w]) => `<option value="${k}" ${sim.byId[id].weapon === k ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>`).join('');
 const gearHtml = () => phase !== 'order' ? '' : `<details id="gearBox" ${gearOpen ? 'open' : ''}><summary>Výbava – ${loadout()}</summary>${gearList()}</details>`;
@@ -147,7 +147,7 @@ function bindShared(c) {
   c.querySelectorAll('[data-w]').forEach(s => s.onchange = () => { setWeapon(sim, s.dataset.w, s.value); renderCard(); });
   c.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     planner.action(sim, drafts.plan, b.dataset.act);
-    if (b.dataset.act === 'reset') { drafts.said = []; drafts.tapped = false; } else if (!b.dataset.act.startsWith('open:')) drafts.tapped = true;
+    if (b.dataset.act === 'reset') { drafts.said = []; drafts.tapped = false; } else if (b.dataset.act.startsWith('open:')) opened = true; else drafts.tapped = true;
     if (planning) { mode = planning.quiet ? 'quiet' : 'map'; refreshPlan(); } else renderCard();
   });
   const shout = c.querySelector('#shout'), back = c.querySelector('#back');
@@ -179,16 +179,20 @@ function renderText(c) {
   $('add').onclick = async () => { if (!drafts.text.trim()) { $('err').textContent = 'Nejdřív něco napiš.'; return; } if (await addText()) setMode(drafts.plan.quiet ? 'quiet' : 'map'); };
 }
 
+let opened = false; // právě se otevřelo okno pod hlavními možnostmi, nasune se do záběru
 function renderPlanner(c) {
   const top = c.scrollTop;
   $('cardTitle').textContent = title() + (mode === 'quiet' ? ' – bez boje' : ' – mapa');
-  c.innerHTML = modeTabs() + planner.cardHtml(sim, planning, phase === 'order', `<div class="gear">${gearList()}</div>`.replace('<div class="gear"></div>', '')) + `<div id="err" class="err"></div>` + extraButton();
+  c.innerHTML = modeTabs() + gearHtml() + planner.cardHtml(sim, planning, phase === 'order') + `<div id="err" class="err"></div>` + extraButton();
   c.scrollTop = top;
+  const win = c.querySelector('.drawer'), seal = c.querySelector('.stick');
+  if (win && opened) { const over = win.getBoundingClientRect().bottom - (seal?.getBoundingClientRect().top ?? innerHeight) + 6; if (over > 0) c.scrollTop += over; }
+  opened = false;
   bindShared(c);
   c.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { planner.toggle(sim, planning, b.dataset.pick); refreshPlan(); });
   const all = c.querySelector('[data-all]'), form = c.querySelector('[data-form]');
   if (all) all.onclick = () => { planner.selectAll(sim, planning, true); refreshPlan(); };
-  if (form) form.onclick = () => { $('dlgTitle').textContent = 'Formace'; openFormation(sim, planning, $('dlgBody'), () => { drafts.tapped = true; $('dlg').close(); refreshPlan(); }); $('dlg').showModal(); };
+  if (form) form.onclick = () => { if (planning.sel.length < 2) { planning.msg = 'Do formace vyber aspoň dva bojovníky.'; return refreshPlan(); } $('dlgTitle').textContent = 'Formace'; openFormation(sim, planning, $('dlgBody'), () => { drafts.tapped = true; $('dlg').close(); refreshPlan(); }); $('dlg').showModal(); };
   if ($('confirm')) $('confirm').onclick = confirm;
 }
 
@@ -374,8 +378,9 @@ async function finish() {
   const r = { ...res, logic: res.logic ?? logic, asked: res.full ? Q : known, top };
   const half = v => v === null || v === undefined ? null : top ? Math.round(v / 2) : v;
   r.raw = memory.total(r); r.score = half(r.raw); r.logicScore = half(r.logic.score);
-  const list = store.saveBattle({ size: B.size, win: B.over === 'win', memory: r.score, logic: r.logicScore, top, ...(T ? { story: true } : {}) });
-  r.news = [...(store.rank(list).i > rank0.i ? [`Nová hodnost: ${store.rank(list).name}`] : []), ...Object.keys(store.BADGES).filter(k => !had.includes(k) && store.hasBadge(k, list)).map(k => `Odznak ${store.BADGES[k][0]} ${store.BADGES[k][1]}`)];
+  const list = store.saveBattle({ size: B.size, win: B.over === 'win', memory: r.score, logic: r.logicScore, top, ...(B.draw ? { draw: true } : {}), ...(T ? { story: true } : {}) });
+  const now = store.rank(list); r.honor = { gain: list.at(-1).gain, ...now, fell: now.i < rank0.i };
+  r.news = [...(now.i > rank0.i ? [`Nová hodnost: ${now.name}`] : []), ...Object.keys(store.BADGES).filter(k => !had.includes(k) && store.hasBadge(k, list)).map(k => `Odznak ${store.BADGES[k][0]} ${store.BADGES[k][1]}`)];
   if (mine !== gen) return;
   review = r;
   renderCard();
@@ -387,6 +392,7 @@ function renderEnd(c) {
   if (review) {
     const pen = v => review.top ? ` <span class="small">(před postihem ${v} %)</span>` : '';
     out = `${review.news.map(n => `<p class="news">🎉 ${esc(n)}</p>`).join('')}
+      ${review.honor ? `<p class="big ${review.honor.gain < 0 ? 'down' : 'up'}">${review.honor.gain > 0 ? '+' : review.honor.gain < 0 ? '−' : '±'}${Math.abs(review.honor.gain)} cti</p><p class="small">${review.honor.fell ? '<b class="down">Klesáš na hodnost ' + review.honor.name + '.</b> ' : ''}${review.honor.name}, ${review.honor.points} bodů cti${review.honor.next ? `, do hodnosti ${review.honor.next} chybí ${review.honor.need}` : ''}.</p>` : ''}
       <p class="big">${review.score === null ? sim.net ? 'Paměť: v souboji hráčů se nepočítá' : forgo ? 'Paměť: úlohy vzdané, nepočítá se' : 'Paměť: bez otázky' : `Paměť: ${review.score} %${pen(review.raw)}`}</p><p class="big">Logika: ${review.logicScore} %${pen(review.logic.score)}</p>
       ${review.top ? '<p class="small">Pohled shora: −50 %.</p>' : ''}<p class="small">${esc(review.logic.comment)}</p>${review.overall ? `<p class="small">${esc(review.overall)}</p>` : ''}
       ${review.asked.map((q, i) => { const g = review.grades[i]; return `<details><summary class="small">${i + 1}. otázka: <b>${g.score} %</b>${g.weight < 1 ? ` (váha ${g.weight})` : ''}</summary><div class="small"><p><b>${esc(q.question)}</b></p><p>Ty: ${esc(q.reply)}</p><p>Správně: ${esc(q.answer)}</p><p>${esc(g.comment)}</p>${q.effect.type !== 'none' ? `<p>V boji – ${esc(q.effect.who.map(id => NAMES[id]).join(', '))}: ${esc(memory.EFFECTS[q.effect.type])}.</p>` : ''}</div></details>`; }).join('')}
@@ -507,6 +513,11 @@ function sendState() { duel.link.send({ ...pack(sim), s: sim.world.seed }); }
 function goHome() { dropDuel(); if (!saga.preparing) cancelAI(); saga.stop(); document.body.classList.remove('scene'); tale = null; gen++; setQuiz(false); setBusy(false); planning = null; phase = 'menu'; menu.show('home'); }
 for (const [id, go] of [['house', goHome], ['terrain', () => duel ? goHome() : !tale ? newBattle(sim.size) : tale.battle ? newBattle(tale.battle.size, tale.battle.seed, tale) : openStory()]]) { $(id).dataset.t = $(id).textContent; $(id).onclick = () => sure($(id), go); }
 $('arms').onclick = showWeapons;
+// celá obrazovka: v Chromu schová horní řádek; ve hře přidané na plochu už žádný není
+const root = document.documentElement, canFull = !!root.requestFullscreen && !matchMedia('(display-mode: fullscreen)').matches;
+const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
+document.body.classList.toggle('nofull', !canFull);
+$('full').onclick = toggleFull;
 $('zin').onclick = () => view.zoom(0.75);
 $('zout').onclick = () => view.zoom(1.33);
 $('zc').onclick = () => view.reset();
@@ -519,7 +530,7 @@ const css = document.createElement('style');
 css.textContent = Object.entries(COLORS).map(([id, c]) => `.label.tag.u-${id}{background:${c}}button.u-${id}{border-color:${c}}`).join('');
 document.head.append(css);
 
-const menu = createMenu({ root: $('menu'), view, showSettings, start: size => newBattle(size), meet, startDuel, leaveDuel: () => dropDuel(), startStory: openStory,
+const menu = createMenu({ root: $('menu'), view, showSettings, start: size => newBattle(size), full: () => toggleFull(), meet, startDuel, leaveDuel: () => dropDuel(), startStory: openStory,
   scene(seed) { sim = makeSim(makeWorld(seed)); view.setLook(store.lookOf(store.profile())); view.setWorld(sim); view.cam.who = 'velitel'; } });
 const saga = createStory({ view: Object.assign(view, { sim: () => sim }), withAI, aiOn: () => loadSettings().provider !== 'offline', home: goHome, redraw: () => { if (phase === 'story') { renderCard(); const n = $('nowait'); if (n) n.onclick = cancelAI; } },
   show(theme) { sim = makeSim(makeWorld(campOf(theme))); view.setLook(store.lookOf(store.profile())); view.setWorld(sim); view.cam.who = 'velitel'; $('who').innerHTML = ''; },

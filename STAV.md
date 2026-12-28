@@ -143,6 +143,14 @@ s nastavitelným odstupem 2–10 m).
 - Balvanů je na každé straně aspoň tolik, kolik je bojovníků. Otevřená přihrádka v kartě nahradí ostatní tlačítka.
 - Zkouška: `node test/duel.test.mjs`. Obě strany musí mít stejnou VERSION.
 
+## Verze 2.8 – pevná těla, úkryty po dvou, body cti, karta s okny, celá obrazovka
+- `separate` v sim.js: bojovníci sebou nikdy neprojdou (dřívější `ghost` je pryč). Jdoucí odtlačí stojícího, `slip` = protlačuje se bokem. Zkouška: `node test/bodies.test.mjs`.
+- „Schovat za úkryty u nás“ (akce `rocks`): nejbližší balvany, zdi a stohy na jihu, nejvýš dva na úkryt. Jeden konkrétní balvan pro formaci nebo víc označených = všichni za něj, v řadách, tlačí se.
+- Body cti v profile.js: `honorFor` (GAIN klesá, PAIN roste s hodností), každá bitva si ukládá `honor`, `gain`, `best`. Staré bitvy se převedly tak, aby hodnost zůstala. Odemčený vzhled podle `best`.
+- Karta „Klikat na mapě“: Výbava nahoře, hlavní možnosti vidět pořád, okno Formace / Čekat / Oddíly pod nimi, Rozkazy stále otevřené dole.
+- Oddálení kamery podle velikosti bitvy. `manifest.webmanifest` + ikony = přidání na plochu bez řádku prohlížeče; tlačítko ⛶.
+- Na později: skutečná aplikace (balíček pro Android z téhle stránky, např. TWA nebo Capacitor). Odchod z rozehrané bitvy zatím čest neubírá, vyřeší to pravidlo „bitva se musí dohrát“.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

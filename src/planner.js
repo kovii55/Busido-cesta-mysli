@@ -472,7 +472,6 @@ export function action(sim, d, name) {
     Object.assign(d, { reactions: {}, soft: [] }, JSON.parse(d.past.pop())); d.used = false; d.msg = 'Poslední změna vrácena.'; return;
   }
   if (name.startsWith('open:')) { panel = panel === name.slice(5) ? '' : name.slice(5); return; }
-  if (/^wait:|^(spot|shoot|follow|skip|fresh|reset)$/.test(name)) panel = ''; // vybráno, zpátky na přehled s nápovědou
   snap(d);
   const hot = marked(sim, d), f = hot.length ? formationOf(sim, d, hot[0]) : null;
   if (hot.length) d.squad = hot[0];
@@ -561,7 +560,7 @@ export function action(sim, d, name) {
   }
   if ((['attack', 'hold', 'rocks'].includes(name) || name.startsWith('wait:'))) d.quiet = !!d.only && d.quiet;
   if (d.quiet && SHAPES[name]) {
-    if (d.sel.length < 2) { d.msg = 'Vyber aspoň dva bojovníky v pořadí, v jakém mají jít.'; return; }
+    if (d.sel.length < SHAPES[name].min) { d.msg = `Na tvar ${SHAPES[name].name} vyber aspoň ${SHAPES[name].min} bojovníky v pořadí, v jakém mají jít.`; return; }
     d.march = { shape: name, order: [...d.sel], spacing: d.march?.spacing ?? f?.spacing ?? 1.7 };
     d.used = false;
     d.msg = `Jen pro tuto cestu ${SHAPE[name]}: ${d.sel.map((id, i) => `${i + 1}. ${NAMES[id]}`).join(', ')}. Teď ťukni na cíl.`;
@@ -576,15 +575,16 @@ export function action(sim, d, name) {
   if (name === 'attack') give(sim, d, [{ type: 'engage', target: 'nearest' }], 'útok na nejbližšího');
   else if (name === 'hold') give(sim, d, [{ type: 'hold_position' }], 'držet pozici');
   else if (name.startsWith('wait:')) give(sim, d, [{ type: 'wait_until', until: { event: name.slice(5) } }], `${WAITS[name.slice(5)].toLowerCase()}, pak další pokyn`);
-  else if (name === 'rocks') { // každý za jiný nejbližší balvan na naší straně; teprve když nestačí, sdílejí se
+  else if (name === 'rocks') { // nejbližší úkryty na naší straně, za každý nejvýš dva
     const rocks = sim.world.features.filter(q => q.type === 'boulder' && q.side === 'south'), ids = d.sel.filter(id => sim.byId[id].hp > 0), took = {}, plan = {};
-    if (!rocks.length) { d.msg = 'Na naší straně žádný balvan není.'; return; }
+    if (!rocks.length) { d.msg = 'Na naší straně žádný úkryt není.'; return; }
+    for (const id of everyone(sim)) if (!ids.includes(id)) { const f = d.units[id]?.findLast(s => s.type === 'take_cover')?.feature ?? sim.byId[id].hide?.id; if (f) took[f] = (took[f] ?? 0) + 1; }
     const left = [...ids], far = (id, q) => Math.hypot(sim.byId[id].x - q.x, sim.byId[id].z - q.z);
     while (left.length) { // vždy nejkratší cesta ze všech, ať se nikdo nekříží
-      const least = Math.min(...rocks.map(q => took[q.id] ?? 0)), [id, q] = left.flatMap(id => rocks.filter(q => (took[q.id] ?? 0) === least).map(q => [id, q])).sort((a, b) => far(...a) - far(...b))[0];
-      plan[id] = q; took[q.id] = least + 1; left.splice(left.indexOf(id), 1);
+      const room = Math.max(2, 1 + Math.min(...rocks.map(q => took[q.id] ?? 0))), [id, q] = left.flatMap(id => rocks.filter(q => (took[q.id] ?? 0) < room).map(q => [id, q])).sort((a, b) => far(...a) - far(...b))[0];
+      plan[id] = q; took[q.id] = (took[q.id] ?? 0) + 1; left.splice(left.indexOf(id), 1);
     }
-    give(sim, d, id => [{ type: 'take_cover', feature: plan[id].id }], 'schovat za balvany u nás', true);
+    give(sim, d, id => [{ type: 'take_cover', feature: plan[id].id }], 'schovat za úkryty u nás', true);
   }
   else if (name === 'reset') Object.assign(d, { units: {}, per: {}, assign: {}, reactions: {}, soft: [], raw: {}, follow: null, marks: [], spot: null, sel: d.cmd ? [d.cmd] : [], used: false, squad: 0, msg: 'Vše smazáno, platí dosavadní rozkazy.' });
   else if (SHAPES[name]) {
@@ -680,7 +680,7 @@ export function routes(sim, d, briefing) {
 }
 
 let panel = ''; // který díl karty je rozbalený (pamatuje se mezi pauzami)
-export function cardHtml(sim, d, first, gear = '') {
+export function cardHtml(sim, d, first) {
   const hot = marked(sim, d), f = hot.length ? formationOf(sim, d, hot[0]) : null, used = usedSquads(sim, d), chase = chasers(sim, d);
   if (chase.length) d.gap = (d.units[chase[0]] ?? remaining(sim, chase[0])).findLast(s => s.type === 'follow_group').gap;
   const chip = id => {
@@ -698,32 +698,35 @@ export function cardHtml(sim, d, first, gear = '') {
       <div class="chips"><span class="small">Vzdálenost ${F.gap} m</span>${b('followless', '− blíž')}${b('followmore', '+ dál')}</div>
       <button class="seal" data-act="followok">✓ Potvrdit${F.who ? `: jít za ${F.who.unit ? NAMES[F.who.unit] : 'oddílem ' + SQUADS[F.who.squad]}` : ' následování'}</button><button class="shout" data-act="followno">Zrušit</button>`;
   }
-  // rozbalovací díly: otevřený díl nahradí ostatní tlačítka, ať se karta nemusí posouvat
+  // hlavní možnosti jsou vidět pořád, otevřený díl se ukáže jako okno pod nimi
   const menu = (hint, main, parts) => {
     const list = parts.filter(p => p && p[2]), now = list.find(p => p[0] === panel);
-    if (now) return `<div class="drawer">${b('open:' + now[0], `‹ ${now[1]}`, true)}${now[2]}</div>${d.msg ? `<p class="small hint">${d.msg}</p>` : ''}`;
-    return `<p class="small hint">${d.msg || hint}</p>${main}<div class="chips drawers">${list.map(([k, t]) => b('open:' + k, `▸ ${t}`)).join('')}</div>`;
+    return `<p class="small hint">${d.msg || hint}</p><div class="chips">${main}${list.map(([k, t]) => b('open:' + k, `${k === now?.[0] ? '▾' : '▸'} ${t}`, k === now?.[0])).join('')}</div>${now ? `<div class="drawer">${now[2]}</div>` : ''}`;
   };
   const row = (...l) => `<div class="chips">${l.join('')}</div>`, steps = list => list.length ? `<ul class="small">${list.map(t => `<li>${t}</li>`).join('')}</ul>` : '';
-  const main = row(b('attack', '⚔ Útok'), b('hold', '✋ Drž'), b('rocks', '🪨 Schovat za balvany u nás'), b('undo', '↶ Zpět'));
   const waits = ['any_fires', 'enemy_fires', 'ally_fires', 'enemy_near', 'enemy_fires_or_near'].map((e, i) => b('wait:' + e, ['na výstřel', 'na výstřel nepřítele', 'na výstřel spolubojovníka', 'dokud nebude nepřítel skoro na dosah', 'na výstřel nepřítele nebo dokud nebude skoro na dosah'][i])).join('');
-  const more = row(d.quiet ? '' : b('follow', '👣 Jít za…'), chase.length ? b('unfollow', '✖ Zrušit následování') : '', !d.quiet && d.sel.some(id => WEAPONS[sim.byId[id].weapon].ranged) ? b('shoot', '🏹 Vystřelit do porostu', d.spot === 'shoot') : '', b('spot', `❗ Tady je nepřítel (${Math.max(0, suspectsLeft(sim) - d.marks.length)}×)`, d.spot === 'mark'))
-    + (chase.length ? row(`<span class="small">Odstup za: ${d.gap} m</span>`, b('gapless', '− blíž'), b('gapmore', '+ dál')) : '');
-  const clear = row(first ? '' : b('skip', '⏭ Přeskočit pokyn'), first ? '' : b('fresh', '✂ Zahodit dosavadní'), b('reset', '🗑 Smazat změny'));
+  const guns = d.sel.some(id => WEAPONS[sim.byId[id].weapon].ranged);
+  const main = [b('attack', '⚔ Útok'), b('hold', '✋ Drž'), b('rocks', '🪨 Schovat za úkryty u nás'), b('quiet', '🏃 Bez boje na místo', d.quiet),
+    d.quiet ? '' : b('follow', '👣 Jít za…'), chase.length ? b('unfollow', '✖ Zrušit následování') + `<span class="small gap">Odstup ${d.gap} m</span>${b('gapless', '− blíž')}${b('gapmore', '+ dál')}` : '',
+    !d.quiet && guns ? b('shoot', '🏹 Vystřelit do porostu', d.spot === 'shoot') : '', b('spot', `❗ Tady je nepřítel (${Math.max(0, suspectsLeft(sim) - d.marks.length)}×)`, d.spot === 'mark')].join('');
+  const clear = row(b('undo', '↶ Zpět'), first ? '' : b('skip', '⏭ Přeskočit pokyn'), first ? '' : b('fresh', '✂ Zahodit dosavadní'), b('reset', '🗑 Smazat změny'));
   const shown = everyone(sim).length <= 5 ? used : used.filter(k => k === d.squad || inSquad(sim, d, k).some(id => d.sel.includes(id)));
   const todo = d.cmd ? describe(sim, d) : shown.flatMap(k => describe(sim, d, k));
+  const orders = `<div class="orders"><b class="small">📜 Rozkazy</b>${steps(todo)}${clear}</div>`;
   if (d.cmd) return `<div class="chips">${chip(d.cmd)}</div>
-    ${menu('Velíš jen sobě. Ťukni na mapu, nebo vyber pokyn.', main, [['wait', '⏳ Čekat'], ['more', '👣 Další pokyny'], ['list', '📜 Rozkazy']].map(([k, t]) => [k, t, { wait: row(waits), more: more + (formOf(sim, d, d.cmd) && !d.quiet ? row(b('detach', 'Oddělit se')) : ''), list: steps(todo) + clear }[k]]))}
+    ${menu('Velíš jen sobě. Ťukni na mapu, nebo vyber pokyn.', main + (formOf(sim, d, d.cmd) && !d.quiet ? b('detach', 'Oddělit se') : ''), [['wait', '⏳ Čekat', row(waits)]])}
+    ${orders}
     <button class="seal stick" id="confirm">Potvrdit a pokračovat</button>`;
   // každá skupina má svůj řádek: písmeno označí celou skupinu
   const rowIds = k => { const g = formationOf(sim, d, k)?.order ?? []; return [...g, ...sim.lineup.filter(id => !g.includes(id) && groupIds(sim, d, k).includes(id))]; };
   const split = used.length > 1, rows = used.map((k, i) => `<div class="chips${split ? ' squads' : ''}">${split ? b('squad:' + k, `<b>${tag(k)}</b>`, inSquad(sim, d, k).every(id => d.sel.includes(id))) : ''}${rowIds(k).map(chip).join('')}${i === used.length - 1 ? `<button data-all>Všichni</button>${d.sel.length ? b('deselect', '✕') : ''}` : ''}</div>`).join('');
   const goal = d.sel.length && everyone(sim).length > 2 ? used.filter(k => !d.sel.every(id => squadOf(sim, d, id) === k)) : [];
   const shift = d.sel.length && !d.quiet && (split || everyone(sim).length > 3) ? `<div class="chips"><span class="small">Označené přesunout do</span>${goal.map(k => b('move:' + k, tag(k))).join('')}${b('move:new', '+ nový oddíl')}</div>` : '';
-  const quick = ['wedge', 'column', 'line'].map(k => b(k, `${SHAPES[k].icon} ${SHAPES[k].name[0].toUpperCase()}${SHAPES[k].name.slice(1)}`, f?.shape === k)).join('');
+  const quick = Object.keys(SHAPES).filter(k => k !== 'custom').map(k => b(k, `${SHAPES[k].icon} ${SHAPES[k].name[0].toUpperCase()}${SHAPES[k].name.slice(1)}`, f?.shape === k)).join('');
   return `${rows}
     ${menu(d.sel.length ? 'Ťukni na mapu, kam mají jít, nebo vyber pokyn.' : 'Vyber bojovníky (v pořadí, v jakém půjdou).', main, [
-    ['form', '▲ Formace', `<div class="chips">${quick}${d.sel.length > 1 && !d.quiet ? '<button data-form>⛶ Okno formace</button>' : ''}${f || d.quiet ? `${b('tighter', '− blíž')}${b('wider', '+ dál')}${d.quiet ? '' : b('detach', 'Oddělit') + b('disband', `Rozpustit${split ? ' ' + hot.map(k => SQUADS[k]).join(', ') : ''}`)}` : ''}</div>`],
-    ['wait', '⏳ Čekat', row(waits)], ['more', '👣 Další', more], ['squads', '⛺ Oddíly', shift], ['list', '📜 Rozkazy', steps(todo) + clear], ['gear', '🗡 Výbava', gear]])}
+    ['form', '▲ Formace', `<div class="chips">${quick}${d.quiet ? '' : '<button data-form>⛶ Okno formace</button>'}${f || d.quiet ? `${b('tighter', '− blíž')}${b('wider', '+ dál')}${d.quiet ? '' : b('detach', 'Oddělit') + b('disband', `Rozpustit${split ? ' ' + hot.map(k => SQUADS[k]).join(', ') : ''}`)}` : ''}</div>`],
+    ['wait', '⏳ Čekat', row(waits)], ['squads', '⛺ Oddíly', shift]])}
+    ${orders}
     <button class="seal stick" id="confirm">${first ? 'Do boje' : 'Potvrdit a pokračovat'}</button>`;
 }

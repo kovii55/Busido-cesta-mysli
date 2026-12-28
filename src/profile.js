@@ -12,7 +12,11 @@ export function battles() {
   // převod výsledků paměti ze starší verze
   return read(K.old, []).map(o => ({ d: o.d, size: 3, win: null, memory: o.score, logic: null, top: false }));
 }
-export function saveBattle(b) { const l = battles(); l.push({ d: dayOf(), ...b }); write(K.battles, l.slice(-1000)); return l; }
+export function saveBattle(b) {
+  const l = battles(), r = rank(l), honor = Math.max(0, r.points + honorFor(b, r.points));
+  l.push({ d: dayOf(), ...b, honor, gain: honor - r.points, best: Math.max(r.best, at(honor)) });
+  write(K.battles, l.slice(-1000)); return l;
+}
 export const CATS = [['memory', 'Paměť'], ['logic', 'Logika']];
 const mean = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
 const values = (l, cat) => l.filter(b => Number.isFinite(b[cat])).map(b => b[cat]);
@@ -42,11 +46,28 @@ export function todayLine() {
 }
 
 // --- hodnosti a odznaky ---
-export const RANKS = [[0, 'Ašigaru'], [3, 'Samuraj'], [8, 'Hatamoto'], [16, 'Karó'], [30, 'Daimjó'], [50, 'Šógun']];
-export const points = (l = battles()) => l.reduce((s, b) => s + (mean([b.memory, b.logic].filter(Number.isFinite)) ?? 0) / 100 + (b.win ? 0.25 : 0), 0);
+// Body cti: výhra přidá, prohra ubere. S hodností se výhra vyplácí méně a prohra bolí víc; obojí mění Paměť a Logika.
+export const RANKS = [[0, 'Ašigaru'], [100, 'Samuraj'], [300, 'Hatamoto'], [650, 'Karó'], [1150, 'Daimjó'], [1800, 'Šógun']];
+const GAIN = [24, 20, 17, 14.5, 12, 10], PAIN = [0, 8, 14, 20, 27, 34], BIG = { 3: 1, 5: 1.1, 10: 1.2 };
+const at = p => RANKS.findLastIndex(([need]) => p >= need);
+export function honorFor(b, p) {
+  if (b.draw || b.win === null) return 0;
+  const i = at(p), skill = (mean([b.memory, b.logic].filter(Number.isFinite)) ?? 50) / 100;
+  return b.win ? Math.max(1, Math.round(GAIN[i] * (0.3 + skill) * (BIG[b.size] ?? 1))) : i ? -Math.max(1, Math.round(PAIN[i] * (1.3 - 0.8 * skill))) : Math.round(6 * skill);
+}
+// Bitvy z doby před body cti: hodnost i ušlá část cesty k další zůstanou, jak byly
+const OLD = [0, 3, 8, 16, 30, 50];
+function oldHonor(l) {
+  const p = l.reduce((s, b) => s + (mean([b.memory, b.logic].filter(Number.isFinite)) ?? 0) / 100 + (b.win ? 0.25 : 0), 0), i = OLD.findLastIndex(n => p >= n);
+  return Math.round(i > 4 ? RANKS[5][0] : RANKS[i][0] + (p - OLD[i]) / (OLD[i + 1] - OLD[i]) * (RANKS[i + 1][0] - RANKS[i][0]));
+}
+const oldPart = l => { const k = l.findIndex(b => Number.isFinite(b.honor)); return k < 0 ? l : l.slice(0, k); };
+export const points = (l = battles()) => l.findLast(b => Number.isFinite(b.honor))?.honor ?? oldHonor(l);
 export function rank(l = battles()) {
-  const p = points(l), i = RANKS.findLastIndex(([need]) => p >= need), next = RANKS[i + 1];
-  return { i, name: RANKS[i][1], points: p, next: next?.[1], part: next ? (p - RANKS[i][0]) / (next[0] - RANKS[i][0]) : 1, need: next ? next[0] - p : 0 };
+  const p = points(l), i = at(p), next = RANKS[i + 1];
+  // best = nejvyšší dosažená hodnost: co odemkla, to po sestupu zůstane
+  const best = Math.max(i, at(oldHonor(oldPart(l))), ...l.map(b => Number.isFinite(b.best) ? b.best : Number.isFinite(b.honor) ? at(b.honor) : 0));
+  return { i, best, name: RANKS[i][1], points: p, next: next?.[1], part: next ? (p - RANKS[i][0]) / (next[0] - RANKS[i][0]) : 1, need: next ? next[0] - p : 0 };
 }
 export function streak(l = battles()) { let best = 0, run = 0, last = null; for (const d of [...new Set(l.map(b => b.d))].sort()) { const prev = new Date(d + 'T12:00:00'); prev.setDate(prev.getDate() - 1); run = last === dayOf(prev) ? run + 1 : 1; best = Math.max(best, run); last = d; } return best; }
 export const BADGES = {
@@ -78,7 +99,7 @@ const DEFAULT = { name: '', helmet: 'kasa', crest: 'none', armor: 'cervena', lac
 export function lockOf(need, l = battles()) { // null = odemčeno, jinak podmínka slovy
   if (!need) return null;
   const [kind, v] = need.split(':');
-  if (kind === 'rank') return rank(l).i >= +v ? null : `Hodnost ${RANKS[+v][1]}`;
+  if (kind === 'rank') return rank(l).best >= +v ? null : `Hodnost ${RANKS[+v][1]}`;
   return hasBadge(v, l) ? null : BADGES[v][2];
 }
 export function profile() {
@@ -101,7 +122,7 @@ export function importData(text) {
   try { j = JSON.parse(text); } catch { throw new Error('Soubor není platná záloha (JSON).'); }
   if (!Array.isArray(j?.bitvy)) throw new Error('V souboru chybí výsledky bitev.');
   const num = v => Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : null;
-  const list = j.bitvy.filter(b => /^\d{4}-\d\d-\d\d$/.test(b?.d)).map(b => ({ d: b.d, size: [3, 5, 10].includes(b.size) ? b.size : 3, win: typeof b.win === 'boolean' ? b.win : null, memory: num(b.memory), logic: num(b.logic), top: !!b.top, ...(b.story ? { story: true } : {}) }));
+  const list = j.bitvy.filter(b => /^\d{4}-\d\d-\d\d$/.test(b?.d)).map(b => ({ d: b.d, size: [3, 5, 10].includes(b.size) ? b.size : 3, win: typeof b.win === 'boolean' ? b.win : null, memory: num(b.memory), logic: num(b.logic), top: !!b.top, ...(b.story ? { story: true } : {}), ...(Number.isFinite(b.honor) ? { honor: Math.max(0, Math.min(1e6, Math.round(b.honor))), gain: Number.isFinite(b.gain) ? Math.round(b.gain) : 0, best: Number.isFinite(b.best) ? Math.max(0, Math.min(5, Math.round(b.best))) : 0 } : {}) }));
   write(K.battles, list.slice(-1000));
   write(K.reset, Math.max(0, Math.min(list.length, Number(j.zlepseniOd) || 0)));
   if (j.velitel && typeof j.velitel === 'object') { const p = { ...DEFAULT }; for (const k in DEFAULT) if (typeof j.velitel[k] === 'string') p[k] = j.velitel[k].slice(0, 24); write(K.look, p); }

@@ -53,7 +53,7 @@ KROK {"type":T,"feature":id,"point":{"x":0,"z":0},"side":"left|right|south|north
 T: ${ACTIONS.join(', ')}
 E: ${EVENTS.join(', ')}
 - take_cover = za balvan (stranu odvrácenou od střelce najde hra). hide_in_bush + ambush_in_bush = léčka: bodá z keře a nevychází z něj.
-- Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za balvany u nás" = každému take_cover s jiným balvanem na straně south.
+- Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za úkryty (balvany) u nás" = každému take_cover s nejbližším úkrytem na straně south, za jeden nejvýš dva bojovníci. Když hráč jmenuje jeden konkrétní balvan pro víc lidí nebo pro formaci, dej ho všem.
 - "až X vystřelí / až nabíjí / až budou všichni na místě" = wait_until s enemy_fires / target_reloading / all_allies_in_position a teprve potom další krok.
 - Obchvat = flank se side left/right (a feature mostu, jde-li přes něj), potom engage. "zaútoč na místo" = move_to tam a potom engage.
 - Řekne-li hráč, že v některém porostu (type bush) je nebo číhá nepřítel, dej id porostu do "suspects" a nikoho tam kvůli tomu neposílej. "Vystřel do keře" = krok fire_at s feature toho porostu, jen střelci.

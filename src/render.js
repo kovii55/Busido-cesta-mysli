@@ -443,10 +443,11 @@ export function createView(canvas, labelLayer) {
   const pts = new Map();
   let pinch = 0;
   const zoom = f => {
+    const big = { 5: 1, 10: 2 }[lastSim?.size] ?? 0; // větší bitva, dál jde kamera oddálit
     if (['lobby', 'editor', 'scene'].includes(cam.mode)) return;
-    if (cam.mode === 'plan') cam.plan.zoom = Math.max(0.4, Math.min(1.15, cam.plan.zoom * f));
-    else if (cam.mode === 'top') cam.topWant = Math.max(14, Math.min(42, cam.topWant * f));
-    else { let d = cam.want < 0.6 && f > 1 ? 1.5 : cam.want * f; cam.want = d < 1.3 ? 0 : Math.min(17, d); }
+    if (cam.mode === 'plan') cam.plan.zoom = Math.max(0.4, Math.min([1.15, 1.3, 1.5][big], cam.plan.zoom * f));
+    else if (cam.mode === 'top') cam.topWant = Math.max(14, Math.min([42, 48, 56][big], cam.topWant * f));
+    else { let d = cam.want < 0.6 && f > 1 ? 1.5 : cam.want * f; cam.want = d < 1.3 ? 0 : Math.min([17, 20, 25][big], d); }
   };
   let press = null; // krátké ťuknutí (na rozdíl od tažení a zoomu)
   canvas.addEventListener('pointerdown', e => {

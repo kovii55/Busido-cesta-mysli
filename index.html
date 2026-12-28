@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#3a2e25">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikona-192.png"><link rel="apple-touch-icon" href="ikona-192.png">
 <title>BUŠIDÓ: Cesta mysli</title>
 <meta name="claude:search" content="Taktická 3D hra o samurajích, v níž hráč vede tým psanými českými rozkazy. Trénuje paměť a logiku. Soumrakový japonský svitek se sakurami a branou torii.">
 <style>
@@ -30,7 +32,7 @@ button{cursor:pointer}button.on{background:#9e1b24;border-color:#e87a96}
 #hud button{flex:none;padding:4px 6px}
 #timer{position:fixed;right:8px;top:calc(46px + env(safe-area-inset-top));font-size:14px;pointer-events:none}
 #sent{position:fixed;left:8px;right:56px;top:calc(46px + env(safe-area-inset-top));font-size:11px;pointer-events:none;text-shadow:0 1px 3px #000;max-height:2.8em;overflow:hidden}
-#zoom{position:fixed;right:6px;top:34%;display:flex;flex-direction:column;gap:5px}
+#zoom{position:fixed;right:6px;top:calc(76px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:5px}
 #zoom button{width:36px;height:36px;padding:0;background:#2a2019bb}
 #card{position:fixed;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));max-width:460px;margin:auto;background:#3a2e25d9;border:1px solid #8a7050;border-radius:12px;backdrop-filter:blur(3px)}
 #cardHead{display:flex;justify-content:space-between;align-items:center;padding:5px 10px}
@@ -47,7 +49,7 @@ dialog{margin:auto;width:min(94vw,520px);max-height:85vh;background:#3a2e25;colo
 dialog::backdrop{background:#0008}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin-top:6px}
 .dh{display:flex;justify-content:space-between;margin-bottom:8px}
-.squads span{align-self:center}#who{display:flex;gap:3px;flex:none}.plan ul{margin:2px 0}.news{color:#ffd98a;font-weight:bold}#cardBody summary{cursor:pointer}.drawers{gap:4px;border-top:1px solid #8a705066;padding-top:5px;margin-top:5px}#card.planning .drawers button{padding:5px 7px}.drawers .on{background:#6a4a2c;border-color:#e0b45a}.code{font-size:34px;letter-spacing:6px;text-align:center;font-weight:bold;color:#ffd98a;margin:8px 0;user-select:all}#code{font-size:18px;width:120px;text-transform:uppercase;letter-spacing:2px}.drawer{display:flex;flex-wrap:wrap;gap:5px;background:#2a201a99;border-radius:8px;padding:5px;margin:4px 0}.drawer .chips{display:contents}.drawer ul,.drawer .gear{width:100%}.drawer .hint{width:100%}#card.planning:has(.drawer) .tabs{display:none}.gear{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.gear label{margin:0}.gear select{font-size:14px;padding:3px;min-width:0}#card.planning .chips{gap:5px;margin:4px 0}#card.planning #cardBody{max-height:45vh}#card.planning .drawer button{font-size:12px;padding:5px 8px}.drawer ul{margin:4px 0;padding-left:18px}
+.squads span{align-self:center}#who{display:flex;gap:3px;flex:none}.plan ul{margin:2px 0}.news{color:#ffd98a;font-weight:bold}#cardBody summary{cursor:pointer}.drawers{gap:4px;border-top:1px solid #8a705066;padding-top:5px;margin-top:5px}#card.planning .drawers button{padding:5px 7px}.drawers .on{background:#6a4a2c;border-color:#e0b45a}.code{font-size:34px;letter-spacing:6px;text-align:center;font-weight:bold;color:#ffd98a;margin:8px 0;user-select:all}#code{font-size:18px;width:120px;text-transform:uppercase;letter-spacing:2px}.drawer{display:flex;flex-wrap:wrap;gap:5px;background:#2a201a99;border-radius:8px;padding:5px;margin:4px 0}.drawer .chips{display:contents}.drawer ul,.drawer .gear{width:100%}.drawer .hint{width:100%}.fullbtn{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));pointer-events:auto;font-size:19px;padding:4px 10px}.nofull .fullbtn,.nofull #full{display:none}.orders{border-top:1px solid #8a705066;margin-top:5px;padding-top:4px}.orders ul{margin:2px 0}.gap{align-self:center}#card.planning .chips{gap:5px;margin:4px 0}#card.planning #cardBody{max-height:50vh}#card.planning .drawer button{font-size:12px;padding:5px 8px}.drawer ul{margin:4px 0;padding-left:18px}
 #card.busy #stop{pointer-events:auto}
 #fw{width:100%;max-height:46vh;touch-action:none;background:#2a2019;border:1px solid #6e573e;border-radius:8px}#fw g{cursor:grab}#fw .hit.pick{stroke:#fff;stroke-width:2.5}.gapl{stroke:#cbb68c;stroke-width:1.2;stroke-dasharray:3 3;fill:none}.gapl.solid{stroke-dasharray:none}
 .ft{fill:#cbb68c;font-size:11px}.fl{fill:#1c0f08;font-size:11px;font-weight:bold;pointer-events:none}.fw{fill:#e8d8b4;font-size:9px;pointer-events:none}.shapes button{font-size:12px}
@@ -91,7 +93,7 @@ table{width:100%;font-size:12.5px;border-collapse:collapse}td{padding:4px 3px;bo
 </div>
 <div id="sent"></div>
 <div id="timer"></div>
-<div id="zoom"><button id="zin">+</button><button id="zc">⌖</button><button id="zout">−</button></div>
+<div id="zoom"><button id="zin">+</button><button id="zc">⌖</button><button id="zout">−</button><button id="full" title="Celá obrazovka">⛶</button></div>
 <div id="card"><div id="cardHead"><b id="cardTitle"></b><button id="fold">Sbalit / rozbalit</button></div><div id="cardBody"></div></div>
 <div id="menu"></div>
 <dialog id="dlg"><div class="dh"><b id="dlgTitle"></b><button id="dlgClose">✕</button></div><div id="dlgBody"></div></dialog>
@@ -839,7 +841,7 @@ function placeForts({ r, size: size2, world, features, base, trees }) {
     const x0 = Math.floor(-16 + r() * 28) + 0.5, zc = side > 0 ? 3 + r() * 5 : -13 + r() * 8, z0 = Math.floor(zc) - 1.5;
     const f = { kind: kind2, x0, x1: x0 + w + 1, z0, z1: z0 + d + 1, home: side, ...FORTS[kind2] };
     if (f.x1 > 17.5 || f.z0 < -17.5 || f.z1 > 11.5) continue;
-    const at = x0 + 1 + Math.floor(r() * (w - 1)), stairs = [{ dir: side > 0 ? "s" : "n", a: at - 1, b: at + 2 }];
+    const at2 = x0 + 1 + Math.floor(r() * (w - 1)), stairs = [{ dir: side > 0 ? "s" : "n", a: at2 - 1, b: at2 + 2 }];
     if (kind2 === "broken" || size2 > 5) stairs.push({ dir: r() < 0.5 ? "e" : "w", a: f.z0 + (kind2 === "broken" ? 0 : 1), b: f.z0 + (kind2 === "broken" ? 0 : 1) + 3, rubble: kind2 === "broken" });
     f.stairs = stairs;
     const zone = [[f.x0, f.x1, f.z0, f.z1], ...stairs.map((s) => stairBox(f, s, 1))];
@@ -875,12 +877,12 @@ function stairBox(f, s, out = 0) {
 function wallsOf(f) {
   const out = [], gaps = (d) => f.stairs.filter((s) => s.dir === d).sort((p, q) => p.a - q.a);
   const run = (d, from, to, line) => {
-    let at = from;
+    let at2 = from;
     for (const g of gaps(d)) {
-      if (g.a > at) out.push(line(at, g.a));
-      at = g.b;
+      if (g.a > at2) out.push(line(at2, g.a));
+      at2 = g.b;
     }
-    if (to > at) out.push(line(at, to));
+    if (to > at2) out.push(line(at2, to));
   };
   run("s", f.x0, f.x1, (a, b) => [a, f.z1, b, f.z1]);
   run("n", f.x0, f.x1, (a, b) => [a, f.z0, b, f.z0]);
@@ -1577,12 +1579,12 @@ function readFormation(raw, units) {
   const follows = Object.entries(units).flatMap(([id, u]) => u.steps.filter((s) => s.type === "formation_follow").map((s) => ({ id, s })));
   if (!follows.length) return f && (shapeOf(f.shape) || f.spacing) ? { shape: shapeOf(f.shape), order: null, spacing: f.spacing } : null;
   const after = Object.fromEntries(follows.map((x) => [x.id, x.s.leader]));
-  const root = follows.map((x) => x.s.leader).find((id) => !(id in after)) ?? follows[0].s.leader;
-  const depth = (id, seen = []) => id === root || seen.includes(id) || !after[id] ? 0 : 1 + depth(after[id], [...seen, id]);
-  const list2 = [root, ...follows.map((x) => x.id).filter((id) => id !== root)].sort((a, b) => depth(a) - depth(b));
+  const root2 = follows.map((x) => x.s.leader).find((id) => !(id in after)) ?? follows[0].s.leader;
+  const depth = (id, seen = []) => id === root2 || seen.includes(id) || !after[id] ? 0 : 1 + depth(after[id], [...seen, id]);
+  const list2 = [root2, ...follows.map((x) => x.id).filter((id) => id !== root2)].sort((a, b) => depth(a) - depth(b));
   const shape = shapeOf(f?.shape) ?? (follows.every((x) => x.s.slot && !x.s.slot.side) ? "column" : shapeOf(follows[0].s.shape) ?? "wedge");
-  for (const x of follows) x.s.leader = root;
-  if (units[root]) units[root].steps = units[root].steps.filter((s) => s.type !== "formation_follow");
+  for (const x of follows) x.s.leader = root2;
+  if (units[root2]) units[root2].steps = units[root2].steps.filter((s) => s.type !== "formation_follow");
   return { shape, order: [...new Set(list2)], spacing: f?.spacing, derived: true };
 }
 
@@ -1787,9 +1789,9 @@ var who = (sim2, id) => {
 };
 var anon = (sim2, text) => sim2.units.reduce((t, u) => u.team === "enemy" ? t.replaceAll(u.name, who(sim2, u.id)) : t, String(text));
 function nearestPlace(sim2, p, max = 6) {
-  const at = (f2) => Math.hypot(f2.x - p.x, (f2.type === "bridge" || f2.type === "ford" ? sim2.world.riverZ(f2.x) : f2.z) - p.z);
-  const f = sim2.world.features.filter((q) => q.type !== "hill").sort((a, b) => at(a) - at(b))[0];
-  return f && at(f) <= max ? f : null;
+  const at2 = (f2) => Math.hypot(f2.x - p.x, (f2.type === "bridge" || f2.type === "ford" ? sim2.world.riverZ(f2.x) : f2.z) - p.z);
+  const f = sim2.world.features.filter((q) => q.type !== "hill").sort((a, b) => at2(a) - at2(b))[0];
+  return f && at2(f) <= max ? f : null;
 }
 var note = (sim2, type, src, tgt, more = {}) => sim2.events.push({ type, t: sim2.t, seg: sim2.seg, src: src.id, tgt: tgt.id, srcName: who(sim2, src.id), tgtName: who(sim2, tgt.id), weapon: src.weapon, ...more });
 var alive = (sim2, team2) => sim2.units.filter((u) => u.hp > 0 && (!team2 || u.team === team2));
@@ -2272,15 +2274,15 @@ function slotPoint(sim2, u, leaderId) {
     const from = !sim2.muster && f.shape === "double" && q.back ? trailPoint(real, gap * q.back) : { x: lead.x - Math.sin(h) * gap * q.back, z: lead.z - Math.cos(h) * gap * q.back };
     p = { x: from.x + Math.cos(h) * gap * q.side, z: from.z - Math.sin(h) * gap * q.side };
     const bank = (o2) => sim2.world.river ? Math.sign(o2.z - sim2.world.riverZ(o2.x)) : 0, ok = (o2) => walkable(sim2.grid, o2.x, o2.z) && !fortOf(sim2, o2) && (!sim2.world.river || bank(o2) === bank(lead) || Math.abs(lead.z - sim2.world.riverZ(lead.x)) < sim2.world.river.w);
-    const full = p, at = (k) => ({ x: full.x + (trail.x - full.x) * k, z: full.z + (trail.z - full.z) * k });
+    const full = p, at2 = (k) => ({ x: full.x + (trail.x - full.x) * k, z: full.z + (trail.z - full.z) * k });
     const old = u.tuck, keep = old?.lead === leaderId && !sim2.muster && sim2.t - old.seen < 0.2;
     const want = keep ? old.want : !sim2.muster && squeezed(sim2, real, f) ? 1 : [0, 0.3, 0.6, 0.85].find((k) => {
-      const c = at(k);
+      const c = at2(k);
       return ok(c) && (stands || sim2.muster || clearLine(sim2.grid, c, trail));
     }) ?? 1;
     const was = old?.lead === leaderId && sim2.t - old.t < 1 ? old : { k: want, t: sim2.t }, step2 = 1.4 * (sim2.t - was.t);
     u.tuck = { lead: leaderId, t: sim2.t, want, seen: keep ? old.seen : sim2.t, k: was.k + Math.max(-step2, Math.min(step2 * 1.5, want - was.k)) };
-    p = at(u.tuck.k);
+    p = at2(u.tuck.k);
   }
   return nearestFree(sim2.grid, p.x, p.z);
 }
@@ -2334,7 +2336,7 @@ function findFeature(sim2, u, step2, type) {
   if (line.length) list2 = line;
   if (step2.pick && sim2.world.features.some((f) => f.id === step2.pick)) return sim2.world.features.find((f) => f.id === step2.pick);
   const crowd = (f) => alive(sim2, u.team).filter((o2) => o2 !== u && o2.queue[o2.step]?.pick === f.id).length;
-  const best = list2.sort((a, b) => dist(a, u) + (crowd(a) > 2 ? 40 : 0) - dist(b, u) - (crowd(b) > 2 ? 40 : 0))[0];
+  const best = list2.sort((a, b) => dist(a, u) + (crowd(a) > 1 ? 40 : 0) - dist(b, u) - (crowd(b) > 1 ? 40 : 0))[0];
   step2.pick = best?.id;
   return best;
 }
@@ -2388,8 +2390,8 @@ function move(sim2, u, dt, mult = 1) {
   }
   const m = u.mark;
   if (!m || sim2.t - m.seen > 0.2) u.mark = { x: u.x, z: u.z, t: sim2.t, seen: sim2.t };
-  else if (sim2.t - m.t > 1.2) {
-    if (dist(u, m) < 0.4) u.ghost = sim2.t + 1;
+  else if (sim2.t - m.t > 0.7) {
+    if (dist(u, m) < 0.4) u.slip = sim2.t + 1;
     u.mark = { x: u.x, z: u.z, t: sim2.t, seen: sim2.t };
   } else m.seen = sim2.t;
   const wet = w.crossings.some((c) => c.type === "ford" && Math.abs(u.x - c.x) < c.half && Math.abs(u.z - w.riverZ(u.x)) < w.river.w);
@@ -2411,7 +2413,7 @@ function move(sim2, u, dt, mult = 1) {
   }
   const a0 = Math.atan2(p.x - u.x, p.z - u.z);
   u.face = a0;
-  const others = alive(sim2).filter((o2) => o2 !== u && !(o2.team === u.team && u.ghost > sim2.t));
+  const others = alive(sim2).filter((o2) => o2 !== u);
   const offs = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
   const clear = (off) => {
     const x = u.x + Math.sin(a0 + off) * 0.6, z = u.z + Math.cos(a0 + off) * 0.6;
@@ -2439,21 +2441,38 @@ var elbow = (sim2, a, b) => {
   return f && f.order.includes(a.id) && f.order.includes(b.id) ? Math.min(RADIUS * 1.6, f.spacing * 0.85) : RADIUS * 1.6;
 };
 function separate(sim2) {
-  const list2 = alive(sim2);
-  for (let i = 0; i < list2.length; i++) for (let j = i + 1; j < list2.length; j++) {
-    const a = list2[i], b = list2[j], d = dist(a, b);
-    if (a.team === b.team && (a.ghost > sim2.t || b.ghost > sim2.t)) continue;
-    const near = elbow(sim2, a, b);
-    if (d >= near || d === 0) continue;
-    const push = (near - d) / 2, dx = (a.x - b.x) / d * push, dz = (a.z - b.z) / d * push;
-    if (walkable(sim2.grid, a.x + dx, a.z + dz)) {
-      a.x += dx;
-      a.z += dz;
+  const list2 = alive(sim2), walks = (u) => u.path.length > 0 && u.movedT === sim2.t, puppet = (u) => sim2.net && u.team === "enemy";
+  for (let pass = 0; pass < 6; pass++) {
+    let hit = false;
+    for (let i = 0; i < list2.length; i++) for (let j = i + 1; j < list2.length; j++) {
+      const a = list2[i], b = list2[j];
+      let dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
+      const near = elbow(sim2, a, b);
+      if (d >= near - 0.01) continue;
+      hit = true;
+      if (d < 0.01) {
+        dx = Math.sin(i * 2.4 + j);
+        dz = Math.cos(i * 2.4 + j);
+        d = 1;
+      }
+      const turn = pass < 3 && a.team === b.team && (a.slip > sim2.t || b.slip > sim2.t) ? 0.9 : 0, c = Math.cos(turn), s = Math.sin(turn), gap = near - Math.min(d, Math.hypot(a.x - b.x, a.z - b.z));
+      const ux = (dx * c + dz * s) / d, uz = (dz * c - dx * s) / d;
+      let part2 = walks(a) === walks(b) ? 0.5 : walks(a) ? 0.3 : 0.7;
+      if (puppet(a)) part2 = 0;
+      else if (puppet(b)) part2 = 1;
+      const shove = (u, k) => {
+        if (k && walkable(sim2.grid, u.x + ux * k, u.z + uz * k)) {
+          u.x += ux * k;
+          u.z += uz * k;
+          return true;
+        }
+        return !k;
+      };
+      const okA = shove(a, gap * part2), okB = shove(b, -gap * (1 - part2));
+      if (!okA && !puppet(b)) shove(b, -gap * part2);
+      if (!okB && !puppet(a)) shove(a, gap * (1 - part2));
     }
-    if (walkable(sim2.grid, b.x - dx, b.z - dz)) {
-      b.x -= dx;
-      b.z -= dz;
-    }
+    if (!hit) break;
   }
 }
 function applyEffect(sim2, effect, enemies) {
@@ -2541,7 +2560,7 @@ function hurt(sim2, src, tgt, dmg) {
   note(sim2, "hit", src, tgt, { dmg, dead: tgt.hp <= 0 });
   sim2.log.push({ t: sim2.t, text: `${src.name} zasáhl: ${tgt.name} (−${dmg})${tgt.hp ? "" : ", padl"}` });
 }
-function fire(sim2, u, tgt, at = null) {
+function fire(sim2, u, tgt, at2 = null) {
   const w = WEAPONS[u.weapon];
   u.cooldown = w.cd;
   u.aim = 0;
@@ -2557,14 +2576,14 @@ function fire(sim2, u, tgt, at = null) {
   const fort = !block && tgt.id && fortOf(sim2, tgt);
   if (fort && fortOf(sim2, u) !== fort && rng(sim2.world.seed + Math.floor(sim2.t * 20) * 7 + sim2.units.indexOf(u))() < fort.guard) block = { feature: { id: fort.id }, x: tgt.x + (u.x - tgt.x) / dist(u, tgt) * 0.6, z: tgt.z + (u.z - tgt.z) / dist(u, tgt) * 0.6 };
   const end = block ?? tgt;
-  sim2.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, at, block: block ? block.feature?.id ?? "ground" : null });
+  sim2.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, at: at2, block: block ? block.feature?.id ?? "ground" : null });
   sim2.shotAt[u.id] = sim2.t;
-  if (sim2.net && u.team === "ally") sim2.net.out.push(tgt.id && !at ? ["s", mate(sim2, u), mate(sim2, tgt)] : ["s", mate(sim2, u), -1, -tgt.x, -tgt.z]);
+  if (sim2.net && u.team === "ally") sim2.net.out.push(tgt.id && !at2 ? ["s", mate(sim2, u), mate(sim2, tgt)] : ["s", mate(sim2, u), -1, -tgt.x, -tgt.z]);
   if (u.team === "enemy") sim2.lastEnemyShot = sim2.t;
   if (u.weapon === "teppo") sim2.fx.push({ type: "smoke", x: u.x, z: u.z, t: sim2.t });
   if (u.team === "enemy") sim2.seen[u.id] = { x: u.x, z: u.z, t: sim2.t, armed: true };
-  if (at) {
-    u.fired = at;
+  if (at2) {
+    u.fired = at2;
     return;
   }
   note(sim2, "shot", u, tgt, { place: nearestPlace(sim2, u, 5)?.name, blocked: !!block });
@@ -2703,10 +2722,11 @@ function coverSpot(sim2, u, f) {
   const guns = threats(sim2).length ? threats(sim2) : [{ x: f.x - Math.sin(a) * 12, z: f.z - Math.cos(a) * 12 }];
   const mates = alive(sim2, u.team).filter((o2) => o2 !== u && o2.hide).map((o2) => o2.hide);
   let pick = null, best = 0;
-  for (const rad of [0.75, 0.95, 1.2, 1.5, ...(sim2.formation?.order.length ?? 0) > 3 ? [2, 2.5, 3.1] : []]) {
+  const here = mates.filter((m) => m.id === f.id).length;
+  for (const rad of [0.75, 0.95, 1.2, 1.5, ...here > 1 ? [1.9, 2.3, 2.7, 3.1, 3.5, 3.9] : []]) {
     for (const off of [0, 0.45, -0.45, 0.25, -0.25, 0.65, -0.65]) {
       const rr = f.radius + rad, p = { x: f.x + Math.sin(a + off) * rr, z: f.z + Math.cos(a + off) * rr };
-      if (!walkable(sim2.grid, p.x, p.z) || mates.some((m) => dist(m, p) <= 1.05)) continue;
+      if (!walkable(sim2.grid, p.x, p.z) || mates.some((m) => dist(m, p) <= (here > 1 ? 0.9 : 1.05))) continue;
       const sx = Math.cos(a + off) * 0.25, sz = -Math.sin(a + off) * 0.25;
       const covered = guns.filter((g) => blockedBy(sim2, g, p) && blockedBy(sim2, g, { x: p.x + sx, z: p.z + sz }) && blockedBy(sim2, g, { x: p.x - sx, z: p.z - sz })).length;
       if (covered > best) {
@@ -2719,13 +2739,6 @@ function coverSpot(sim2, u, f) {
   pick ??= nearestFree(sim2.grid, f.x + Math.sin(a) * (f.radius + 0.9), f.z + Math.cos(a) * (f.radius + 0.9));
   u.hide = { id: f.id, a, x: pick.x, z: pick.z };
   u.goal = null;
-}
-function rockFor(sim2, u, rock2) {
-  const room = (sim2.formation?.order.length ?? 0) > 6 ? 5 : 6;
-  if (!rock2 || (sim2.formation?.order.length ?? 0) <= 3) return rock2;
-  const at = (f) => alive(sim2, u.team).filter((o2) => o2 !== u && o2.hide?.id === f.id).length;
-  if (u.hide && at({ id: u.hide.id }) < room) return sim2.world.features.find((f) => f.id === u.hide.id);
-  return sim2.world.features.filter((f) => f.type === "boulder" && f.radius > 0.9).sort((a, b) => dist(a, rock2) - dist(b, rock2)).find((f) => at(f) < room) ?? rock2;
 }
 var turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 function updateCover(sim2, u, f) {
@@ -3284,7 +3297,7 @@ function runStep(sim2, u, dt) {
         }
       }
       const still = !leadStep || ["take_cover", "hide_in_bush", "ambush_in_bush", "hold_position", "wait_until"].includes(leadStep.type);
-      const rock2 = still && lead.hide && dist(lead, lead.hide) < 1.6 && rockFor(sim2, u, sim2.world.features.find((f) => f.id === lead.hide.id));
+      const rock2 = still && lead.hide && dist(lead, lead.hide) < 1.6 && sim2.world.features.find((f) => f.id === lead.hide.id);
       if (rock2) {
         updateCover(sim2, u, rock2);
         keepCover(sim2, u, dt);
@@ -3465,7 +3478,7 @@ function enemyAI(sim2, u, dt) {
   }
   const focus = sim2.byId[sim2.mind?.focus], aggro = DOCTRINES[sim2.doctrine].aggro;
   if (strikeInReach(sim2, u, focus)) return;
-  const at = near && dist(near, u), tgt = focus?.hp > 0 && !focus.hidden && dist(focus, u) < Math.max(11, at + 3) && at > w.range ? focus : near;
+  const at2 = near && dist(near, u), tgt = focus?.hp > 0 && !focus.hidden && dist(focus, u) < Math.max(11, at2 + 3) && at2 > w.range ? focus : near;
   if (!tgt) {
     const spots = sim2.world.features.filter((f2) => f2.type === "bush" && f2.z > -2).concat(sim2.world.features.filter((f2) => f2.type === "boulder" && f2.z > 4));
     if (sim2.t < 22 || !spots.length) {
@@ -3480,13 +3493,13 @@ function enemyAI(sim2, u, dt) {
     } else u.path = [];
     return;
   }
-  if (at <= w.range && level(sim2, u, near)) {
+  if (at2 <= w.range && level(sim2, u, near)) {
     u.path = [];
     u.face = Math.atan2(near.x - u.x, near.z - u.z);
     return;
   }
   const pack2 = mates.filter((o2) => dist(o2, u) < 6).length + 1, crowd = open.filter((f) => dist(f, u) < 6).length;
-  if (crowd >= pack2 + 2 && at > 2.4 && mates.length && u.fled !== true && sim2.t - (u.fledT ?? sim2.t) < 5) {
+  if (crowd >= pack2 + 2 && at2 > 2.4 && mates.length && u.fled !== true && sim2.t - (u.fledT ?? sim2.t) < 5) {
     u.fledT ??= sim2.t;
     const hub2 = mates.sort((a, b) => dist(a, u) - dist(b, u))[0];
     if (dist(hub2, u) > 5) {
@@ -3496,7 +3509,7 @@ function enemyAI(sim2, u, dt) {
       return;
     }
   }
-  if (sim2.t > u.go && u.via && at > 7) {
+  if (sim2.t > u.go && u.via && at2 > 7) {
     if (dist(u, u.via) < 2.5 || sim2.t > u.go + 14) u.via = null;
     else {
       goal(u.via);
@@ -3504,7 +3517,7 @@ function enemyAI(sim2, u, dt) {
       return;
     }
   }
-  if (sim2.t > u.go || at < aggro || u.hp < u.hp0) {
+  if (sim2.t > u.go || at2 < aggro || u.hp < u.hp0) {
     const d = dist(tgt, u), ahead = mates.filter((o2) => !WEAPONS[o2.weapon].ranged && !o2.via && o2.go < sim2.t && dist(o2, tgt) > d + 3 && dist(o2, tgt) < 16);
     const alone = d > 5 && d < 11 && ahead.length && !mates.some((o2) => dist(o2, tgt) <= d + 2) && (u.waitT ?? 0) < 5;
     if (alone) {
@@ -3611,7 +3624,8 @@ function unstick(sim2) {
     if (!wants || !p || dist(p, u) > 0.6 || sim2.t - Math.max(u.atk ?? -9, u.cutT ?? -9) < 1.5) u.pin = wants ? { x: u.x, z: u.z, t: sim2.t } : p && sim2.t - p.seen < 0.5 ? p : null;
     if (u.pin && wants) u.pin.seen = sim2.t;
     const stuck = u.pin && wants && sim2.t - u.pin.t > ((u.pace ?? 1) < 0.5 ? 7 : 4.5);
-    if (!(u.jail >= 2) && !stuck) continue;
+    const crush = u.hide && dist(u, u.hide) < 4 && alive(sim2, u.team).some((o2) => o2 !== u && dist(o2, u) < 1.1);
+    if (!(u.jail >= 2) && (!stuck || crush)) continue;
     const goal = u.path.at(-1), others = alive(sim2).filter((o2) => o2 !== u), near = u.jail >= 2 ? u : { x: u.x + (goal.x - u.x) / (dist(u, goal) || 1) * 1.2, z: u.z + (goal.z - u.z) / (dist(u, goal) || 1) * 1.2 };
     const q = wayOut(sim2.grid, near, others);
     if (q) {
@@ -3742,8 +3756,8 @@ function pool(sim2) {
       points: [sidePoint("strana", lateral(e.x)), ...p ? [{ label: `u místa ${quote(p)}`, yes: stem(p) }] : []]
     });
   }
-  const spy = foes.find((u) => u.lurk), at = spy && w.features.filter((f) => f.type === "bush").sort((a, b) => Math.hypot(a.x - spy.x, a.z - spy.z) - Math.hypot(b.x - spy.x, b.z - spy.z))[0];
-  const spots = [.../* @__PURE__ */ new Set([at, ...spySpots(sim2)])].filter(Boolean);
+  const spy = foes.find((u) => u.lurk), at2 = spy && w.features.filter((f) => f.type === "bush").sort((a, b) => Math.hypot(a.x - spy.x, a.z - spy.z) - Math.hypot(b.x - spy.x, b.z - spy.z))[0];
+  const spots = [.../* @__PURE__ */ new Set([at2, ...spySpots(sim2)])].filter(Boolean);
   for (const b of spots.slice(0, 5)) for (const c of clueTo(w, b).slice(0, 1)) put("lecka:" + b.id, `V úkrytu ${quote(b)} (${c.text}, ${half(b)}) číhá skrytý nepřítel.`, { bush: b.id, clue: c, tag: "léčka", value: 3, hidden: true, q: "Kde podle nalezené stopy číhá skrytý nepřítel?", points: [{ label: `u místa ${quote(c.mark)} (${quote(b)})`, yes: anyOf(stem(c.mark), stem(b)) }] });
   for (const b of w.features.filter((f) => f.type === "bush").slice(0, 6)) put("fama:" + b.id, `Falešná fáma o místě ${quote(b)}: nikdo tam není.`, { bush: b.id, clue: clueTo(w, b)[0], tag: "falešná stopa", value: 2, hidden: true });
   const n = 1 + Math.floor(rng(w.seed + 5)() * foes.length), heavy = foes.find((u) => HEAVY.includes(u.weapon));
@@ -4587,7 +4601,7 @@ KROK {"type":T,"feature":id,"point":{"x":0,"z":0},"side":"left|right|south|north
 T: ${ACTIONS.join(", ")}
 E: ${EVENTS.join(", ")}
 - take_cover = za balvan (stranu odvrácenou od střelce najde hra). hide_in_bush + ambush_in_bush = léčka: bodá z keře a nevychází z něj.
-- Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za balvany u nás" = každému take_cover s jiným balvanem na straně south.
+- Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za úkryty (balvany) u nás" = každému take_cover s nejbližším úkrytem na straně south, za jeden nejvýš dva bojovníci. Když hráč jmenuje jeden konkrétní balvan pro víc lidí nebo pro formaci, dej ho všem.
 - "až X vystřelí / až nabíjí / až budou všichni na místě" = wait_until s enemy_fires / target_reloading / all_allies_in_position a teprve potom další krok.
 - Obchvat = flank se side left/right (a feature mostu, jde-li přes něj), potom engage. "zaútoč na místo" = move_to tam a potom engage.
 - Řekne-li hráč, že v některém porostu (type bush) je nebo číhá nepřítel, dej id porostu do "suspects" a nikoho tam kvůli tomu neposílej. "Vystřel do keře" = krok fire_at s feature toho porostu, jen střelci.
@@ -5176,11 +5190,11 @@ function mergePlan(sim2, d, plan, { append = false } = {}) {
         continue;
       }
       const met = mine.some((s) => theirs.some((q) => alike(s, q)));
-      let at = met || names.indexOf(o2) < names.indexOf(lead) ? 0 : theirs.length;
+      let at2 = met || names.indexOf(o2) < names.indexOf(lead) ? 0 : theirs.length;
       for (const s of mine) {
-        const j = theirs.findIndex((q, i) => i >= at && alike(s, q));
-        if (j >= 0) at = j + 1;
-        else if (solo2(o2) || ["fire_at", "take_cover", "hide_in_bush", "follow_group"].includes(s.type)) ((tasks[at] ??= {})[o2] ??= []).push(s);
+        const j = theirs.findIndex((q, i) => i >= at2 && alike(s, q));
+        if (j >= 0) at2 = j + 1;
+        else if (solo2(o2) || ["fire_at", "take_cover", "hide_in_bush", "follow_group"].includes(s.type)) ((tasks[at2] ??= {})[o2] ??= []).push(s);
       }
     }
     if (!leads && names.includes(lead)) {
@@ -5190,9 +5204,9 @@ function mergePlan(sim2, d, plan, { append = false } = {}) {
     if (leads) part(d, k).command = lead;
     const stops = Object.keys(tasks).map(Number).sort((a, b) => a - b);
     if (leads && stops[0] !== 0) plainList(lead, theirs.slice(0, stops[0]));
-    stops.forEach((at, i) => {
-      errand(sim2, d, formationOf(sim2, d, k), tasks[at]);
-      const next = theirs.slice(at, stops[i + 1]);
+    stops.forEach((at2, i) => {
+      errand(sim2, d, formationOf(sim2, d, k), tasks[at2]);
+      const next = theirs.slice(at2, stops[i + 1]);
       if (next.length) fullList(sim2, d, lead).push(...next);
     });
   }
@@ -5211,13 +5225,13 @@ function mergePlan(sim2, d, plan, { append = false } = {}) {
 function behind(sim2, d, ids, k, gap) {
   ids.forEach((id, i) => {
     const f = formOf(sim2, d, id), step2 = { type: "follow_group", who: { squad: k }, gap, ...i ? { side: (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.1 } : {} }, l = d.units[id] ?? standing(sim2, id);
-    const at = l.findLast((s) => !ENDLESS.includes(s.type));
-    if (at?.type === "follow_group" && at.who.squad === k) {
-      const i2 = l.lastIndexOf(at);
+    const at2 = l.findLast((s) => !ENDLESS.includes(s.type));
+    if (at2?.type === "follow_group" && at2.who.squad === k) {
+      const i2 = l.lastIndexOf(at2);
       if (d.raw[id] || linkedNow(sim2, d, id)) {
         const q = fullList(sim2, d, id);
-        q[q.findLastIndex((s) => s.type === "follow_group")] = { ...at, gap };
-      } else (d.units[id] = l)[i2] = { ...at, gap };
+        q[q.findLastIndex((s) => s.type === "follow_group")] = { ...at2, gap };
+      } else (d.units[id] = l)[i2] = { ...at2, gap };
       return;
     }
     if (f) errand(sim2, d, f, { [id]: [step2] });
@@ -5426,7 +5440,6 @@ function action(sim2, d, name) {
     panel = panel === name.slice(5) ? "" : name.slice(5);
     return;
   }
-  if (/^wait:|^(spot|shoot|follow|skip|fresh|reset)$/.test(name)) panel = "";
   snap(d);
   const hot = marked(sim2, d), f = hot.length ? formationOf(sim2, d, hot[0]) : null;
   if (hot.length) d.squad = hot[0];
@@ -5587,8 +5600,8 @@ function action(sim2, d, name) {
   }
   if (["attack", "hold", "rocks"].includes(name) || name.startsWith("wait:")) d.quiet = !!d.only && d.quiet;
   if (d.quiet && SHAPES[name]) {
-    if (d.sel.length < 2) {
-      d.msg = "Vyber aspoň dva bojovníky v pořadí, v jakém mají jít.";
+    if (d.sel.length < SHAPES[name].min) {
+      d.msg = `Na tvar ${SHAPES[name].name} vyber aspoň ${SHAPES[name].min} bojovníky v pořadí, v jakém mají jít.`;
       return;
     }
     d.march = { shape: name, order: [...d.sel], spacing: d.march?.spacing ?? f?.spacing ?? 1.7 };
@@ -5608,17 +5621,21 @@ function action(sim2, d, name) {
   else if (name === "rocks") {
     const rocks = sim2.world.features.filter((q) => q.type === "boulder" && q.side === "south"), ids = d.sel.filter((id) => sim2.byId[id].hp > 0), took = {}, plan = {};
     if (!rocks.length) {
-      d.msg = "Na naší straně žádný balvan není.";
+      d.msg = "Na naší straně žádný úkryt není.";
       return;
+    }
+    for (const id of everyone(sim2)) if (!ids.includes(id)) {
+      const f2 = d.units[id]?.findLast((s) => s.type === "take_cover")?.feature ?? sim2.byId[id].hide?.id;
+      if (f2) took[f2] = (took[f2] ?? 0) + 1;
     }
     const left = [...ids], far = (id, q) => Math.hypot(sim2.byId[id].x - q.x, sim2.byId[id].z - q.z);
     while (left.length) {
-      const least = Math.min(...rocks.map((q2) => took[q2.id] ?? 0)), [id, q] = left.flatMap((id2) => rocks.filter((q2) => (took[q2.id] ?? 0) === least).map((q2) => [id2, q2])).sort((a, b) => far(...a) - far(...b))[0];
+      const room = Math.max(2, 1 + Math.min(...rocks.map((q2) => took[q2.id] ?? 0))), [id, q] = left.flatMap((id2) => rocks.filter((q2) => (took[q2.id] ?? 0) < room).map((q2) => [id2, q2])).sort((a, b) => far(...a) - far(...b))[0];
       plan[id] = q;
-      took[q.id] = least + 1;
+      took[q.id] = (took[q.id] ?? 0) + 1;
       left.splice(left.indexOf(id), 1);
     }
-    give(sim2, d, (id) => [{ type: "take_cover", feature: plan[id].id }], "schovat za balvany u nás", true);
+    give(sim2, d, (id) => [{ type: "take_cover", feature: plan[id].id }], "schovat za úkryty u nás", true);
   } else if (name === "reset") Object.assign(d, { units: {}, per: {}, assign: {}, reactions: {}, soft: [], raw: {}, follow: null, marks: [], spot: null, sel: d.cmd ? [d.cmd] : [], used: false, squad: 0, msg: "Vše smazáno, platí dosavadní rozkazy." });
   else if (SHAPES[name]) {
     const ids = d.sel.length >= 2 && (!d.used || !f || whole(f, d.sel)) ? d.sel : f?.order ?? d.sel;
@@ -5684,7 +5701,7 @@ function stepText(sim2, s) {
   return { flank: `obchvat ${s.side === "right" ? "zprava" : "zleva"}`, retreat_to: "ústup", shield_wall: "štítová hradba", aim_and_fire: "střelba", protect_ally: `chrání: ${NAMES[s.ally] ?? ""}`, feint_and_retreat: "klamný výpad", detach_from_formation: "oddělit" }[s.type] ?? s.type;
 }
 function describeAll(sim2, d) {
-  const at = d.squad, used = d.cmd ? [at] : usedSquads(sim2, d);
+  const at2 = d.squad, used = d.cmd ? [at2] : usedSquads(sim2, d);
   const out = used.flatMap((k) => {
     const l = describe(sim2, d, k);
     return used.length > 1 ? [`Oddíl ${SQUADS[k]} – ${l.join("; ")}`] : l;
@@ -5728,7 +5745,7 @@ function routes(sim2, d, briefing2) {
   });
 }
 var panel = "";
-function cardHtml(sim2, d, first, gear = "") {
+function cardHtml(sim2, d, first) {
   const hot = marked(sim2, d), f = hot.length ? formationOf(sim2, d, hot[0]) : null, used = usedSquads(sim2, d), chase = chasers(sim2, d);
   if (chase.length) d.gap = (d.units[chase[0]] ?? remaining(sim2, chase[0])).findLast((s) => s.type === "follow_group").gap;
   const chip = (id) => {
@@ -5751,18 +5768,28 @@ function cardHtml(sim2, d, first, gear = "") {
   }
   const menu2 = (hint, main2, parts) => {
     const list2 = parts.filter((p) => p && p[2]), now = list2.find((p) => p[0] === panel);
-    if (now) return `<div class="drawer">${b("open:" + now[0], `‹ ${now[1]}`, true)}${now[2]}</div>${d.msg ? `<p class="small hint">${d.msg}</p>` : ""}`;
-    return `<p class="small hint">${d.msg || hint}</p>${main2}<div class="chips drawers">${list2.map(([k, t]) => b("open:" + k, `▸ ${t}`)).join("")}</div>`;
+    return `<p class="small hint">${d.msg || hint}</p><div class="chips">${main2}${list2.map(([k, t]) => b("open:" + k, `${k === now?.[0] ? "▾" : "▸"} ${t}`, k === now?.[0])).join("")}</div>${now ? `<div class="drawer">${now[2]}</div>` : ""}`;
   };
   const row = (...l) => `<div class="chips">${l.join("")}</div>`, steps = (list2) => list2.length ? `<ul class="small">${list2.map((t) => `<li>${t}</li>`).join("")}</ul>` : "";
-  const main = row(b("attack", "⚔ Útok"), b("hold", "✋ Drž"), b("rocks", "🪨 Schovat za balvany u nás"), b("undo", "↶ Zpět"));
   const waits = ["any_fires", "enemy_fires", "ally_fires", "enemy_near", "enemy_fires_or_near"].map((e, i) => b("wait:" + e, ["na výstřel", "na výstřel nepřítele", "na výstřel spolubojovníka", "dokud nebude nepřítel skoro na dosah", "na výstřel nepřítele nebo dokud nebude skoro na dosah"][i])).join("");
-  const more = row(d.quiet ? "" : b("follow", "👣 Jít za…"), chase.length ? b("unfollow", "✖ Zrušit následování") : "", !d.quiet && d.sel.some((id) => WEAPONS[sim2.byId[id].weapon].ranged) ? b("shoot", "🏹 Vystřelit do porostu", d.spot === "shoot") : "", b("spot", `❗ Tady je nepřítel (${Math.max(0, suspectsLeft(sim2) - d.marks.length)}×)`, d.spot === "mark")) + (chase.length ? row(`<span class="small">Odstup za: ${d.gap} m</span>`, b("gapless", "− blíž"), b("gapmore", "+ dál")) : "");
-  const clear = row(first ? "" : b("skip", "⏭ Přeskočit pokyn"), first ? "" : b("fresh", "✂ Zahodit dosavadní"), b("reset", "🗑 Smazat změny"));
+  const guns = d.sel.some((id) => WEAPONS[sim2.byId[id].weapon].ranged);
+  const main = [
+    b("attack", "⚔ Útok"),
+    b("hold", "✋ Drž"),
+    b("rocks", "🪨 Schovat za úkryty u nás"),
+    b("quiet", "🏃 Bez boje na místo", d.quiet),
+    d.quiet ? "" : b("follow", "👣 Jít za…"),
+    chase.length ? b("unfollow", "✖ Zrušit následování") + `<span class="small gap">Odstup ${d.gap} m</span>${b("gapless", "− blíž")}${b("gapmore", "+ dál")}` : "",
+    !d.quiet && guns ? b("shoot", "🏹 Vystřelit do porostu", d.spot === "shoot") : "",
+    b("spot", `❗ Tady je nepřítel (${Math.max(0, suspectsLeft(sim2) - d.marks.length)}×)`, d.spot === "mark")
+  ].join("");
+  const clear = row(b("undo", "↶ Zpět"), first ? "" : b("skip", "⏭ Přeskočit pokyn"), first ? "" : b("fresh", "✂ Zahodit dosavadní"), b("reset", "🗑 Smazat změny"));
   const shown = everyone(sim2).length <= 5 ? used : used.filter((k) => k === d.squad || inSquad(sim2, d, k).some((id) => d.sel.includes(id)));
   const todo = d.cmd ? describe(sim2, d) : shown.flatMap((k) => describe(sim2, d, k));
+  const orders = `<div class="orders"><b class="small">📜 Rozkazy</b>${steps(todo)}${clear}</div>`;
   if (d.cmd) return `<div class="chips">${chip(d.cmd)}</div>
-    ${menu2("Velíš jen sobě. Ťukni na mapu, nebo vyber pokyn.", main, [["wait", "⏳ Čekat"], ["more", "👣 Další pokyny"], ["list", "📜 Rozkazy"]].map(([k, t]) => [k, t, { wait: row(waits), more: more + (formOf(sim2, d, d.cmd) && !d.quiet ? row(b("detach", "Oddělit se")) : ""), list: steps(todo) + clear }[k]]))}
+    ${menu2("Velíš jen sobě. Ťukni na mapu, nebo vyber pokyn.", main + (formOf(sim2, d, d.cmd) && !d.quiet ? b("detach", "Oddělit se") : ""), [["wait", "⏳ Čekat", row(waits)]])}
+    ${orders}
     <button class="seal stick" id="confirm">Potvrdit a pokračovat</button>`;
   const rowIds = (k) => {
     const g = formationOf(sim2, d, k)?.order ?? [];
@@ -5771,16 +5798,14 @@ function cardHtml(sim2, d, first, gear = "") {
   const split = used.length > 1, rows = used.map((k, i) => `<div class="chips${split ? " squads" : ""}">${split ? b("squad:" + k, `<b>${tag(k)}</b>`, inSquad(sim2, d, k).every((id) => d.sel.includes(id))) : ""}${rowIds(k).map(chip).join("")}${i === used.length - 1 ? `<button data-all>Všichni</button>${d.sel.length ? b("deselect", "✕") : ""}` : ""}</div>`).join("");
   const goal = d.sel.length && everyone(sim2).length > 2 ? used.filter((k) => !d.sel.every((id) => squadOf(sim2, d, id) === k)) : [];
   const shift = d.sel.length && !d.quiet && (split || everyone(sim2).length > 3) ? `<div class="chips"><span class="small">Označené přesunout do</span>${goal.map((k) => b("move:" + k, tag(k))).join("")}${b("move:new", "+ nový oddíl")}</div>` : "";
-  const quick = ["wedge", "column", "line"].map((k) => b(k, `${SHAPES[k].icon} ${SHAPES[k].name[0].toUpperCase()}${SHAPES[k].name.slice(1)}`, f?.shape === k)).join("");
+  const quick = Object.keys(SHAPES).filter((k) => k !== "custom").map((k) => b(k, `${SHAPES[k].icon} ${SHAPES[k].name[0].toUpperCase()}${SHAPES[k].name.slice(1)}`, f?.shape === k)).join("");
   return `${rows}
     ${menu2(d.sel.length ? "Ťukni na mapu, kam mají jít, nebo vyber pokyn." : "Vyber bojovníky (v pořadí, v jakém půjdou).", main, [
-    ["form", "▲ Formace", `<div class="chips">${quick}${d.sel.length > 1 && !d.quiet ? "<button data-form>⛶ Okno formace</button>" : ""}${f || d.quiet ? `${b("tighter", "− blíž")}${b("wider", "+ dál")}${d.quiet ? "" : b("detach", "Oddělit") + b("disband", `Rozpustit${split ? " " + hot.map((k) => SQUADS[k]).join(", ") : ""}`)}` : ""}</div>`],
+    ["form", "▲ Formace", `<div class="chips">${quick}${d.quiet ? "" : "<button data-form>⛶ Okno formace</button>"}${f || d.quiet ? `${b("tighter", "− blíž")}${b("wider", "+ dál")}${d.quiet ? "" : b("detach", "Oddělit") + b("disband", `Rozpustit${split ? " " + hot.map((k) => SQUADS[k]).join(", ") : ""}`)}` : ""}</div>`],
     ["wait", "⏳ Čekat", row(waits)],
-    ["more", "👣 Další", more],
-    ["squads", "⛺ Oddíly", shift],
-    ["list", "📜 Rozkazy", steps(todo) + clear],
-    ["gear", "🗡 Výbava", gear]
+    ["squads", "⛺ Oddíly", shift]
   ])}
+    ${orders}
     <button class="seal stick" id="confirm">${first ? "Do boje" : "Potvrdit a pokračovat"}</button>`;
 }
 
@@ -5937,9 +5962,9 @@ function buildFort(f, { L, lambert: lambert2, mesh: mesh4, inked: inked2, many, 
   const rows = Math.ceil((H - 0.3) / 0.42);
   for (let k = 0; k < rows; k++) {
     const y = y0 + 0.3 + k * 0.42, lean = 0.15 + 0.32 * (1 - (y - y0) / H);
-    for (const [len, at] of [[W, (t) => [f.x0 + t, f.z1 + lean, 0]], [W, (t) => [f.x0 + t, f.z0 - lean, 0]], [D2, (t) => [f.x1 + lean, f.z0 + t, Math.PI / 2]], [D2, (t) => [f.x0 - lean, f.z0 + t, Math.PI / 2]]])
+    for (const [len, at2] of [[W, (t) => [f.x0 + t, f.z1 + lean, 0]], [W, (t) => [f.x0 + t, f.z0 - lean, 0]], [D2, (t) => [f.x1 + lean, f.z0 + t, Math.PI / 2]], [D2, (t) => [f.x0 - lean, f.z0 + t, Math.PI / 2]]])
       for (let t = k % 2 * 0.35 - 0.1; t < len + 0.1; t += 0.72) {
-        const [x, z, a] = at(Math.max(0, Math.min(len, t + between(-0.06, 0.06))));
+        const [x, z, a] = at2(Math.max(0, Math.min(len, t + between(-0.06, 0.06))));
         if (!inStair(x, z)) blocks.push([x, y, z, between(0.88, 1.08), between(0.85, 1.05), a, between(-0.05, 0.05), tint()]);
       }
   }
@@ -5977,23 +6002,23 @@ function buildFort(f, { L, lambert: lambert2, mesh: mesh4, inked: inked2, many, 
   }
   for (const s of f.stairs) {
     const [a, b, c, e] = stairBox(f, s), ns = s.dir === "s" || s.dir === "n", mx = (a + b) / 2, mz = (c + e) / 2, sign2 = s.dir === "s" || s.dir === "e" ? 1 : -1, L0 = 3, from = s.dir === "s" ? f.z1 : s.dir === "n" ? f.z0 : s.dir === "e" ? f.x1 : f.x0;
-    const at = (k, side = 0) => ns ? [mx + side, from + sign2 * k] : [from + sign2 * k, mz + side];
-    const low = ground(...at(L0)), rise = f.top - low, steps = 7;
+    const at2 = (k, side = 0) => ns ? [mx + side, from + sign2 * k] : [from + sign2 * k, mz + side];
+    const low = ground(...at2(L0)), rise = f.top - low, steps = 7;
     for (let i = 0; i < steps; i++) {
-      const k = (i + 0.5) / steps * L0, y = f.top - rise * (i + 0.35) / steps, [x, z] = at(k), th = y - low + 0.5;
+      const k = (i + 0.5) / steps * L0, y = f.top - rise * (i + 0.35) / steps, [x, z] = at2(k), th = y - low + 0.5;
       const o2 = mesh4(ns ? new THREE.BoxGeometry(2.86, th, L0 / steps + 0.02) : new THREE.BoxGeometry(L0 / steps + 0.02, th, 2.86), stone, x, y - th / 2, z);
       g.add(s.rubble ? o2 : inked2(o2));
     }
     if (s.rubble) {
       for (let i = 0; i < 34; i++) {
-        const k = between(0.1, L0 + 0.5), [x, z] = at(k, between(-1.35, 1.35)), sz = between(0.1, 0.26), y = k < L0 ? f.top - rise * k / L0 : low;
+        const k = between(0.1, L0 + 0.5), [x, z] = at2(k, between(-1.35, 1.35)), sz = between(0.1, 0.26), y = k < L0 ? f.top - rise * k / L0 : low;
         const o2 = mesh4(new THREE.DodecahedronGeometry(sz, 0), i % 3 ? stone : plaster, x, y - sz * 0.35, z);
         o2.rotation.set(r() * 3, r() * 3, 0);
         g.add(o2);
       }
     }
     for (const side of [-1.5, 1.5]) {
-      const [x, z] = at(L0 / 2, side), len = Math.hypot(L0, rise), slope = Math.atan2(rise, L0), o2 = mesh4(new THREE.BoxGeometry(len + 0.1, 0.42, 0.26), stone, x, (f.top + low) / 2 + 0.1, z);
+      const [x, z] = at2(L0 / 2, side), len = Math.hypot(L0, rise), slope = Math.atan2(rise, L0), o2 = mesh4(new THREE.BoxGeometry(len + 0.1, 0.42, 0.26), stone, x, (f.top + low) / 2 + 0.1, z);
       const wrap = new THREE.Group();
       wrap.position.copy(o2.position);
       o2.position.set(0, 0, 0);
@@ -6713,13 +6738,13 @@ var ball = (r, n = 10) => new THREE3.SphereGeometry(r, n, Math.max(5, n - 3));
 var disc = (r, n = 20) => new THREE3.CircleGeometry(r, n);
 var strip = (w, h) => new THREE3.PlaneGeometry(w, h, w > h ? 8 : 1, w > h ? 1 : 8);
 function emblem(kind2, color) {
-  const at = (g, x = 0, y = 0, rz = 0) => [g, color, x, y, 0, 0, 0, rz];
-  if (kind2 === "supiny") return [[0, 0.075], [-0.075, -0.055], [0.075, -0.055]].map(([x, y]) => at(new THREE3.CircleGeometry(0.085, 3), x, y, Math.PI / 2));
-  if (kind2 === "kvet") return [0, 1, 2, 3, 4].map((i) => at(disc(0.055, 10), Math.sin(i * 1.257) * 0.085, Math.cos(i * 1.257) * 0.085)).concat([at(disc(0.035, 8))]);
-  if (kind2 === "kriz") return [at(strip(0.08, 0.3)), at(strip(0.3, 0.08))];
-  if (kind2 === "vlna") return [-0.09, 0, 0.09].map((d) => at(strip(0.28, 0.05), 0, d));
-  if (kind2 === "hvezda") return [0, 1, 2].map((i) => at(strip(0.05, 0.32), 0, 0, i * Math.PI / 3));
-  return [at(new THREE3.RingGeometry(0.085, 0.14, 22)), at(disc(0.045, 12))];
+  const at2 = (g, x = 0, y = 0, rz = 0) => [g, color, x, y, 0, 0, 0, rz];
+  if (kind2 === "supiny") return [[0, 0.075], [-0.075, -0.055], [0.075, -0.055]].map(([x, y]) => at2(new THREE3.CircleGeometry(0.085, 3), x, y, Math.PI / 2));
+  if (kind2 === "kvet") return [0, 1, 2, 3, 4].map((i) => at2(disc(0.055, 10), Math.sin(i * 1.257) * 0.085, Math.cos(i * 1.257) * 0.085)).concat([at2(disc(0.035, 8))]);
+  if (kind2 === "kriz") return [at2(strip(0.08, 0.3)), at2(strip(0.3, 0.08))];
+  if (kind2 === "vlna") return [-0.09, 0, 0.09].map((d) => at2(strip(0.28, 0.05), 0, d));
+  if (kind2 === "hvezda") return [0, 1, 2].map((i) => at2(strip(0.05, 0.32), 0, 0, i * Math.PI / 3));
+  return [at2(new THREE3.RingGeometry(0.085, 0.14, 22)), at2(disc(0.045, 12))];
 }
 function stamp(target, art, x0, y0, s) {
   const p = art.attributes.position, q = target.attributes.position, V = (i) => [q.getX(i), q.getY(i), q.getZ(i)], tris = [];
@@ -6784,7 +6809,7 @@ function starMesh(s = 1) {
   return g;
 }
 function makeFigure(look, { ink = false } = {}) {
-  const root = new THREE3.Group(), body = new THREE3.Group(), skin = "#d8ab82", dark = "#1d1512", A = look.armor, L = look.lace;
+  const root2 = new THREE3.Group(), body = new THREE3.Group(), skin = "#d8ab82", dark = "#1d1512", A = look.armor, L = look.lace;
   const gold = "#e3bd62", steel = "#aeb4b8", open = (rt, rb, h, from, len, n = 14) => new THREE3.CylinderGeometry(rt, rb, h, n, 1, true, from, len);
   const parts = [[ball(0.19, 12), skin, 0, 1.53], [box(0.045, 0.02, 0.02), dark, -0.07, 1.545, 0.18], [box(0.045, 0.02, 0.02), dark, 0.07, 1.545, 0.18], [box(0.07, 0.012, 0.02), "#8a5a44", 0, 1.455, 0.175]];
   if (look.civil) parts.push([cyl(0.2, 0.3, 0.72, 10), A, 0, 1.02], [cyl(0.29, 0.38, 0.62, 10), A, 0, 0.4], [cyl(0.292, 0.3, 0.09, 10), L, 0, 0.78], [box(0.52, 0.13, 0.26), A, 0, 1.3], [box(0.035, 0.32, 0.02), L, -0.06, 1.22, 0.225, -0.12, 0, 0.35], [box(0.035, 0.32, 0.02), L, 0.06, 1.22, 0.225, -0.12, 0, -0.35]);
@@ -6881,8 +6906,8 @@ function makeFigure(look, { ink = false } = {}) {
   body.traverse((o2) => {
     if (o2.isMesh) o2.castShadow = true;
   });
-  root.add(body);
-  return { root, body, arms, legs: legs2, torso };
+  root2.add(body);
+  return { root: root2, body, arms, legs: legs2, torso };
 }
 
 // src/pieces.js
@@ -7136,11 +7161,11 @@ var DOWN = ["kleci", "sedi"];
 function createStage({ scene, pose }) {
   let group = null, actors = {}, flames = [], lights = [], smokes = [], rain = null, h = () => 0, t = 0, shot = null, eye = null, aim = null, clues = [], cut = true, dir = null, beat = -1, shake = 0;
   const live = () => Object.values(actors).filter((a) => Math.abs(a.x) < 6.6 && !a.extra);
-  function person(id, look, at, more = {}) {
+  function person(id, look, at2, more = {}) {
     const f = makeFigure({ crest: "none", back: "none", ...look }, { ink: true }), w = weaponMesh(look.weapon);
     group.add(f.root);
     f.arms[0].hand.add(w);
-    const x = wx(at[0]), z = wz(at[1]), from = more.enter;
+    const x = wx(at2[0]), z = wz(at2[1]), from = more.enter;
     actors[id] = { ...f, id, weapon: w, kind: look.weapon ?? "none", x: from === "vlevo" ? wx(-7.5) : from === "vpravo" ? wx(7.5) : x, z: from === "pozadu" ? wz(8.8) : z, gx: x, gz: z, pace: 1.9, wait: 0, face: Math.PI, low: 0, act: null, posture: "stoji", seed: hash3(x * 3 + z) * 6, ...more };
     actors[id].posture = more.pose ?? "stoji";
     delete actors[id].pose;
@@ -7158,7 +7183,7 @@ function createStage({ scene, pose }) {
     group.add(o2);
     return { o: o2, p, kind: kind2, v: f[3], sway: f[4] };
   }
-  const spotOf = (at) => typeof at === "string" ? actors[at] && { x: actors[at].x, z: actors[at].z } : Array.isArray(at) ? { x: wx(at[0]), z: wz(at[1]) } : null;
+  const spotOf = (at2) => typeof at2 === "string" ? actors[at2] && { x: actors[at2].x, z: actors[at2].z } : Array.isArray(at2) ? { x: wx(at2[0]), z: wz(at2[1]) } : null;
   const api = {
     on: false,
     mood: MOODS.soumrak,
@@ -8075,14 +8100,14 @@ function createView(canvas, labelLayer) {
     };
     for (const p of sim2.projectiles) {
       const m = fxm(p, () => p.arc ? arrowMesh() : sim2.byId[p.src].weapon === "suriken" ? starMesh(1.1) : mesh3(new THREE6.SphereGeometry(0.13, 6, 6), new THREE6.MeshBasicMaterial({ color: "#ffc14a" })));
-      const at = (k2) => {
+      const at2 = (k2) => {
         const x = p.from.x + (p.to.x - p.from.x) * k2, z = p.from.z + (p.to.z - p.from.z) * k2;
         const y = h(p.from.x, p.from.z) + 1.35 + (h(p.to.x, p.to.z) + 1.1 - h(p.from.x, p.from.z) - 1.35) * k2;
         return new THREE6.Vector3(x, y + (p.arc ? Math.sin(k2 * Math.PI) * Math.min(3, p.dur * 3) : 0), z);
       };
-      m.position.copy(at(Math.min(1, p.k)));
+      m.position.copy(at2(Math.min(1, p.k)));
       if (m.isGroup && !p.arc) m.rotation.y += dt * 30;
-      if (p.arc) m.lookAt(at(Math.min(1, p.k) + 0.03));
+      if (p.arc) m.lookAt(at2(Math.min(1, p.k) + 0.03));
     }
     for (const f of sim2.fx) {
       const age = sim2.t - f.t;
@@ -8111,12 +8136,13 @@ function createView(canvas, labelLayer) {
   const pts = /* @__PURE__ */ new Map();
   let pinch = 0;
   const zoom = (f) => {
+    const big = { 5: 1, 10: 2 }[lastSim?.size] ?? 0;
     if (["lobby", "editor", "scene"].includes(cam.mode)) return;
-    if (cam.mode === "plan") cam.plan.zoom = Math.max(0.4, Math.min(1.15, cam.plan.zoom * f));
-    else if (cam.mode === "top") cam.topWant = Math.max(14, Math.min(42, cam.topWant * f));
+    if (cam.mode === "plan") cam.plan.zoom = Math.max(0.4, Math.min([1.15, 1.3, 1.5][big], cam.plan.zoom * f));
+    else if (cam.mode === "top") cam.topWant = Math.max(14, Math.min([42, 48, 56][big], cam.topWant * f));
     else {
       let d = cam.want < 0.6 && f > 1 ? 1.5 : cam.want * f;
-      cam.want = d < 1.3 ? 0 : Math.min(17, d);
+      cam.want = d < 1.3 ? 0 : Math.min([17, 20, 25][big], d);
     }
   };
   let press = null;
@@ -8285,7 +8311,7 @@ function openFormation(sim2, d, body, done) {
   }
   function drag() {
     const svg = body.querySelector("#fw"), X = (x) => Math.max(14, Math.min(W - 14, x)), Y = (y) => Math.max(28, Math.min(H - 26, y));
-    const at = (e) => {
+    const at2 = (e) => {
       const r = svg.getBoundingClientRect(), k = Math.max(W / r.width, H / r.height);
       return { x: (e.clientX - r.left - r.width / 2) * k + W / 2, y: (e.clientY - r.top - r.height / 2) * k + H / 2 };
     };
@@ -8294,18 +8320,18 @@ function openFormation(sim2, d, body, done) {
       const g = e.target.closest("[data-f]");
       if (!g) return;
       svg.setPointerCapture(e.pointerId);
-      hold = { g, id: g.dataset.f, from: at(e), moved: false };
+      hold = { g, id: g.dataset.f, from: at2(e), moved: false };
       svg.append(g);
     };
     svg.onpointermove = (e) => {
       if (!hold) return;
-      const q = at(e);
+      const q = at2(e);
       if (Math.hypot(q.x - hold.from.x, q.y - hold.from.y) > 7) hold.moved = true;
       if (hold.moved) hold.g.setAttribute("transform", `translate(${X(q.x)},${Y(q.y)})`);
     };
     svg.onpointerup = (e) => {
       if (!hold) return;
-      const { id, moved } = hold, q = at(e), p = spots();
+      const { id, moved } = hold, q = at2(e), p = spots();
       hold = null;
       if (!moved) {
         s.pick = s.pick === id ? null : id;
@@ -8350,8 +8376,8 @@ function whoIs(scene, w) {
   const p = plain(w ?? "");
   return cast(scene).find((c) => plain(c) === p) ?? scene.npcs.find((n) => plain(n.name) === p)?.id ?? null;
 }
-function freeSpot(at, set, taken) {
-  let [x, y] = at;
+function freeSpot(at2, set, taken) {
+  let [x, y] = at2;
   for (let k = 0; k < 12; k++) {
     const wall2 = set.find((p) => Math.hypot(p.at[0] - x, p.at[1] - y) < (SIZE[p.key] ?? 0.6) * p.size + 0.35), man = taken.find((q) => Math.hypot(q[0] - x, q[1] - y) < 0.85);
     if (!wall2 && !man) break;
@@ -8379,15 +8405,15 @@ function readDirection(j, scene, strict = false) {
   const spare = autoDirect(scene), n = scene.lines.length, key = (v, map) => map[v] ? v : Object.keys(map).find((k) => plain(k) === plain(v ?? "").replace(/\s+/g, "_")) ?? null;
   const backdrop = key(j.backdrop, BACKDROPS), room = (backdrop ?? spare.backdrop) === "sin";
   const set = (Array.isArray(j.set) ? j.set : []).map((p) => {
-    const k = key(p?.key ?? p?.prop, PROPS), at = point(p?.at);
-    return k && at ? { key: k, at: [at[0], BIG2.includes(k) ? Math.max(at[1], 6.5) : at[1]], turn: num(p.turn, -180, 180, 0), size: num(p.size, 0.6, 1.8, 1) } : null;
+    const k = key(p?.key ?? p?.prop, PROPS), at2 = point(p?.at);
+    return k && at2 ? { key: k, at: [at2[0], BIG2.includes(k) ? Math.max(at2[1], 6.5) : at2[1]], turn: num(p.turn, -180, 180, 0), size: num(p.size, 0.6, 1.8, 1) } : null;
   }).filter(Boolean).filter((p, i, l) => l.findIndex((q) => Math.hypot(q.at[0] - p.at[0], q.at[1] - p.at[1]) < 0.5) === i && !(room && BIG2.includes(p.key))).slice(0, 12);
   const taken = [], actors = {};
   for (const id of cast(scene)) {
     const a = j.actors?.[id] ?? (Array.isArray(j.actors) ? j.actors.find((q) => whoIs(scene, q?.id ?? q?.who) === id) : null) ?? {}, d = spare.actors[id];
-    const at = freeSpot(point(a.at, d.at), set, taken);
-    taken.push(at);
-    actors[id] = { at, face: whoIs(scene, a.face) ?? (a.face === "kamera" ? "kamera" : null), pose: POSES.includes(a.pose) ? a.pose : "stoji", enter: ENTER.includes(a.enter) ? a.enter : HEROES.includes(id) ? "na_miste" : d.enter };
+    const at2 = freeSpot(point(a.at, d.at), set, taken);
+    taken.push(at2);
+    actors[id] = { at: at2, face: whoIs(scene, a.face) ?? (a.face === "kamera" ? "kamera" : null), pose: POSES.includes(a.pose) ? a.pose : "stoji", enter: ENTER.includes(a.enter) ? a.enter : HEROES.includes(id) ? "na_miste" : d.enter };
   }
   const crowd = (Array.isArray(j.crowd) ? j.crowd : []).filter((c) => ROLES2[c?.role] && point(c.at)).slice(0, 3).map((c) => ({ role: c.role, count: Math.round(num(c.count, 1, 4, 2)), at: [point(c.at)[0], Math.max(3.4, point(c.at)[1])], pose: POSES.includes(c.pose) ? c.pose : "stoji" }));
   const src = Array.isArray(j.beats) ? j.beats : [], now = Object.fromEntries(Object.entries(actors).map(([id, a]) => [id, a.at])), beats = [];
@@ -8417,12 +8443,12 @@ function readDirection(j, scene, strict = false) {
       const g = key(act, GESTURES);
       if (!g) return null;
       acts++;
-      const at2 = whoIs(scene, a.at) ?? point(a.at);
-      return { who: id, act: g, ...at2 ? { at: at2 } : {} };
+      const at3 = whoIs(scene, a.at) ?? point(a.at);
+      return { who: id, act: g, ...at3 ? { at: at3 } : {} };
     }).filter(Boolean);
-    const q = b.shot ?? {}, type = key(typeof q === "string" ? q : q.type, SHOTS), on2 = whoIs(scene, q.on), withWho = whoIs(scene, q.with), at = point(q.at);
+    const q = b.shot ?? {}, type = key(typeof q === "string" ? q : q.type, SHOTS), on2 = whoIs(scene, q.on), withWho = whoIs(scene, q.with), at2 = point(q.at);
     let shot = null;
-    if (type && !(["detail", "podhled", "nadhled"].includes(type) && !on2) && !(["dvojice", "pres_rameno"].includes(type) && (!on2 || !withWho || on2 === withWho)) && !(type === "pohled" && !at)) shot = { type, ...on2 ? { on: on2 } : {}, ...withWho ? { with: withWho } : {}, ...at ? { at } : {} };
+    if (type && !(["detail", "podhled", "nadhled"].includes(type) && !on2) && !(["dvojice", "pres_rameno"].includes(type) && (!on2 || !withWho || on2 === withWho)) && !(type === "pohled" && !at2)) shot = { type, ...on2 ? { on: on2 } : {}, ...withWho ? { with: withWho } : {}, ...at2 ? { at: at2 } : {} };
     if (shot) shots.add(shot.type);
     beats.push({ do: doing.length || strict || Array.isArray(b.do) ? doing : spare.beats[i].do, shot: shot ?? spare.beats[i].shot });
   }
@@ -8444,9 +8470,9 @@ function autoDirect(scene) {
   const taken = [], actors = {};
   let g = 0;
   for (const id of cast(scene)) {
-    const at = freeSpot(HOME[id] ?? GUEST[g++ % 4], set, taken);
-    taken.push(at);
-    actors[id] = { at, face: null, pose: "stoji", enter: HOME[id] ? "na_miste" : g % 2 ? "vlevo" : "pozadu" };
+    const at2 = freeSpot(HOME[id] ?? GUEST[g++ % 4], set, taken);
+    taken.push(at2);
+    actors[id] = { at: at2, face: null, pose: "stoji", enter: HOME[id] ? "na_miste" : g % 2 ? "vlevo" : "pozadu" };
   }
   const spoke = {}, now = Object.fromEntries(Object.entries(actors).map(([k2, a]) => [k2, a.at]));
   let last2 = null, k = 0;
@@ -8962,8 +8988,8 @@ function battles() {
   return read(K.old, []).map((o2) => ({ d: o2.d, size: 3, win: null, memory: o2.score, logic: null, top: false }));
 }
 function saveBattle(b) {
-  const l = battles();
-  l.push({ d: dayOf(), ...b });
+  const l = battles(), r = rank(l), honor = Math.max(0, r.points + honorFor(b, r.points));
+  l.push({ d: dayOf(), ...b, honor, gain: honor - r.points, best: Math.max(r.best, at(honor)) });
   write(K.battles, l.slice(-1e3));
   return l;
 }
@@ -8999,11 +9025,30 @@ function todayLine() {
   }).filter(Boolean);
   return [`Dnes: ${l.length} ${l.length === 1 ? "bitva" : l.length < 5 ? "bitvy" : "bitev"}`, ...part2].join(" • ");
 }
-var RANKS = [[0, "Ašigaru"], [3, "Samuraj"], [8, "Hatamoto"], [16, "Karó"], [30, "Daimjó"], [50, "Šógun"]];
-var points = (l = battles()) => l.reduce((s, b) => s + (mean([b.memory, b.logic].filter(Number.isFinite)) ?? 0) / 100 + (b.win ? 0.25 : 0), 0);
+var RANKS = [[0, "Ašigaru"], [100, "Samuraj"], [300, "Hatamoto"], [650, "Karó"], [1150, "Daimjó"], [1800, "Šógun"]];
+var GAIN = [24, 20, 17, 14.5, 12, 10];
+var PAIN = [0, 8, 14, 20, 27, 34];
+var BIG3 = { 3: 1, 5: 1.1, 10: 1.2 };
+var at = (p) => RANKS.findLastIndex(([need]) => p >= need);
+function honorFor(b, p) {
+  if (b.draw || b.win === null) return 0;
+  const i = at(p), skill = (mean([b.memory, b.logic].filter(Number.isFinite)) ?? 50) / 100;
+  return b.win ? Math.max(1, Math.round(GAIN[i] * (0.3 + skill) * (BIG3[b.size] ?? 1))) : i ? -Math.max(1, Math.round(PAIN[i] * (1.3 - 0.8 * skill))) : Math.round(6 * skill);
+}
+var OLD = [0, 3, 8, 16, 30, 50];
+function oldHonor(l) {
+  const p = l.reduce((s, b) => s + (mean([b.memory, b.logic].filter(Number.isFinite)) ?? 0) / 100 + (b.win ? 0.25 : 0), 0), i = OLD.findLastIndex((n) => p >= n);
+  return Math.round(i > 4 ? RANKS[5][0] : RANKS[i][0] + (p - OLD[i]) / (OLD[i + 1] - OLD[i]) * (RANKS[i + 1][0] - RANKS[i][0]));
+}
+var oldPart = (l) => {
+  const k = l.findIndex((b) => Number.isFinite(b.honor));
+  return k < 0 ? l : l.slice(0, k);
+};
+var points = (l = battles()) => l.findLast((b) => Number.isFinite(b.honor))?.honor ?? oldHonor(l);
 function rank(l = battles()) {
-  const p = points(l), i = RANKS.findLastIndex(([need]) => p >= need), next = RANKS[i + 1];
-  return { i, name: RANKS[i][1], points: p, next: next?.[1], part: next ? (p - RANKS[i][0]) / (next[0] - RANKS[i][0]) : 1, need: next ? next[0] - p : 0 };
+  const p = points(l), i = at(p), next = RANKS[i + 1];
+  const best = Math.max(i, at(oldHonor(oldPart(l))), ...l.map((b) => Number.isFinite(b.best) ? b.best : Number.isFinite(b.honor) ? at(b.honor) : 0));
+  return { i, best, name: RANKS[i][1], points: p, next: next?.[1], part: next ? (p - RANKS[i][0]) / (next[0] - RANKS[i][0]) : 1, need: next ? next[0] - p : 0 };
 }
 function streak(l = battles()) {
   let best = 0, run = 0, last2 = null;
@@ -9043,7 +9088,7 @@ var DEFAULT = { name: "", helmet: "kasa", crest: "none", armor: "cervena", lace:
 function lockOf(need, l = battles()) {
   if (!need) return null;
   const [kind2, v] = need.split(":");
-  if (kind2 === "rank") return rank(l).i >= +v ? null : `Hodnost ${RANKS[+v][1]}`;
+  if (kind2 === "rank") return rank(l).best >= +v ? null : `Hodnost ${RANKS[+v][1]}`;
   return hasBadge(v, l) ? null : BADGES[v][2];
 }
 function profile() {
@@ -9067,7 +9112,7 @@ function importData(text) {
   }
   if (!Array.isArray(j?.bitvy)) throw new Error("V souboru chybí výsledky bitev.");
   const num3 = (v) => Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : null;
-  const list2 = j.bitvy.filter((b) => /^\d{4}-\d\d-\d\d$/.test(b?.d)).map((b) => ({ d: b.d, size: [3, 5, 10].includes(b.size) ? b.size : 3, win: typeof b.win === "boolean" ? b.win : null, memory: num3(b.memory), logic: num3(b.logic), top: !!b.top, ...b.story ? { story: true } : {} }));
+  const list2 = j.bitvy.filter((b) => /^\d{4}-\d\d-\d\d$/.test(b?.d)).map((b) => ({ d: b.d, size: [3, 5, 10].includes(b.size) ? b.size : 3, win: typeof b.win === "boolean" ? b.win : null, memory: num3(b.memory), logic: num3(b.logic), top: !!b.top, ...b.story ? { story: true } : {}, ...Number.isFinite(b.honor) ? { honor: Math.max(0, Math.min(1e6, Math.round(b.honor))), gain: Number.isFinite(b.gain) ? Math.round(b.gain) : 0, best: Number.isFinite(b.best) ? Math.max(0, Math.min(5, Math.round(b.best))) : 0 } : {} }));
   write(K.battles, list2.slice(-1e3));
   write(K.reset, Math.max(0, Math.min(list2.length, Number(j.zlepseniOd) || 0)));
   if (j.velitel && typeof j.velitel === "object") {
@@ -13294,7 +13339,7 @@ var MODES = {
 };
 var SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 };
 var campOf = (theme) => SCENES[theme] ?? 3;
-function createMenu({ root, view: view2, start, startStory, showSettings: showSettings2, scene, meet: meet2, startDuel: startDuel2 }) {
+function createMenu({ root: root2, view: view2, start, startStory, showSettings: showSettings2, scene, meet: meet2, startDuel: startDuel2, full }) {
   let net = { state: "idle" }, call = null;
   let screen = null, size2 = lastMode(), tab = "helmet", sure2 = false, note2 = "";
   const api = {
@@ -13306,7 +13351,7 @@ function createMenu({ root, view: view2, start, startStory, showSettings: showSe
     },
     // jen tady je za menu vidět 3D
     area() {
-      const t = root.querySelector(".mtop"), b = root.querySelector(".mbot");
+      const t = root2.querySelector(".mtop"), b = root2.querySelector(".mbot");
       return { top: t?.getBoundingClientRect().bottom ?? 0, bottom: b?.getBoundingClientRect().top ?? innerHeight };
     },
     join(code) {
@@ -13335,7 +13380,7 @@ function createMenu({ root, view: view2, start, startStory, showSettings: showSe
       call = null;
       net = { state: "idle" };
       screen = null;
-      root.innerHTML = "";
+      root2.innerHTML = "";
       document.body.classList.remove("menu");
       view2.cam.weapon = null;
       view2.cam.mode = "follow";
@@ -13391,8 +13436,8 @@ function createMenu({ root, view: view2, start, startStory, showSettings: showSe
     },
     home() {
       const p = profile(), r = rank(), [n, vs, , icon] = MODES[size2];
-      return `<div class="mtop"><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
-          <div class="who"><b>${esc(p.name || NAMES.velitel)}</b><span>${r.name}</span></div>
+      return `<div class="mtop"><button class="fullbtn" data-full title="Celá obrazovka">⛶</button><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
+          <div class="who"><b>${esc(p.name || NAMES.velitel)}</b><span>${r.name} · ${r.points}</span></div>
           <div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${todayLine()}</p></div>
         <div class="mbot">${tale2()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small>${vs}</small></span><em>změnit ▸</em></button>
           <button class="seal play" data-play>HRÁT</button>
@@ -13430,7 +13475,8 @@ function createMenu({ root, view: view2, start, startStory, showSettings: showSe
         return `<div class="stat"><b>${n}</b> <span class="num">${pct(g.value)}</span><p class="small">${how}</p>${bars(g)}</div>`;
       };
       return `<div class="page">${back("Pokrok")}
-        <h3>${r.name}</h3><div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${r.next ? `Do hodnosti ${r.next} chybí ${r.need.toFixed(1).replace(".", ",")} bodu. Body dává průměr Paměti a Logiky, vítězství čtvrt bodu navíc.` : "Nejvyšší hodnost."}</p>
+        <h3>${r.name}</h3><div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${r.next ? `Máš ${r.points} bodů cti, do hodnosti ${r.next} chybí ${r.need}.` : `Nejvyšší hodnost, ${r.points} bodů cti.`}</p>
+        <p class="small">Výhra čest přidá, prohra ubere, a když jí ubude moc, hodnost klesne. Čím vyšší hodnost, tím méně dá výhra a tím víc bolí prohra. Lepší Paměť a Logika zvyšují zisk a zmírňují ztrátu. Ašigaru o nic nepřichází. Odemčený vzhled ti zůstane.</p>
         <h3>Zlepšení</h3><p class="small">Průměr všech bitev od posledního vynulování.</p>${CATS.map(box3).join("")}<button class="shout" data-reset>${sure2 ? "Opravdu začít počítat od nuly?" : "Vynulovat zlepšení"}</button>
         <h3>Postup</h3><p class="small">Dnešní průměr násobený součtem průměrů z předchozích dnů, dokud řada není přerušená.</p>${CATS.map(prog).join("")}
         <h3>Odznaky</h3><div class="badges">${Object.entries(BADGES).map(([k, [i, n, t]]) => `<div class="${hasBadge(k, l) ? "" : "off"}"><span>${i}</span><b>${n}</b><small>${t}</small></div>`).join("")}</div>
@@ -13452,18 +13498,19 @@ function createMenu({ root, view: view2, start, startStory, showSettings: showSe
     },
     data() {
       return `<div class="page">${back("Nastavení")}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
+        <h3>Celá obrazovka</h3><p class="small">Tlačítko ⛶ schová řádek prohlížeče. Natrvalo: v Chromu otevři nabídku ⋮ a dej „Přidat na plochu“ (Instalovat). Hra se pak spouští z plochy jako aplikace.</p>
         <h3>Záloha postupu</h3><p class="small">Výsledky, odznaky, příběh a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
         <button class="shout" data-export>⬇ Uložit zálohu (JSON)</button><button class="shout" data-import>⬆ Nahrát zálohu</button><input type="file" id="file" accept=".json,application/json" hidden><p class="small" id="dataNote">${esc(note2)}</p></div>`;
     }
   };
   function draw() {
-    const old = root.querySelector(".opts, .page, .sheet")?.scrollTop ?? 0;
-    root.innerHTML = pages[screen]();
-    root.className = screen;
-    const box3 = root.querySelector(".opts, .page, .sheet");
-    if (box3 && root.dataset.last === screen) box3.scrollTop = old;
-    root.dataset.last = screen;
-    const on2 = (q, fn) => root.querySelectorAll(q).forEach((b) => b.onclick = () => fn(b));
+    const old = root2.querySelector(".opts, .page, .sheet")?.scrollTop ?? 0;
+    root2.innerHTML = pages[screen]();
+    root2.className = screen;
+    const box3 = root2.querySelector(".opts, .page, .sheet");
+    if (box3 && root2.dataset.last === screen) box3.scrollTop = old;
+    root2.dataset.last = screen;
+    const on2 = (q, fn) => root2.querySelectorAll(q).forEach((b) => b.onclick = () => fn(b));
     on2("[data-go]", (b) => {
       note2 = "";
       api.show(b.dataset.go);
@@ -13507,6 +13554,7 @@ function createMenu({ root, view: view2, start, startStory, showSettings: showSe
       draw();
     });
     on2("[data-ai]", showSettings2);
+    on2("[data-full]", full);
     on2("[data-dsize]", (b) => {
       size2 = +b.dataset.dsize;
       draw();
@@ -13518,7 +13566,7 @@ function createMenu({ root, view: view2, start, startStory, showSettings: showSe
       draw();
     });
     on2("[data-join]", () => {
-      const c = cleanCode(root.querySelector("#code").value);
+      const c = cleanCode(root2.querySelector("#code").value);
       if (c.length === 6) seek("join", c);
       else {
         net.say = "Kód má šest znaků.";
@@ -13528,9 +13576,9 @@ function createMenu({ root, view: view2, start, startStory, showSettings: showSe
     on2("[data-copy]", async () => {
       try {
         await navigator.clipboard.writeText(invite());
-        root.querySelector("#copied").textContent = "Zkopírováno. Pošli odkaz kamarádovi.";
+        root2.querySelector("#copied").textContent = "Zkopírováno. Pošli odkaz kamarádovi.";
       } catch {
-        root.querySelector("#copied").textContent = invite();
+        root2.querySelector("#copied").textContent = invite();
       }
     });
     on2("[data-export]", () => {
@@ -13539,10 +13587,10 @@ function createMenu({ root, view: view2, start, startStory, showSettings: showSe
       a.download = `busido-zaloha-${dayOf()}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
-      root.querySelector("#dataNote").textContent = "Záloha uložena mezi stažené soubory.";
+      root2.querySelector("#dataNote").textContent = "Záloha uložena mezi stažené soubory.";
     });
-    on2("[data-import]", () => root.querySelector("#file").click());
-    const file = root.querySelector("#file"), nm = root.querySelector("#nm");
+    on2("[data-import]", () => root2.querySelector("#file").click());
+    const file = root2.querySelector("#file"), nm = root2.querySelector("#nm");
     if (file) file.onchange = async () => {
       if (!file.files[0]) return;
       try {
@@ -13845,7 +13893,7 @@ var gen = 0;
 var tale = null;
 var forgo = false;
 var SEG = 5;
-var VERSION = "2.7";
+var VERSION = "2.8";
 var SHOUTS = { 3: 3, 5: 4, 10: 5 };
 var DUEL_SEG = 7;
 var duel = null;
@@ -13991,7 +14039,7 @@ function freshDrafts() {
   drafts = { text: "", plan: newDraft(cmd, cmd ? sim.byId[cmd].squad : 0), said: [], tapped: false };
   mode = "text";
   planning = null;
-  view.cam.plan = { zoom: 1, x: 0, z: 0 };
+  view.cam.plan = { zoom: sim?.size === 10 ? 1.2 : 1, x: 0, z: 0 };
 }
 function setMode(m) {
   mode = m;
@@ -14008,7 +14056,7 @@ function setMode(m) {
   }
 }
 function modeTabs() {
-  return `<div class="chips tabs">${[["text", "✍️ Psát"], ["map", "👆 Klikat na mapě"], ["quiet", "🏃 Bez boje na místo…"]].map(([k, n]) => `<button data-mode="${k}" class="${mode === k ? "on" : ""}">${n}${k === "text" && mode !== k && drafts.text.trim() ? " •" : ""}</button>`).join("")}</div>`;
+  return `<div class="chips tabs">${[["text", "✍️ Psát"], ["map", "👆 Klikat na mapě"]].map(([k, n]) => `<button data-mode="${k}" class="${mode === "text" === (k === "text") ? "on" : ""}">${n}${k === "text" && mode !== k && drafts.text.trim() ? " •" : ""}</button>`).join("")}</div>`;
 }
 var gearList = () => phase !== "order" ? "" : ALLIES.map((id) => `<label>${NAMES[id]}<select data-w="${id}">${Object.entries(WEAPONS).map(([k, w]) => `<option value="${k}" ${sim.byId[id].weapon === k ? "selected" : ""}>${w.name}</option>`).join("")}</select></label>`).join("");
 var gearHtml = () => phase !== "order" ? "" : `<details id="gearBox" ${gearOpen ? "open" : ""}><summary>Výbava – ${loadout()}</summary>${gearList()}</details>`;
@@ -14023,7 +14071,8 @@ function bindShared(c) {
     if (b.dataset.act === "reset") {
       drafts.said = [];
       drafts.tapped = false;
-    } else if (!b.dataset.act.startsWith("open:")) drafts.tapped = true;
+    } else if (b.dataset.act.startsWith("open:")) opened = true;
+    else drafts.tapped = true;
     if (planning) {
       mode = planning.quiet ? "quiet" : "map";
       refreshPlan();
@@ -14067,11 +14116,18 @@ function renderText(c) {
     if (await addText()) setMode(drafts.plan.quiet ? "quiet" : "map");
   };
 }
+var opened = false;
 function renderPlanner(c) {
   const top = c.scrollTop;
   $("cardTitle").textContent = title() + (mode === "quiet" ? " – bez boje" : " – mapa");
-  c.innerHTML = modeTabs() + cardHtml(sim, planning, phase === "order", `<div class="gear">${gearList()}</div>`.replace('<div class="gear"></div>', "")) + `<div id="err" class="err"></div>` + extraButton();
+  c.innerHTML = modeTabs() + gearHtml() + cardHtml(sim, planning, phase === "order") + `<div id="err" class="err"></div>` + extraButton();
   c.scrollTop = top;
+  const win = c.querySelector(".drawer"), seal = c.querySelector(".stick");
+  if (win && opened) {
+    const over = win.getBoundingClientRect().bottom - (seal?.getBoundingClientRect().top ?? innerHeight) + 6;
+    if (over > 0) c.scrollTop += over;
+  }
+  opened = false;
   bindShared(c);
   c.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
     toggle(sim, planning, b.dataset.pick);
@@ -14083,6 +14139,10 @@ function renderPlanner(c) {
     refreshPlan();
   };
   if (form) form.onclick = () => {
+    if (planning.sel.length < 2) {
+      planning.msg = "Do formace vyber aspoň dva bojovníky.";
+      return refreshPlan();
+    }
     $("dlgTitle").textContent = "Formace";
     openFormation(sim, planning, $("dlgBody"), () => {
       drafts.tapped = true;
@@ -14352,8 +14412,10 @@ async function finish() {
   r.raw = total(r);
   r.score = half2(r.raw);
   r.logicScore = half2(r.logic.score);
-  const list2 = saveBattle({ size: B.size, win: B.over === "win", memory: r.score, logic: r.logicScore, top, ...T2 ? { story: true } : {} });
-  r.news = [...rank(list2).i > rank0.i ? [`Nová hodnost: ${rank(list2).name}`] : [], ...Object.keys(BADGES).filter((k) => !had.includes(k) && hasBadge(k, list2)).map((k) => `Odznak ${BADGES[k][0]} ${BADGES[k][1]}`)];
+  const list2 = saveBattle({ size: B.size, win: B.over === "win", memory: r.score, logic: r.logicScore, top, ...B.draw ? { draw: true } : {}, ...T2 ? { story: true } : {} });
+  const now = rank(list2);
+  r.honor = { gain: list2.at(-1).gain, ...now, fell: now.i < rank0.i };
+  r.news = [...now.i > rank0.i ? [`Nová hodnost: ${now.name}`] : [], ...Object.keys(BADGES).filter((k) => !had.includes(k) && hasBadge(k, list2)).map((k) => `Odznak ${BADGES[k][0]} ${BADGES[k][1]}`)];
   if (mine !== gen) return;
   review = r;
   renderCard();
@@ -14365,6 +14427,7 @@ function renderEnd(c) {
   if (review) {
     const pen = (v) => review.top ? ` <span class="small">(před postihem ${v} %)</span>` : "";
     out = `${review.news.map((n) => `<p class="news">🎉 ${esc3(n)}</p>`).join("")}
+      ${review.honor ? `<p class="big ${review.honor.gain < 0 ? "down" : "up"}">${review.honor.gain > 0 ? "+" : review.honor.gain < 0 ? "−" : "±"}${Math.abs(review.honor.gain)} cti</p><p class="small">${review.honor.fell ? '<b class="down">Klesáš na hodnost ' + review.honor.name + ".</b> " : ""}${review.honor.name}, ${review.honor.points} bodů cti${review.honor.next ? `, do hodnosti ${review.honor.next} chybí ${review.honor.need}` : ""}.</p>` : ""}
       <p class="big">${review.score === null ? sim.net ? "Paměť: v souboji hráčů se nepočítá" : forgo ? "Paměť: úlohy vzdané, nepočítá se" : "Paměť: bez otázky" : `Paměť: ${review.score} %${pen(review.raw)}`}</p><p class="big">Logika: ${review.logicScore} %${pen(review.logic.score)}</p>
       ${review.top ? '<p class="small">Pohled shora: −50 %.</p>' : ""}<p class="small">${esc3(review.logic.comment)}</p>${review.overall ? `<p class="small">${esc3(review.overall)}</p>` : ""}
       ${review.asked.map((q, i) => {
@@ -14585,6 +14648,12 @@ for (const [id, go] of [["house", goHome], ["terrain", () => duel ? goHome() : !
   $(id).onclick = () => sure($(id), go);
 }
 $("arms").onclick = showWeapons;
+var root = document.documentElement;
+var canFull = !!root.requestFullscreen && !matchMedia("(display-mode: fullscreen)").matches;
+var toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen({ navigationUI: "hide" })).catch(() => {
+});
+document.body.classList.toggle("nofull", !canFull);
+$("full").onclick = toggleFull;
 $("zin").onclick = () => view.zoom(0.75);
 $("zout").onclick = () => view.zoom(1.33);
 $("zc").onclick = () => view.reset();
@@ -14600,6 +14669,7 @@ var menu = createMenu({
   view,
   showSettings,
   start: (size2) => newBattle(size2),
+  full: () => toggleFull(),
   meet,
   startDuel,
   leaveDuel: () => dropDuel(),
