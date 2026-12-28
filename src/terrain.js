@@ -169,6 +169,12 @@ export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
   const forts = placeForts({ r: rng(seed + 505), size, world: { river, riverZ, spawns: base }, features, base: ground, trees });
   forts.forEach((f, i) => { const side = sideOf(f.z), q = { id: `fort_${side}_${i + 1}`, type: 'fort', kind: f.kind, side, x: f.x, z: f.z, radius: 2.4 }; f.id = q.id; features.push(q); });
   const height = forts.length ? (x, z) => fortHeight(forts, x, z, ground) ?? ground(x, z) : ground;
+  // aspoň tolik balvanů na každé straně, kolik je bojovníků (vlastní náhoda, zbytek mapy se nemění)
+  const extra = rng(seed + 707);
+  for (const s of [1, -1]) for (let i = 0; i < 500 && features.filter(f => f.type === 'boulder' && sideOf(f.z) === sideOf(s * 9)).length < size; i++) {
+    const x = extra() * 33 - 16.5, z = s * (3.5 + extra() * 12), rad = 0.85 + extra() * 0.4;
+    if (free(x, z, rad) && !forts.some(f => Math.hypot(f.x - x, f.z - z) < 5.5) && !trees.some(t => Math.hypot(t.x - x, t.z - z) < rad + 1.2) && !crossings.some(c => Math.hypot(c.x - x, riverZ(c.x) - z) < 4.5)) add('boulder', x, z, rad);
+  }
   for (const f of features) {
     if (f.type === 'boulder') solids.push({ x: f.x, z: f.z, r: f.radius });
     if (f.type === 'torii') for (const [dx, dz, rad] of [[-1.3, 0, 0.2], [1.3, 0, 0.2], [-2.6, 1, 0.25], [2.6, 1, 0.25]]) solids.push({ x: f.x + dx, z: f.z + dz, r: rad });
