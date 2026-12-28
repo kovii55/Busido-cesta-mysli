@@ -151,6 +151,13 @@ s nastavitelným odstupem 2–10 m).
 - Oddálení kamery podle velikosti bitvy. `manifest.webmanifest` + ikony = přidání na plochu bez řádku prohlížeče; tlačítko ⛶.
 - Na později: skutečná aplikace (balíček pro Android z téhle stránky, např. TWA nebo Capacitor). Odchod z rozehrané bitvy zatím čest neubírá, vyřeší to pravidlo „bitva se musí dohrát“.
 
+## Verze 2.9 – označování, názvy zbraní v okně formace, střelci se zařadí za chůze
+- `tap`: každé ťuknutí na bojovníka ho k označeným přidá nebo odznačí, i když je člen formace. Ovál označí celou formaci, jen když není označený nikdo.
+- Karta: Zpět, Smazat změny, Přeskočit pokyn, Zahodit dosavadní jsou první hlavní možnosti, i v prvním rozkazu. Všechny hlavní možnosti jsou vidět vždy.
+- Okno formace: `labels` v formwin.js hledá pro název zbraně místo bez překrytí, případně obrázek zmenší.
+- `toRanks` v sim.js: je-li dalším krokem formace, střelec se odpoutá hned (zastaví ho jen nepřítel do 2,5 m), ostatní, když se na ně čeká. Střelec na pochodu nestojí a střílí za chůze.
+- Zkoušky: `test/select.test.mjs`, `test/late.test.mjs`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

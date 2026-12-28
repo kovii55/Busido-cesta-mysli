@@ -30,11 +30,12 @@ for (let seed = 1; seed <= 100; seed++) {
     if (d2(v, { x: 8, z: 13 }) > 3 || d2(h, v) > 6 || d2(k, v) > 6) bad(name + '-rozesli');
     if (sim.formation?.order.join() !== ids.join()) bad(name + '-formace');
   }
-  // ťuknutí na člověka = jen on, do kolečka = všichni
+  // první ťuknutí na člověka = jen on, do kolečka = všichni; další ťuknutí přidávají
   const sim = makeSim(world);
   applyPlan(sim, validatePlan({ units: {}, formation: { shape: 'column', order: ids } }, world));
   const d = P.newDraft();
   P.tap(sim, d, { unit: 'hattori' }); if (d.sel.join() !== 'hattori') bad('jeden');
+  P.tap(sim, d, { unit: 'velitel' }); P.tap(sim, d, { unit: 'takeda' }); if (d.sel.length !== 3) bad('postupne');
   if (P.formationCircle(sim, d)) { P.action(sim, d, 'deselect'); P.tap(sim, d, { formation: true, point: { x: 0, z: 0 } }); if (d.sel.join() !== ids.join() || Object.keys(d.units).length) bad('kolecko'); }
 }
 for (let seed = 1; seed <= 100; seed++) {

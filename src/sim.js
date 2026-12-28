@@ -1096,10 +1096,22 @@ function react(sim, u) {
 }
 
 // Nepřítel v cestě: nejdřív boj, potom pokračuje v rozkazu (krok se neztrácí)
+// Další krok je nástup do formace: střelec se od boje odpoutá hned (střílí i za chůze), ostatní, když na ně už někdo čeká a nikdo je nedrží u těla
+function toRanks(sim, u, s) {
+  const nx = u.queue[u.step + 1];
+  if (u.team !== 'ally' || s.type !== 'engage' || nx?.type !== 'form_up' || (s.target && s.target !== 'nearest')) return false;
+  const w = WEAPONS[u.weapon], waits = nx.f.order.some(id => { const o = sim.byId[id]; return o.hp > 0 && o !== u && o.queue[o.step]?.key === nx.key; });
+  const hold = w.ranged ? 2.5 : waits ? w.range + 0.8 : 6;
+  return !foesOf(sim, u).some(f => dist(f, u) < hold && canSee(sim, u, f));
+}
+
 function intercept(sim, u, s, dt) {
   if (s.peace || !['move_to', 'flank', 'engage', 'follow_group'].includes(s.type)) return false;
-  const attacking = s.type !== 'engage' && u.queue.slice(u.step + 1).some(q => q.type === 'engage' || q.type === 'aim_and_fire');
+  const ahead = u.queue.slice(u.step + 1), join = ahead.findIndex(q => q.type === 'form_up');
+  const attacking = s.type !== 'engage' && (join < 0 ? ahead : ahead.slice(0, join)).some(q => q.type === 'engage' || q.type === 'aim_and_fire');
   const ranged = WEAPONS[u.weapon].ranged;
+  // střelec na pochodu nestojí: jde dál a střílí za chůze (snipe), zastaví ho jen nepřítel přímo u těla
+  if (ranged && u.team === 'ally' && !attacking && s.type !== 'engage' && !foesOf(sim, u).some(f => dist(u, f) < 2.5 && canSee(sim, u, f))) { if (u.foe) { u.foe = null; u.goal = null; u.path = []; } return false; }
   const radius = attacking ? (ranged ? 12 : 6) : (ranged ? 6 : 3.8);
   // čelo klínu jde i po nepříteli, který míří na někoho z jeho formace
   const mates = sim.formation?.order[0] === u.id && sim.away !== u.id ? followersOf(sim, u) : [];
@@ -1148,6 +1160,7 @@ function runStep(sim, u, dt) {
     if (s.rejoin && sim.away === u.id) { sim.away = null; u.trail = []; u.heading = u.face; }
     nextStep(u);
   };
+  if (toRanks(sim, u, s)) { done(); return; }
   if (intercept(sim, u, s, dt)) return;
   const free = s.type === 'hold_position' && !s.point && !s.feature && !u.hide;
   // i na cestu ke krytu nebo do keře se formace nejdřív srovná, jen když je to hned vedle, tak ne

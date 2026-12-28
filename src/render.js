@@ -234,14 +234,14 @@ export function createView(canvas, labelLayer) {
   }).filter(Boolean);
 
   // Na co hráč ťukl: bojovník, viditelný nepřítel, místo, nebo bod na zemi
-  function pick(sim, clientX, clientY, briefing, circles = []) {
+  function pick(sim, clientX, clientY, briefing, circles = [], marked = false) {
     const rect = canvas.getBoundingClientRect(), x = clientX - rect.left, y = clientY - rect.top;
     const screen = (px, py, pz) => { const p = new THREE.Vector3(px, py, pz).project(camera); return { x: (p.x + 1) / 2 * rect.width, y: (1 - p.y) / 2 * rect.height }; };
     const h = sim.world.height;
     const gap = (px, py, pz) => { const s = screen(px, py, pz); return Math.hypot(s.x - x, s.y - y); };
     const units = sim.units.filter(u => u.hp > 0 && (u.team === 'ally' || seenByTeam(sim, u, briefing)))
-      // tělo i štítek; vlastní mají užší zásah, aby šlo ťuknout i vedle nich do kolečka
-      .map(u => ({ u, d: Math.min(gap(u.x, h(u.x, u.z) + 1.5, u.z), gap(u.x, h(u.x, u.z) + 4.2, u.z)) })).filter(o => o.d < (o.u.team === 'ally' && circles.length ? 14 : 24)).sort((a, b) => a.d - b.d);
+      // tělo i štítek; dokud není nikdo označený, mají členové formace užší zásah, aby šlo ťuknout i vedle nich do kolečka
+      .map(u => ({ u, d: Math.min(gap(u.x, h(u.x, u.z) + 1.5, u.z), gap(u.x, h(u.x, u.z) + 4.2, u.z)) })).filter(o => o.d < (o.u.team === 'ally' && !marked && circles.some(c => inOval(c, o.u)) ? 14 : 24)).sort((a, b) => a.d - b.d);
     if (units.length) return units[0].u.team === 'ally' ? { unit: units[0].u.id } : { enemy: units[0].u.id };
     raycaster.setFromCamera(new THREE.Vector2(x / rect.width * 2 - 1, 1 - y / rect.height * 2), camera);
     const hit = ground && raycaster.intersectObject(ground)[0], inside = hit && circles.find(o => inOval(o, hit.point));

@@ -8,6 +8,9 @@ const FRONT = ['tate', 'kanabo', 'odaci', 'katana', 'kusarigama', 'jari', 'nagin
 
 const LONG = { jari: 1.7, nagae: 2.5, naginata: 1.4, katana: 0.85, wakizasi: 0.5, odaci: 1.35, kanabo: 0.95, kusarigama: 0.55, teppo: 0.95 };
 const D = 180 / Math.PI;
+const toLine = (o, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((o.x - a.x) * dx + (o.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(o.x - a.x - dx * t, o.y - a.y - dy * t); };
+let pen; // šířka textu změřená skutečným písmem
+const nameWidth = t => { try { pen ??= document.createElement('canvas').getContext('2d'); pen.font = `bold 11px ${getComputedStyle(document.body).fontFamily}`; return pen.measureText(t).width; } catch { return t.length * 6.6; } };
 // Postava shora ve skutečné velikosti (metry), předkem nahoru
 function bodyTop(id, weapon) {
   const c = COLORS[id], len = LONG[weapon];
@@ -23,22 +26,48 @@ export function openFormation(sim, d, body, done) {
   const mates = d.sel.filter(id => sim.byId[id].hp > 0), f = selFormation(sim, d), whole = !!f && mates.length === f.order.length && mates.every(id => f.order.includes(id));
   const s = { shape: f?.shape ?? 'wedge', order: whole ? [...f.order] : [...mates], spacing: f?.spacing ?? 1.7, slots: whole ? f.slots : undefined, pick: null };
   if (s.shape === 'custom' && !s.slots) s.shape = 'wedge';
-  const W = 320, H = 300;
+  const W = 320, H = 330;
   const spots = () => layout(s).map(q => ({ ...q, x: -q.side * s.spacing, y: q.back * s.spacing })); // v metrech
   let v;
-  const view = p => { // celá formace i s těly se vejde do okna, předek je nahoře
+  const view = (p, k = 1) => { // celá formace i s těly se vejde do okna, předek je nahoře; k < 1 = zmenšit, ať zbude místo na názvy
     const xs = p.map(q => q.x), ys = p.map(q => q.y), x0 = Math.min(...xs) - 0.9, x1 = Math.max(...xs) + 0.9, y0 = Math.min(...ys) - 1.5, y1 = Math.max(...ys) + 1;
-    const u = Math.min(44, (W - 12) / (x1 - x0), (H - 40) / (y1 - y0));
+    const u = Math.min(44, (W - 12) / (x1 - x0), (H - 40) / (y1 - y0)) * k;
     return { u, ox: W / 2 - (x0 + x1) / 2 * u, oy: 20 + (H - 34) / 2 - (y0 + y1) / 2 * u };
   };
+  const arm = id => WEAPONS[sim.byId[id].weapon].name;
+  function labels(p) { // název zbraně ke každému: co nejblíž, nikdy přes jiný název, postavu ani přes okraj
+    for (const k of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
+      v = view(p, k);
+      const at = p.map(q => ({ x: v.ox + q.x * v.u, y: v.oy + q.y * v.u })), R = Math.max(9, v.u * 0.5), taken = [], out = [];
+      const order = at.map((_, i) => i).sort((i, j) => Math.abs(at[j].x - W / 2) - Math.abs(at[i].x - W / 2)); // krajní mají míň možností
+      for (const i of order) {
+        const w = nameWidth(arm(s.order[i])) / 2 + 2, h = 7; let best = null;
+        for (let g = 0; g <= 120 && !best; g += 6) for (let a = 0; a < 16; a++) {
+          const t = Math.PI / 2 + (a % 2 ? -1 : 1) * Math.ceil(a / 2) * Math.PI / 8, cx = at[i].x + Math.cos(t) * (R + w + g), cy = at[i].y + Math.sin(t) * (R + h + 1 + g); // od místa za zády nahoru
+          const x = Math.abs(Math.cos(t)) < 0.01 ? at[i].x : cx, y = cy;
+          if (x - w < 2 || x + w > W - 2 || y - h < 18 || y + h > H - 20) continue;
+          if (at.some(o => Math.abs(o.x - x) < w + R * 0.8 && Math.abs(o.y - y) < h + R * 0.75)) continue;
+          if (taken.some(o => Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < o.h + h)) continue;
+          const spear = at.reduce((n, o, j) => { const l = ((LONG[sim.byId[s.order[j]].weapon] ?? 0) + 0.3) * v.u, sx = o.x + 0.36 * v.u; return n + (Math.abs(sx - x) < w && y + h > o.y - l && y - h < o.y ? 1 : 0); }, 0); // přes kopí jen v nouzi
+          const line = at.reduce((n, o, j) => n + (j !== i && g > 6 && toLine(o, at[i], { x, y }) < R ? 1 : 0), 0);
+          const cost = Math.hypot(x - at[i].x, y - at[i].y) + spear * 14 + line * 18;
+          if (!best || cost < best.cost) best = { x, y, w, h, cost };
+        }
+        if (!best) break;
+        taken.push(best); out[i] = { dx: best.x - at[i].x, dy: best.y - at[i].y, w: best.w, far: Math.hypot(Math.max(0, Math.abs(best.x - at[i].x) - best.w), best.y - at[i].y) > R + 13 };
+      }
+      if (taken.length === p.length) return out;
+    }
+    return p.map(() => ({ dx: 0, dy: 0, w: 0, far: false }));
+  }
   function picture() {
-    const p = spots(); v = view(p);
+    const p = spots(), L = labels(p);
     let near = null;
     for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { const g = Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y); if (!near || g < near.g) near = { g, a: p[i], b: p[j] }; }
     const X = q => v.ox + q.x * v.u, Y = q => v.oy + q.y * v.u;
     body.querySelector('#fw').innerHTML = `<text x="${W / 2}" y="13" text-anchor="middle" class="ft">▲ směr k nepříteli</text>
       ${near ? `<line x1="${X(near.a)}" y1="${Y(near.a)}" x2="${X(near.b)}" y2="${Y(near.b)}" class="gapl"/>` : ''}
-      ${p.map((q, i) => { const id = s.order[i], turn = q.face === undefined || q.face === null ? 0 : -q.face * D; return `<g data-f="${id}" transform="translate(${X(q)},${Y(q)})"><circle r="${Math.max(15, v.u * 0.55)}" fill="transparent" class="hit${s.pick === id ? ' pick' : ''}"/><g transform="rotate(${turn}) scale(${v.u})">${bodyTop(id, sim.byId[id].weapon)}</g><text y="4" text-anchor="middle" class="fl">${NAMES[id][0]}${i + 1}</text></g>`; }).join('')}
+      ${p.map((q, i) => { const id = s.order[i], l = L[i], turn = q.face === undefined || q.face === null ? 0 : -q.face * D; return `<g data-f="${id}" transform="translate(${X(q)},${Y(q)})">${l.far ? `<line x1="0" y1="0" x2="${l.dx + (l.dx > l.w ? -l.w : l.dx < -l.w ? l.w : -l.dx)}" y2="${l.dy}" class="tie"/>` : ''}<circle r="${Math.max(15, v.u * 0.55)}" fill="transparent" class="hit${s.pick === id ? ' pick' : ''}"/><g transform="rotate(${turn}) scale(${v.u})">${bodyTop(id, sim.byId[id].weapon)}</g>${v.u < 25 ? `<circle r="7.5" fill="${COLORS[id]}" stroke="#1c130d"/>` : ''}<text y="${v.u < 25 ? 3 : 4}" text-anchor="middle" class="fl"${v.u < 25 ? ' style="font-size:9px"' : ''}>${NAMES[id][0]}${i + 1}</text><text x="${l.dx}" y="${l.dy + 4}" text-anchor="middle" class="fw-arm">${arm(id)}</text></g>`; }).join('')}
       <path d="M12 ${H - 12}h${v.u}M12 ${H - 16}v8M${12 + v.u} ${H - 16}v8" class="gapl solid"/><text x="${18 + v.u}" y="${H - 8}" class="ft">1 m</text>
       ${near ? `<text x="${W - 8}" y="${H - 8}" text-anchor="end" class="ft">nejblíž k sobě ${near.g.toFixed(1).replace('.', ',')} m</text>` : ''}`;
     return p;
