@@ -151,7 +151,7 @@ export function parseOrder(text, sim, only = null) {
     if (calm) { subj.forEach(id => quiet.add(id)); touch(); }
     if (shots.test(c) && !calm && BUSH.test(c)) { // „střelci ať vystřelí do pravého keře“
       const f = bushIn(c), who = subj.filter(id => WEAPONS[sim.byId[id].weapon].ranged);
-      if (f && who.length) { suspects.push(f.id); push(who, { type: 'fire_at', feature: f.id }); who.forEach(id => { mentioned.add(id); byName.add(id); }); continue; }
+      if (f && who.length) { if (reported(c)) suspects.push(f.id); push(who, { type: 'fire_at', feature: f.id }); who.forEach(id => { mentioned.add(id); byName.add(id); }); continue; }
       if (f) notes.push('Nikdo z vybraných nemá střelnou zbraň.');
     }
 
@@ -230,7 +230,7 @@ export function parseOrder(text, sim, only = null) {
     if (!u.steps.some(s => s.peace)) { delete units[id]; ask.push(id); }
   }
   // formace vyslovená u pochodu bez boje platí jen pro tu cestu
-  if (quiet.size && form && form !== 'none') return { summary: 'Offline výklad rozkazu', units, notes, formation: null, march: form, quiet: [...quiet], ask, suspects };
+  if (quiet.size && form && form !== 'none') return { summary: 'Offline výklad rozkazu', units, notes, formation: null, march: form, quiet: [...quiet], ask, suspects, solo: [], lines, said: [] };
   const skip = /\b(preskoc\w*|necekej\w*|(ne|pre)cekat|prestan\w* cekat|uz neceke\w*)\b/.test(t);
   if (!form && !Object.keys(units).length && !ask.length && !skip && !squads && !suspects.length && !forms.length) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
   return { summary: 'Offline výklad rozkazu', units, notes, formation: forms.length ? null : form, quiet: [...quiet], ask, squads, skip, suspects,

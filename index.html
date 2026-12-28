@@ -3316,7 +3316,7 @@ function parseOrder(text, sim2, only = null) {
     if (shots.test(c) && !calm && BUSH2.test(c)) {
       const f = bushIn(c), who2 = subj.filter((id) => WEAPONS[sim2.byId[id].weapon].ranged);
       if (f && who2.length) {
-        suspects.push(f.id);
+        if (reported(c)) suspects.push(f.id);
         push(who2, { type: "fire_at", feature: f.id });
         who2.forEach((id) => {
           mentioned.add(id);
@@ -3425,7 +3425,7 @@ function parseOrder(text, sim2, only = null) {
       ask2.push(id);
     }
   }
-  if (quiet.size && form && form !== "none") return { summary: "Offline výklad rozkazu", units, notes, formation: null, march: form, quiet: [...quiet], ask: ask2, suspects };
+  if (quiet.size && form && form !== "none") return { summary: "Offline výklad rozkazu", units, notes, formation: null, march: form, quiet: [...quiet], ask: ask2, suspects, solo: [], lines, said: [] };
   const skip = /\b(preskoc\w*|necekej\w*|(ne|pre)cekat|prestan\w* cekat|uz neceke\w*)\b/.test(t);
   if (!form && !Object.keys(units).length && !ask2.length && !skip && !squads && !suspects.length && !forms.length) notes.push("Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.");
   return {

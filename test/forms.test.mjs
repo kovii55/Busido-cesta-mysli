@@ -62,3 +62,10 @@ const two = ['Takeda, Sanada a Kiso do klínu, Kiso první', 'Mori a Asano za se
   if (formGap(l.lines, p, sim, P.newDraft()) || p.forms[0].shape !== 'wedge' || p.forms[0].order.join() !== 'mori,velitel,uesugi') bad('sip', p.forms);
 }
 console.log('Selhání:', fail);
+// každý obrat projde až do hry bez chyby (i bez AI)
+const { understand } = await import('../src/understand.js');
+for (const text of ['Seřaďte se za sebou, Takeda první, Kiso druhý, pak já, a přejděte most bez boje.', 'Utečte.', 'Rozpusťte formaci.', 'V klínu bez boje na kopec.', 'Pokračujte.', 'Nečekejte.', 'Hattori vystřel do trávy.', 'Kruh!', 'Pozor, v levém keři někdo je.', 'asdf']) for (const before of [[], ['Všichni do klínu']]) {
+  const sim = fresh(5), off = { provider: 'offline' };
+  try { for (const t of [...before, text]) { const d = P.newDraft(), r = await understand({ sim, d, text: t, s: off }); P.mergePlan(sim, d, r.plan, {}); P.describeAll(sim, d); P.cardHtml(sim, d, true); applyPlan(sim, validatePlan(P.buildPlan(d), sim.world)); } } catch (e) { bad('pad', text, before, e.stack.split('\n').slice(0, 3)); }
+}
+console.log('Selhání celkem:', fail);
