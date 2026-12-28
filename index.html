@@ -1963,6 +1963,7 @@ function formTogether(sim2, u, s) {
   const ready = (o2) => {
     const c = o2.queue[o2.step];
     if (c?.key === s.key) return true;
+    if (u.stepT > 1.2 && c?.type === "engage" && (!c.target || c.target === "nearest") && o2.queue[o2.step + 1]?.key === s.key) return true;
     if (c?.type !== "formation_follow" || o2.queue[o2.step + 1]?.key !== s.key) return false;
     const lead = sim2.byId[c.leader];
     return lead.hp <= 0 || lead.queue[lead.step]?.key === s.key || !!sim2.signals[s.key] || idle(lead);

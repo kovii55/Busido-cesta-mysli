@@ -318,6 +318,7 @@ function formTogether(sim, u, s) {
   const ready = o => {
     const c = o.queue[o.step];
     if (c?.key === s.key) return true;
+    if (u.stepT > 1.2 && c?.type === 'engage' && (!c.target || c.target === 'nearest') && o.queue[o.step + 1]?.key === s.key) return true; // zaklesnutý v souboji: dlouho se nečeká, bojuje dál už jako člen formace
     if (c?.type !== 'formation_follow' || o.queue[o.step + 1]?.key !== s.key) return false;
     const lead = sim.byId[c.leader];
     return lead.hp <= 0 || lead.queue[lead.step]?.key === s.key || !!sim.signals[s.key] || idle(lead);
