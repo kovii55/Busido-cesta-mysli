@@ -1254,6 +1254,7 @@ function runStep(sim, u, dt) {
     case 'formation_follow': {
       const lead = sim.byId[s.leader];
       u.crouch = false;
+      if (!lead) { done(); return; }
       if (lead.hp <= 0) { // vůdce padl: vede další v pořadí a přebírá jeho úkol
         const order = (sim.formation?.order ?? []).filter(id => sim.byId[id].hp > 0);
         const heir = order[0] ?? u.id;

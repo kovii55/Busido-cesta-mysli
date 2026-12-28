@@ -47,7 +47,7 @@ dialog{margin:auto;width:min(94vw,520px);max-height:85vh;background:#3a2e25;colo
 dialog::backdrop{background:#0008}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin-top:6px}
 .dh{display:flex;justify-content:space-between;margin-bottom:8px}
-.squads span{align-self:center}#who{display:flex;gap:3px;flex:none}.plan ul{margin:2px 0}.news{color:#ffd98a;font-weight:bold}#cardBody summary{cursor:pointer}.drawers{gap:4px;border-top:1px solid #8a705066;padding-top:5px;margin-top:5px}#card.planning .drawers button{padding:5px 7px}.drawers .on{background:#6a4a2c;border-color:#e0b45a}.drawer{background:#2a201a99;border-radius:8px;padding:2px 7px}.drawer ul{margin:4px 0;padding-left:18px}
+.squads span{align-self:center}#who{display:flex;gap:3px;flex:none}.plan ul{margin:2px 0}.news{color:#ffd98a;font-weight:bold}#cardBody summary{cursor:pointer}.drawers{gap:4px;border-top:1px solid #8a705066;padding-top:5px;margin-top:5px}#card.planning .drawers button{padding:5px 7px}.drawers .on{background:#6a4a2c;border-color:#e0b45a}.drawer{display:flex;flex-wrap:wrap;gap:5px;background:#2a201a99;border-radius:8px;padding:5px;margin:4px 0}.drawer .chips{display:contents}.drawer ul,.drawer .gear{width:100%}.drawer .hint{width:100%}#card.planning:has(.drawer) .tabs{display:none}.gear{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.gear label{margin:0}.gear select{font-size:14px;padding:3px;min-width:0}#card.planning .chips{gap:5px;margin:4px 0}#card.planning #cardBody{max-height:45vh}#card.planning .drawer button{font-size:12px;padding:5px 8px}.drawer ul{margin:4px 0;padding-left:18px}
 #card.busy #stop{pointer-events:auto}
 #fw{width:100%;max-height:46vh;touch-action:none;background:#2a2019;border:1px solid #6e573e;border-radius:8px}#fw g{cursor:grab}#fw .hit.pick{stroke:#fff;stroke-width:2.5}.gapl{stroke:#cbb68c;stroke-width:1.2;stroke-dasharray:3 3;fill:none}.gapl.solid{stroke-dasharray:none}
 .ft{fill:#cbb68c;font-size:11px}.fl{fill:#1c0f08;font-size:11px;font-weight:bold;pointer-events:none}.fw{fill:#e8d8b4;font-size:9px;pointer-events:none}.shapes button{font-size:12px}
@@ -2504,6 +2504,10 @@ function runStep(sim2, u, dt) {
     case "formation_follow": {
       const lead = sim2.byId[s.leader];
       u.crouch = false;
+      if (!lead) {
+        done();
+        return;
+      }
       if (lead.hp <= 0) {
         const order = (sim2.formation?.order ?? []).filter((id) => sim2.byId[id].hp > 0);
         const heir = order[0] ?? u.id;
@@ -4702,6 +4706,7 @@ function action(sim2, d, name) {
     panel = panel === name.slice(5) ? "" : name.slice(5);
     return;
   }
+  if (/^wait:|^(spot|shoot|follow|skip|fresh|reset)$/.test(name)) panel = "";
   snap(d);
   const hot = marked(sim2, d), f = hot.length ? formationOf(sim2, d, hot[0]) : null;
   if (hot.length) d.squad = hot[0];
@@ -4808,9 +4813,9 @@ function action(sim2, d, name) {
         if (name === "fresh") {
           const shared = (key) => everyone(sim2).some((o2) => !ids.includes(o2) && listNow(sim2, d, o2).some((s) => s.key === key));
           for (const s of l.filter((s2) => ["form_up", "break_up"].includes(s2.type) && !shared(s2.key))) dropKey(sim2, d, s.key);
-          const keep = d.units[id].filter((s) => ["form_up", "break_up"].includes(s.type) || s.type === "signal" && shared(s.key)), member = formOf(sim2, d, id) && id !== lead;
-          d.units[id] = [...walk ? [walk] : [], ...keep, ...member && keep.length && keep.at(-1).type !== "form_up" ? [{ type: "formation_follow", leader: lead }] : []];
-          if (!walk && !keep.length && member) d.units[id].push({ type: "formation_follow", leader: lead });
+          const keep = d.units[id].filter((s) => ["form_up", "break_up"].includes(s.type) || s.type === "signal" && shared(s.key)), head = formOf(sim2, d, id)?.order[0], member = head && id !== head;
+          d.units[id] = [...walk ? [walk] : [], ...keep, ...member && keep.length && keep.at(-1).type !== "form_up" ? [{ type: "formation_follow", leader: head }] : []];
+          if (!walk && !keep.length && member) d.units[id].push({ type: "formation_follow", leader: head });
           settle(d, id);
           done.push(NAMES[id]);
           continue;
@@ -5002,8 +5007,8 @@ function routes(sim2, d, briefing2) {
     return { id, pts, stops, planned };
   });
 }
-var panel = "form";
-function cardHtml(sim2, d, first) {
+var panel = "";
+function cardHtml(sim2, d, first, gear = "") {
   const hot = marked(sim2, d), f = hot.length ? formationOf(sim2, d, hot[0]) : null, used = usedSquads(sim2, d), chase = chasers(sim2, d);
   if (chase.length) d.gap = (d.units[chase[0]] ?? remaining(sim2, chase[0])).findLast((s) => s.type === "follow_group").gap;
   const chip = (id) => {
@@ -5024,20 +5029,20 @@ function cardHtml(sim2, d, first) {
       <div class="chips"><span class="small">Vzdálenost ${F.gap} m</span>${b("followless", "− blíž")}${b("followmore", "+ dál")}</div>
       <button class="seal" data-act="followok">✓ Potvrdit${F.who ? `: jít za ${F.who.unit ? NAMES[F.who.unit] : "oddílem " + SQUADS[F.who.squad]}` : " následování"}</button><button class="shout" data-act="followno">Zrušit</button>`;
   }
-  const drawer = (parts) => {
-    const list2 = parts.filter((p) => p && p[2]);
-    return `<div class="chips drawers">${list2.map(([k, t]) => `<button data-act="open:${k}" aria-expanded="${panel === k}"${panel === k ? ' class="on"' : ""}>${panel === k ? "▾" : "▸"} ${t}</button>`).join("")}</div>${list2.filter(([k]) => k === panel).map((p) => `<div class="drawer">${p[2]}</div>`).join("")}`;
+  const menu2 = (hint, main2, parts) => {
+    const list2 = parts.filter((p) => p && p[2]), now = list2.find((p) => p[0] === panel);
+    if (now) return `<div class="drawer">${b("open:" + now[0], `‹ ${now[1]}`, true)}${now[2]}</div>${d.msg ? `<p class="small hint">${d.msg}</p>` : ""}`;
+    return `<p class="small hint">${d.msg || hint}</p>${main2}<div class="chips drawers">${list2.map(([k, t]) => b("open:" + k, `▸ ${t}`)).join("")}</div>`;
   };
   const row = (...l) => `<div class="chips">${l.join("")}</div>`, steps = (list2) => list2.length ? `<ul class="small">${list2.map((t) => `<li>${t}</li>`).join("")}</ul>` : "";
   const main = row(b("attack", "⚔ Útok"), b("hold", "✋ Drž"), b("rocks", "🪨 Schovat za balvany u nás"), b("undo", "↶ Zpět"));
-  const waits = ["any_fires", "enemy_fires", "ally_fires", "enemy_near", "enemy_fires_or_near"].map((e, i) => b("wait:" + e, ["🏹 na výstřel (kohokoli)", "🏹 na výstřel nepřítele", "🏹 na výstřel spolubojovníka", "👁 dokud nebude nepřítel skoro na dosah", "🏹👁 na výstřel nepřítele, nebo dokud nebude skoro na dosah"][i])).join("");
+  const waits = ["any_fires", "enemy_fires", "ally_fires", "enemy_near", "enemy_fires_or_near"].map((e, i) => b("wait:" + e, ["na výstřel", "na výstřel nepřítele", "na výstřel spolubojovníka", "dokud nebude nepřítel skoro na dosah", "na výstřel nepřítele nebo dokud nebude skoro na dosah"][i])).join("");
   const more = row(d.quiet ? "" : b("follow", "👣 Jít za…"), chase.length ? b("unfollow", "✖ Zrušit následování") : "", !d.quiet && d.sel.some((id) => WEAPONS[sim2.byId[id].weapon].ranged) ? b("shoot", "🏹 Vystřelit do porostu", d.spot === "shoot") : "", b("spot", `❗ Tady je nepřítel (${Math.max(0, suspectsLeft(sim2) - d.marks.length)}×)`, d.spot === "mark")) + (chase.length ? row(`<span class="small">Odstup za: ${d.gap} m</span>`, b("gapless", "− blíž"), b("gapmore", "+ dál")) : "");
   const clear = row(first ? "" : b("skip", "⏭ Přeskočit pokyn"), first ? "" : b("fresh", "✂ Zahodit dosavadní"), b("reset", "🗑 Smazat změny"));
   const shown = everyone(sim2).length <= 5 ? used : used.filter((k) => k === d.squad || inSquad(sim2, d, k).some((id) => d.sel.includes(id)));
   const todo = d.cmd ? describe(sim2, d) : shown.flatMap((k) => describe(sim2, d, k));
   if (d.cmd) return `<div class="chips">${chip(d.cmd)}</div>
-    <p class="small hint">${d.msg || "Velíš jen sobě. Ťukni na zem, místo nebo nepřítele. Nové pokyny navazují na dosavadní."}</p>
-    ${main}${drawer([["wait", "⏳ Čekat"], ["more", "👣 Další pokyny"], ["list", "📜 Rozkazy"]].map(([k, t]) => [k, t, { wait: row(waits), more: more + (formOf(sim2, d, d.cmd) && !d.quiet ? row(b("detach", "Oddělit se")) : ""), list: steps(todo) + clear }[k]]))}
+    ${menu2("Velíš jen sobě. Ťukni na mapu, nebo vyber pokyn.", main, [["wait", "⏳ Čekat"], ["more", "👣 Další pokyny"], ["list", "📜 Rozkazy"]].map(([k, t]) => [k, t, { wait: row(waits), more: more + (formOf(sim2, d, d.cmd) && !d.quiet ? row(b("detach", "Oddělit se")) : ""), list: steps(todo) + clear }[k]]))}
     <button class="seal stick" id="confirm">Potvrdit a pokračovat</button>`;
   const rowIds = (k) => {
     const g = formationOf(sim2, d, k)?.order ?? [];
@@ -5048,13 +5053,13 @@ function cardHtml(sim2, d, first) {
   const shift = d.sel.length && !d.quiet && (split || everyone(sim2).length > 3) ? `<div class="chips"><span class="small">Označené přesunout do</span>${goal.map((k) => b("move:" + k, tag(k))).join("")}${b("move:new", "+ nový oddíl")}</div>` : "";
   const quick = ["wedge", "column", "line"].map((k) => b(k, `${SHAPES[k].icon} ${SHAPES[k].name[0].toUpperCase()}${SHAPES[k].name.slice(1)}`, f?.shape === k)).join("");
   return `${rows}
-    <p class="small hint">${d.msg || "Vyber bojovníka (víc = v pořadí formace) a ťukni na zem, místo nebo nepřítele. Každý pokyn se přidá na konec seznamu."}</p>
-    ${main}${drawer([
+    ${menu2(d.sel.length ? "Ťukni na mapu, kam mají jít, nebo vyber pokyn." : "Vyber bojovníky (v pořadí, v jakém půjdou).", main, [
     ["form", "▲ Formace", `<div class="chips">${quick}${d.sel.length > 1 && !d.quiet ? "<button data-form>⛶ Okno formace</button>" : ""}${f || d.quiet ? `${b("tighter", "− blíž")}${b("wider", "+ dál")}${d.quiet ? "" : b("detach", "Oddělit") + b("disband", `Rozpustit${split ? " " + hot.map((k) => SQUADS[k]).join(", ") : ""}`)}` : ""}</div>`],
     ["wait", "⏳ Čekat", row(waits)],
     ["more", "👣 Další", more],
     ["squads", "⛺ Oddíly", shift],
-    ["list", "📜 Rozkazy", steps(todo) + clear]
+    ["list", "📜 Rozkazy", steps(todo) + clear],
+    ["gear", "🗡 Výbava", gear]
   ])}
     <button class="seal stick" id="confirm">${first ? "Do boje" : "Potvrdit a pokračovat"}</button>`;
 }
@@ -8946,7 +8951,8 @@ function setMode(m) {
 function modeTabs() {
   return `<div class="chips tabs">${[["text", "✍️ Psát"], ["map", "👆 Klikat na mapě"], ["quiet", "🏃 Bez boje na místo…"]].map(([k, n]) => `<button data-mode="${k}" class="${mode === k ? "on" : ""}">${n}${k === "text" && mode !== k && drafts.text.trim() ? " •" : ""}</button>`).join("")}</div>`;
 }
-var gearHtml = () => phase !== "order" ? "" : `<details id="gearBox" ${gearOpen ? "open" : ""}><summary>Výbava – ${loadout()}</summary>${ALLIES.map((id) => `<label>${NAMES[id]}<select data-w="${id}">${Object.entries(WEAPONS).map(([k, w]) => `<option value="${k}" ${sim.byId[id].weapon === k ? "selected" : ""}>${w.name}</option>`).join("")}</select></label>`).join("")}</details>`;
+var gearList = () => phase !== "order" ? "" : ALLIES.map((id) => `<label>${NAMES[id]}<select data-w="${id}">${Object.entries(WEAPONS).map(([k, w]) => `<option value="${k}" ${sim.byId[id].weapon === k ? "selected" : ""}>${w.name}</option>`).join("")}</select></label>`).join("");
+var gearHtml = () => phase !== "order" ? "" : `<details id="gearBox" ${gearOpen ? "open" : ""}><summary>Výbava – ${loadout()}</summary>${gearList()}</details>`;
 function bindShared(c) {
   c.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
   c.querySelectorAll("[data-w]").forEach((s) => s.onchange = () => {
@@ -8958,7 +8964,7 @@ function bindShared(c) {
     if (b.dataset.act === "reset") {
       drafts.said = [];
       drafts.tapped = false;
-    } else drafts.tapped = true;
+    } else if (!b.dataset.act.startsWith("open:")) drafts.tapped = true;
     if (planning) {
       mode = planning.quiet ? "quiet" : "map";
       refreshPlan();
@@ -9005,7 +9011,7 @@ function renderText(c) {
 function renderPlanner(c) {
   const top = c.scrollTop;
   $("cardTitle").textContent = title() + (mode === "quiet" ? " – bez boje" : " – mapa");
-  c.innerHTML = modeTabs() + gearHtml() + cardHtml(sim, planning, phase === "order") + `<div id="err" class="err"></div>` + extraButton();
+  c.innerHTML = modeTabs() + cardHtml(sim, planning, phase === "order", `<div class="gear">${gearList()}</div>`.replace('<div class="gear"></div>', "")) + `<div id="err" class="err"></div>` + extraButton();
   c.scrollTop = top;
   bindShared(c);
   c.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {

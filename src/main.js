@@ -128,13 +128,14 @@ function setMode(m) {
 function modeTabs() {
   return `<div class="chips tabs">${[['text', '✍️ Psát'], ['map', '👆 Klikat na mapě'], ['quiet', '🏃 Bez boje na místo…']].map(([k, n]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${n}${k === 'text' && mode !== k && drafts.text.trim() ? ' •' : ''}</button>`).join('')}</div>`;
 }
-const gearHtml = () => phase !== 'order' ? '' : `<details id="gearBox" ${gearOpen ? 'open' : ''}><summary>Výbava – ${loadout()}</summary>${ALLIES.map(id => `<label>${NAMES[id]}<select data-w="${id}">${Object.entries(WEAPONS).map(([k, w]) => `<option value="${k}" ${sim.byId[id].weapon === k ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>`).join('')}</details>`;
+const gearList = () => phase !== 'order' ? '' : ALLIES.map(id => `<label>${NAMES[id]}<select data-w="${id}">${Object.entries(WEAPONS).map(([k, w]) => `<option value="${k}" ${sim.byId[id].weapon === k ? 'selected' : ''}>${w.name}</option>`).join('')}</select></label>`).join('');
+const gearHtml = () => phase !== 'order' ? '' : `<details id="gearBox" ${gearOpen ? 'open' : ''}><summary>Výbava – ${loadout()}</summary>${gearList()}</details>`;
 function bindShared(c) {
   c.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
   c.querySelectorAll('[data-w]').forEach(s => s.onchange = () => { setWeapon(sim, s.dataset.w, s.value); renderCard(); });
   c.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     planner.action(sim, drafts.plan, b.dataset.act);
-    if (b.dataset.act === 'reset') { drafts.said = []; drafts.tapped = false; } else drafts.tapped = true;
+    if (b.dataset.act === 'reset') { drafts.said = []; drafts.tapped = false; } else if (!b.dataset.act.startsWith('open:')) drafts.tapped = true;
     if (planning) { mode = planning.quiet ? 'quiet' : 'map'; refreshPlan(); } else renderCard();
   });
   const shout = c.querySelector('#shout'), back = c.querySelector('#back');
@@ -169,7 +170,7 @@ function renderText(c) {
 function renderPlanner(c) {
   const top = c.scrollTop;
   $('cardTitle').textContent = title() + (mode === 'quiet' ? ' – bez boje' : ' – mapa');
-  c.innerHTML = modeTabs() + gearHtml() + planner.cardHtml(sim, planning, phase === 'order') + `<div id="err" class="err"></div>` + extraButton();
+  c.innerHTML = modeTabs() + planner.cardHtml(sim, planning, phase === 'order', `<div class="gear">${gearList()}</div>`.replace('<div class="gear"></div>', '')) + `<div id="err" class="err"></div>` + extraButton();
   c.scrollTop = top;
   bindShared(c);
   c.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { planner.toggle(sim, planning, b.dataset.pick); refreshPlan(); });
