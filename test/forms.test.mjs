@@ -68,4 +68,5 @@ for (const text of ['Seřaďte se za sebou, Takeda první, Kiso druhý, pak já,
   const sim = fresh(5), off = { provider: 'offline' };
   try { for (const t of [...before, text]) { const d = P.newDraft(), r = await understand({ sim, d, text: t, s: off }); P.mergePlan(sim, d, r.plan, {}); P.describeAll(sim, d); P.cardHtml(sim, d, true); applyPlan(sim, validatePlan(P.buildPlan(d), sim.world)); } } catch (e) { bad('pad', text, before, e.stack.split('\n').slice(0, 3)); }
 }
+{ const sim = fresh(5), l = parseOrder('Seřaďte se za sebou, Takeda první, Kiso druhý, pak já, Hattori a Sanada poslední, a přejděte bránu bez boje.', sim); if (l.formation?.order || l.march?.order.join() !== 'takeda,kiso,velitel,hattori,sanada' || !ALLIES.every(id => l.units[id]?.steps[0]?.peace)) bad('ticha-cesta', l.march, l.units); }
 console.log('Selhání celkem:', fail);

@@ -230,6 +230,10 @@ export function parseOrder(text, sim, only = null) {
     if (!u.steps.some(s => s.peace)) { delete units[id]; ask.push(id); }
   }
   // formace vyslovená u pochodu bez boje platí jen pro tu cestu
+  if (quiet.size && form?.order) { // cesta platí pro všechny, kdo v té formaci jdou, ne jen pro naposledy jmenované
+    const way = Object.values(units).find(u => u.steps.some(s => s.peace));
+    if (way) for (const id of form.order) if (!units[id]?.steps.some(s => s.peace)) { units[id] = { steps: way.steps.map(s => ({ ...s })), reactions: [] }; quiet.add(id); if (ask.includes(id)) ask.splice(ask.indexOf(id), 1); }
+  }
   if (quiet.size && form && form !== 'none') return { summary: 'Offline výklad rozkazu', units, notes, formation: null, march: form, quiet: [...quiet], ask, suspects, solo: [], lines, said: [] };
   const skip = /\b(preskoc\w*|necekej\w*|(ne|pre)cekat|prestan\w* cekat|uz neceke\w*)\b/.test(t);
   if (!form && !Object.keys(units).length && !ask.length && !skip && !squads && !suspects.length && !forms.length) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
