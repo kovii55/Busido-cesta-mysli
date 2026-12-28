@@ -156,7 +156,7 @@ function renderText(c) {
   const plan = first && !started ? '' : `<details class="small" ${started || lines.length < 4 ? 'open' : ''}><summary>${started ? '<b>Rozkaz zatím</b> (ještě neplatí)' : '<b>Platí</b>'}</summary><ul>${lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${d.msg ? `<p class="hint">${esc(d.msg)}</p>` : ''}</details>`;
   c.innerHTML = modeTabs() + gearHtml() + log + plan + `<textarea id="order" rows="3" placeholder="${solo() ? `Co teď uděláš ty (${NAMES[commander()]})? Nebo nech prázdné.` : started ? 'Doplň nebo změň rozkaz…' : first ? 'Napiš rozkaz celému týmu…' : 'Uprav dosavadní rozkaz, nebo dej nový…'}"></textarea>
     <div class="chips">${first ? '' : '<button data-act="skip">⏭ Přeskočit pokyn</button>'}${started ? '<button data-act="reset">🗑 Smazat změny</button>' : ''}${examples().map(([n], i) => `<button data-ex="${i}">${n}</button>`).join('')}</div>
-    <p class="small">Místa: ${sim.world.features.filter(f => ['bridge', 'ford', 'torii'].includes(f.type)).map(f => f.name).join(', ')}</p>
+    <p class="small">Místa: ${sim.world.features.filter(f => ['bridge', 'ford', 'torii', 'fort'].includes(f.type)).map(f => f.name).join(', ')}</p>
     <div id="err" class="err"></div><button id="add" class="shout">➕ Jen přidat do plánu a ukázat na mapě</button><button class="seal" id="send">${first ? 'Do boje' : 'Pokračovat'}</button>${extraButton()}`;
   bindShared(c);
   $('order').value = drafts.text;
@@ -490,7 +490,7 @@ function loop(now) {
     { marks: phase === 'order' || phase === 'pause' ? drafts.plan.marks : [], top: phase === 'story' ? 0 : $('hud').offsetHeight, bottom: $('card').getBoundingClientRect().top }, ovals());
   quizDrawn = quizOn; // při otázce obraz stojí (a je zamlžený)
 }
-window.busido = { zkus: (text, o) => tryOrder(sim.world, text, o) };
+window.busido = { get sim() { return sim; }, zkus: (text, o) => tryOrder(sim.world, text, o) };
 // #mapa=123 otevře konkrétní bojiště, #mapa=123&tym=10 i s velikostí týmu
 const seed = +(/mapa=(\d+)/.exec(location.hash)?.[1] ?? 0), size = +(/tym=(\d+)/.exec(location.hash)?.[1] ?? 0);
 if (seed) newBattle([3, 5, 10].includes(size) ? size : 3, seed); else { phase = 'menu'; menu.show('home'); }

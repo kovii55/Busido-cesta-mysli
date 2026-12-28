@@ -3,6 +3,7 @@ import { makeGrid, findPath, walkable, nearestFree, clearLine } from './nav.js';
 import { rng, HALF, spawns } from './terrain.js';
 import { ALLIES, NAMES, setTeam } from './plan.js';
 import { layout, leadsFirst, SQUADS } from './formations.js';
+import { onTop } from './forts.js';
 
 export const WEAPONS = {
   katana: { name: 'Katana', range: 1.7, dmg: 26, cd: 0.9, info: 'Rychlá a vyvážená zbraň nablízko.' },
@@ -75,7 +76,8 @@ export function makeSim(world, { fixed = false } = {}) {
   const north = world.features.filter(f => f.side === 'north');
   const cover = north.filter(f => f.type === 'boulder');
   const gunAt = cover[Math.floor(r() * cover.length)] ?? { x: 0, z: -10, radius: 1 };
-  units.push(mk('e_gun', 'Kurogane Džiró', 'enemy', theirs[0], gunAt.x + gunAt.radius + 0.9, gunAt.z - 0.3));
+  const nest = fixed ? null : world.forts?.find(f => f.z < -3); // je-li na jejich straně tvrz, obsadí ji střelec
+  units.push(mk('e_gun', 'Kurogane Džiró', 'enemy', theirs[0], nest ? nest.spots[0].x : gunAt.x + gunAt.radius + 0.9, nest ? nest.spots[0].z : gunAt.z - 0.3));
   const bush = north.find(f => f.type === 'bush');
   const second = doctrine === 'prepad' && bush ? bush : { x: -7, z: -11 };
   units.push(mk('e_yari', 'Kurogane Saburó', 'enemy', theirs[1], second.x, second.z));
@@ -188,6 +190,11 @@ export function terrainBlocked(sim, a, b) {
   }
   return null;
 }
+
+// Na které tvrzi stojí; schody se nepočítají
+export const fortOf = (sim, p) => sim.world.forts?.find(f => onTop(f, p.x, p.z)) ?? null;
+// Zblízka se dá zasáhnout jen na stejné úrovni: přes hradbu tvrze ne, po schodech ano
+const level = (sim, a, b) => !sim.world.forts?.length || fortOf(sim, a) === fortOf(sim, b) || Math.abs(sim.world.height(a.x, a.z) - sim.world.height(b.x, b.z)) < 0.75;
 
 // Protne úsečka a-b balvan? (arc = šíp: zastaví ho jen balvan těsně u cíle)
 export function blockedBy(sim, a, b, arc = false) {
@@ -342,7 +349,10 @@ function formTogether(sim, u, s) {
 
 // Bod za skupinou nebo bojovníkem, za kterým někdo jde
 function followed(sim, who) {
-  if (who.unit) return sim.byId[who.unit].hp > 0 ? { lead: sim.byId[who.unit], depth: 0 } : null;
+  if (who.unit) { // vede-li formaci, jde se za celou
+    const u = sim.byId[who.unit], f = u.hp > 0 && formationIn(sim, u.squad);
+    return u.hp <= 0 ? null : { lead: u, depth: f && f.order[0] === u.id ? Math.max(0, ...layout(f).map(p => p.back)) * f.spacing : 0 };
+  }
   const f = formationIn(sim, who.squad), ids = (f?.order ?? membersOf(sim, who.squad)).filter(id => sim.byId[id].hp > 0);
   return ids.length ? { lead: sim.byId[ids[0]], depth: f ? Math.max(0, ...layout(f, ids).map(p => p.back)) * f.spacing : 0 } : null;
 }
@@ -556,7 +566,12 @@ function rankOf(sim, u, leaderId) {
 
 // Velká formace se u mostu a brodu stáhne do zástupu a za ním se zase rozvine
 const squeezed = (sim, lead, f) => {
-  if (f.shape === 'column' || !sim.world.river || !f.order) return false;
+  if (f.shape === 'column' || !f.order) return false;
+  if (sim.world.forts?.length) { // po schodech tvrze jeden za druhým
+    const h = o => fortOf(sim, o)?.id, up = h(lead), steep = o => !fortOf(sim, o) && sim.world.height(o.x, o.z) - sim.world.ground(o.x, o.z) > 0.1;
+    if (steep(lead) || (!up && lead.path?.length && f.order.some(id => { const o = sim.byId[id]; return o.hp > 0 && o !== lead && o.queue[o.step]?.type === 'formation_follow' && (h(o) || steep(o)); }))) return true;
+  }
+  if (!sim.world.river) return false;
   const off = o => o.z - sim.world.riverZ(o.x);
   if (lead.path?.length && Math.abs(off(lead)) < (f.order.length > 3 ? 4.5 : 3)) return true;
   return f.order.some(id => { const o = sim.byId[id]; return o.hp > 0 && o !== lead && o.queue[o.step]?.type === 'formation_follow' && off(o) * off(lead) < 0; }); // zbytek je ještě za řekou
@@ -572,7 +587,8 @@ const slotDist = (sim, o, u) => { const p = slotOf(sim, o, u.id); return Math.hy
 function slotPoint(sim, u, leaderId) {
   // při seřazování se místa počítají od domluveného bodu, ne od jdoucího vůdce
   const real = sim.byId[leaderId], lead = sim.muster ?? real, f = sim.formation ?? { shape: 'column', spacing: 1.7 };
-  const gap = f.spacing;
+  const gap = f.spacing, up = !sim.muster && fortOf(sim, real);
+  if (up) { const l = up.spots.filter(q => dist(q, real) > 0.75); return l[rankOf(sim, u, leaderId) % l.length]; } // nahoře se rozestaví podél hradby
   let p;
   if (!sim.muster && (f.shape === 'column' || squeezed(sim, real, f))) p = trailPoint(real, gap * (rankOf(sim, u, leaderId) + 1));
   else {
@@ -580,7 +596,7 @@ function slotPoint(sim, u, leaderId) {
     const from = !sim.muster && f.shape === 'double' && q.back ? trailPoint(real, gap * q.back) : { x: lead.x - Math.sin(h) * gap * q.back, z: lead.z - Math.cos(h) * gap * q.back };
     p = { x: from.x + Math.cos(h) * gap * q.side, z: from.z - Math.sin(h) * gap * q.side };
     // místo ve vodě, za řekou nebo v překážce: stáhne se blíž k vedoucímu, aby nikdo neobíhal
-    const bank = o => sim.world.river ? Math.sign(o.z - sim.world.riverZ(o.x)) : 0, ok = o => walkable(sim.grid, o.x, o.z) && (!sim.world.river || bank(o) === bank(lead) || Math.abs(lead.z - sim.world.riverZ(lead.x)) < sim.world.river.w);
+    const bank = o => sim.world.river ? Math.sign(o.z - sim.world.riverZ(o.x)) : 0, ok = o => walkable(sim.grid, o.x, o.z) && !fortOf(sim, o) && (!sim.world.river || bank(o) === bank(lead) || Math.abs(lead.z - sim.world.riverZ(lead.x)) < sim.world.river.w);
     for (const k of [0.85, 0.7, 0.55, 0.4]) { if (ok(p)) break; const c = { x: lead.x + (p.x - lead.x) * k, z: lead.z + (p.z - lead.z) * k }; if (ok(c)) { p = c; break; } }
   }
   return nearestFree(sim.grid, p.x, p.z);
@@ -758,6 +774,7 @@ function hurt(sim, src, tgt, dmg) {
   const melee = !WEAPONS[src.weapon].ranged, side = Math.atan2(src.x - tgt.x, src.z - tgt.z) - tgt.face;
   if (melee && src.team === 'ally' && src.hidden) { dmg = Math.round(dmg * 1.6); tgt.stun = Math.max(tgt.stun ?? 0, sim.t + 1); sim.log.push({ t: sim.t, text: `${src.name} udeřil z úkrytu` }); }
   else if (melee && Math.cos(side) < -0.5) dmg = Math.round(dmg * 1.35);
+  if (!melee && fortOf(sim, src) && !fortOf(sim, tgt)) dmg = Math.round(dmg * 1.2); // střelba shora
   const guard = shoulder(sim, tgt);
   if (guard) dmg = Math.round(dmg * (guard > 1 ? 0.7 : 0.82));
   tgt.hp = Math.max(0, tgt.hp - dmg);
@@ -775,6 +792,9 @@ function fire(sim, u, tgt, at = null) {
   u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z);
   let block = blockedBy(sim, u, tgt, w.arc);
   if (!block && !w.arc) { const hit = terrainBlocked(sim, u, tgt); if (hit) block = { ...hit, feature: null }; }
+  // hradba tvrze zachytí část střel, které na ni letí zvenčí
+  const fort = !block && tgt.id && fortOf(sim, tgt);
+  if (fort && fortOf(sim, u) !== fort && rng(sim.world.seed + Math.floor(sim.t * 20) * 7 + sim.units.indexOf(u))() < fort.guard) block = { feature: { id: fort.id }, x: tgt.x + (u.x - tgt.x) / dist(u, tgt) * 0.6, z: tgt.z + (u.z - tgt.z) / dist(u, tgt) * 0.6 };
   const end = block ?? tgt;
   sim.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, at, block: block ? block.feature?.id ?? 'ground' : null });
   if (u.team === 'enemy') sim.lastEnemyShot = sim.t;
@@ -789,7 +809,7 @@ function fire(sim, u, tgt, at = null) {
 function strikeInReach(sim, u, preferred) {
   const w = WEAPONS[u.weapon];
   if (u.cooldown > 0) return false;
-  const inReach = foesOf(sim, u).filter(f => dist(u, f) <= w.range && canSee(sim, u, f));
+  const inReach = foesOf(sim, u).filter(f => dist(u, f) <= w.range && canSee(sim, u, f) && (w.ranged || level(sim, u, f)));
   if (!inReach.length) return false;
   const f = inReach.includes(preferred) ? preferred : inReach.sort((a, b) => dist(a, u) - dist(b, u))[0];
   if (w.ranged) return drawShot(sim, u, f);
@@ -828,7 +848,7 @@ function attack(sim, u, tgt, dt, mult = 1) {
       if (back && dist(back, u) > 1 && dist(back, tgt) > d + 1 && u.cooldown > 0) { goTo(sim, u, back); move(sim, u, dt); }
       else { u.path = []; u.goal = null; if (u.cooldown <= 0) drawShot(sim, u, tgt); }
     }
-  } else if (d > w.range * 0.85) { if (!u.path.length) u.goal = null; goTo(sim, u, tgt); move(sim, u, dt, mult); }
+  } else if (d > w.range * 0.85 || !level(sim, u, tgt)) { if (!u.path.length) u.goal = null; goTo(sim, u, tgt); move(sim, u, dt, mult); }
   else { u.path = []; u.goal = null; strikeInReach(sim, u, tgt); }
 }
 
@@ -912,7 +932,8 @@ function keepCover(sim, u, dt) {
 function placePoint(sim, u, f) {
   if (!f) return null;
   const z = f.type === 'bridge' || f.type === 'ford' ? sim.world.riverZ(f.x) : f.z;
-  const i = ALLIES.indexOf(u.id);
+  const i = ALLIES.indexOf(u.id), fort = f.type === 'fort' && sim.world.forts.find(q => q.id === f.id);
+  if (fort) return fort.spots[(sim.formation?.order[0] === u.id ? 0 : Math.max(0, i)) % fort.spots.length];
   if (sim.size > 3) return nearestFree(sim.grid, f.x + ((i % 3) - 1) * 1.1, z + (Math.floor(i / 3) - 1) * 1.1);
   return nearestFree(sim.grid, f.x + ([0, -1, 1][i] ?? 0), z);
 }
@@ -1019,7 +1040,7 @@ function runStep(sim, u, dt) {
   switch (s.type) {
     case 'move_to': case 'retreat_to': case 'hold_position': case 'take_cover': case 'hide_in_bush': case 'flank': case 'shield_wall': {
       let p = null;
-      if (s.type === 'take_cover') { const f = findFeature(sim, u, s, 'boulder'); if (f) { updateCover(sim, u, f); p = u.hide; } }
+      if (s.type === 'take_cover') { const f = findFeature(sim, u, s, 'boulder'); if (f?.type === 'fort') p = placePoint(sim, u, f); else if (f) { updateCover(sim, u, f); p = u.hide; } }
       else if (s.type === 'hide_in_bush') { const f = findFeature(sim, u, s, 'bush'); if (f) p = bushSpot(sim, u, f); }
       else if (s.type === 'flank' || (s.cross && s.feature)) {
         u.route ??= { i: 0, pts: buildRoute(sim, u, s) };
@@ -1260,7 +1281,7 @@ function enemyAI(sim, u, dt) {
     // střelec: ustupuje před tím, kdo jde na tělo, míří na odkryté a zraněné, bez výhledu si hledá místo
     const danger = near && !WEAPONS[near.weapon].ranged && dist(near, u) < (w.thrown ? 4 : 6) ? near : null;
     u.kite = danger ? u.kite ?? 0 : Math.max(0, (u.kite ?? 0) - dt * 0.3); // věčně couvat nevydrží
-    if (danger && u.cooldown > 0.5 && u.kite < 3.5) {
+    if (danger && u.cooldown > 0.5 && u.kite < 3.5 && !fortOf(sim, u)) {
       const d = dist(danger, u) || 1, help = mates.filter(o => !WEAPONS[o.weapon].ranged).sort((a, b) => dist(a, u) - dist(b, u))[0];
       let dx = (u.x - danger.x) / d, dz = (u.z - danger.z) / d;
       if (help && dist(help, u) > 2) { const k = dist(help, u); dx += (help.x - u.x) / k * 0.9; dz += (help.z - u.z) / k * 0.9; }
@@ -1292,7 +1313,7 @@ function enemyAI(sim, u, dt) {
     u.status = 'Prohledává okolí'; if (dist(f, u) > f.radius + 0.9) { goal(nearestFree(sim.grid, f.x, f.z)); move(sim, u, dt, 0.7); } else u.path = [];
     return;
   }
-  if (at <= w.range) { u.path = []; u.face = Math.atan2(near.x - u.x, near.z - u.z); return; } // čeká na další úder, nikam neuhýbá
+  if (at <= w.range && level(sim, u, near)) { u.path = []; u.face = Math.atan2(near.x - u.x, near.z - u.z); return; } // čeká na další úder, nikam neuhýbá
   const pack = mates.filter(o => dist(o, u) < 6).length + 1, crowd = open.filter(f => dist(f, u) < 6).length;
   // sám proti přesile ustoupí k ostatním a vrátí se s nimi
   if (crowd >= pack + 2 && at > 2.4 && mates.length && u.fled !== true && sim.t - (u.fledT ?? sim.t) < 5) {
@@ -1351,7 +1372,7 @@ export function step(sim, dt = 0.05) {
     const src = sim.byId[p.src], tgt = sim.byId[p.tgt];
     if (p.at) { if (p.block) sim.log.push({ t: sim.t, text: `Střela od: ${src.name} narazila cestou do překážky` }); else rustle(sim, src, p); continue; }
     if (p.arc && (p.block || tgt.hp <= 0 || Math.hypot(tgt.x - p.to.x, tgt.z - p.to.z) >= 1.2)) sim.fx.push({ type: 'stuck', x: p.to.x, z: p.to.z, fx: p.from.x, fz: p.from.z, t: sim.t });
-    if (p.block) sim.log.push({ t: sim.t, text: `Střela od: ${src.name} ${p.block === 'ground' ? 'skončila v kopci' : 'narazila do balvanu'}` });
+    if (p.block) sim.log.push({ t: sim.t, text: `Střela od: ${src.name} ${p.block === 'ground' ? 'skončila v kopci' : /^fort/.test(p.block) ? 'se zabodla do hradby' : 'narazila do balvanu'}` });
     else if (tgt.hp > 0 && Math.hypot(tgt.x - p.to.x, tgt.z - p.to.z) < 1.2) hurt(sim, src, tgt, WEAPONS[src.weapon].dmg);
   }
   sim.projectiles = sim.projectiles.filter(p => p.k < 1);

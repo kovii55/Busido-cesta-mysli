@@ -1,14 +1,14 @@
 // Jména míst z pohledu hráče (dívá se na sever: levá = západ = -x) a jejich rozpoznání v rozkazu.
-const NOUNS = { bridge: ['most', 'm'], ford: ['brod', 'm'], torii: ['brána', 'f'], hill: ['kopec', 'm'], bush: ['keř', 'm'], boulder: ['balvan', 'm'] };
+const NOUNS = { bridge: ['most', 'm'], ford: ['brod', 'm'], torii: ['brána', 'f'], hill: ['kopec', 'm'], bush: ['keř', 'm'], boulder: ['balvan', 'm'], fort: ['tvrz', 'f'] };
 // zvláštní druhy krytu a úkrytu podle krajiny
-const KINDS = { bamboo: ['bambusový háj', 'm'], grass: ['vysoká tráva', 'f'], hay: ['stoh slámy', 'm'], ruin: ['zbořená zeď', 'f'], range: ['hřeben', 'm'] };
+const KINDS = { bamboo: ['bambusový háj', 'm'], grass: ['vysoká tráva', 'f'], hay: ['stoh slámy', 'm'], ruin: ['zbořená zeď', 'f'], range: ['hřeben', 'm'], broken: ['zbořená tvrz', 'f'] };
 const SIDE = { south: ' u nás', north: ' u nepřítele', middle: ' uprostřed' };
 export const plain = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export function nameFeatures(features) {
   const groups = {};
   for (const f of features) {
-    const perSide = ['hill', 'bush', 'boulder'].includes(f.type);
+    const perSide = ['hill', 'bush', 'boulder', 'fort'].includes(f.type);
     (groups[perSide ? `${f.type}|${KINDS[f.kind] ? f.kind : ''}|${f.side}` : f.type] ??= []).push(f);
   }
   for (const list of Object.values(groups)) {
@@ -19,13 +19,14 @@ export function nameFeatures(features) {
       const left = g === 'f' ? 'levá' : 'levý', right = g === 'f' ? 'pravá' : 'pravý';
       let adj = '';
       if (n > 1) adj = i === 0 ? left : i === n - 1 ? right : n === 3 ? 'prostřední' : `${i + 1}. zleva`;
-      f.name = `${adj} ${noun}`.trim() + (['hill', 'bush', 'boulder'].includes(f.type) ? SIDE[f.side] : '');
+      f.name = `${adj} ${noun}`.trim() + (['hill', 'bush', 'boulder', 'fort'].includes(f.type) ? SIDE[f.side] : '');
     });
   }
 }
 
 const TYPES = [
   [/^(most(u|em|y|ech|um)?|lavk(a|u|ou|y|e))$/, ['bridge']],
+  [/^(tvrz\w*|pevnost\w*|pevnustk\w*|opevnen\w*|hradb\w*|hrad(u|e|em)?|plosin\w*|vez(e|i|ich|emi)?|sokl\w*|teras\w*)$/, ['fort']],
   [/^brod(u|em|y|ech)?$/, ['ford']],
   [/^prechod(u|em|y|ech)?$/, ['bridge', 'ford']],
   [/^(bran(a|u|ou|e|y|am|ami|ach|ku|ky|kou|ce)|torii)$/, ['torii']],
@@ -77,7 +78,7 @@ export function findPlace(clause, world, ref) {
     else if (q.middle) feature = list.slice().sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0];
     else {
       feature = list.slice().sort((a, b) => Math.hypot(a.x - ref.x, a.z - ref.z) - Math.hypot(b.x - ref.x, b.z - ref.z))[0];
-      ambiguous = list.length > 1 && !q.near && !q.far && !['boulder', 'bush'].includes(feature.type);
+      ambiguous = list.length > 1 && !q.near && !q.far && !['boulder', 'bush', 'fort'].includes(feature.type);
     }
     return { types, feature, kind, ambiguous, used, words, q };
   }

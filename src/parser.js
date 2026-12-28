@@ -53,7 +53,7 @@ export function readForms(t, sim, living, squadOf, spear, refs = []) {
       ids.forEach(id => named.add(id));
       const ahead = /\b(?:vpredu|dopredu|v cele|v prvni rade)\b([^.;]*)/.exec(line)?.[1] ?? '', rank = id => { const x = sim.byId[id].weapon; return x === 'tate' && /stit/.test(ahead) ? 0 : ['jari', 'nagae', 'naginata'].includes(x) && /kop/.test(ahead) ? 1 : WEAPONS[x].ranged ? 3 : 2; };
       if (f && !f.explicit && /stit|kop/.test(ahead)) f.order = [...f.order].sort((a, b) => rank(a) - rank(b));
-      out.push({ shape: h.shape === 'arrow' && all.length < 5 ? 'wedge' : h.shape, order: f?.order ?? all, who: ids.length > 1 ? ids : null, explicit: !!f?.explicit, spacing: spacingIn(line) });
+      out.push({ ranked: !!ahead, shape: h.shape === 'arrow' && all.length < 5 ? 'wedge' : h.shape, order: f?.order ?? all, who: ids.length > 1 ? ids : null, explicit: !!f?.explicit, spacing: spacingIn(line) });
       from = early.some(p => p.trim()) ? line.indexOf(early.at(-1), h.end) + early.at(-1).length : h.end;
     });
   }
@@ -117,16 +117,16 @@ export function parseOrder(text, sim, only = null) {
   }
   const shots = /strilej|strelej|vystrel(te|i)?\b|vypal|strel(te|it)?\b/;
   // „oddíl B ať jde za oddílem A šest metrů“: následování, ne formace
-  const FOLLOW = /\bza (?:oddil\w*|skupin\w*|druzstv\w*|formac\w*) ([a-l])\b/;
+  const FOLLOW = /\bza (?:oddil\w*|skupin\w*|druzstv\w*|formac\w*) ([a-l])\b|\bza (nami)\b|\bza (mnou)\b(?=[^,]*(?:\d|metr))/, AFTER = new RegExp(`\\bza (${Object.values(STEMS).join('|')})(?=[^,]*(?:\\d|metr|krok))`);
   for (let c of clauses.flatMap((x, i) => /\b\d$/.test(clauses[i - 1] ?? '') && /^zleva/.test(x) ? [] : /\b\d$/.test(x) && /^zleva/.test(clauses[i + 1] ?? '') ? [`${x}. ${clauses[i + 1]}`] : [x])) { // „2. zleva“ není konec věty
     const tip = !shots.test(c) && reported(c) ? bushIn(c) : null;
     if (tip) { suspects.push(tip.id); if (!/utoc|zautoc|napad|znic|zabi/.test(c)) continue; c = c.replace(BUSH, ' ').replace(/\bkeri?\b|\bkere\b/g, ' '); push(only ? [only] : living, { type: 'move_to', feature: tip.id }); }
-    const chase = !only && FOLLOW.exec(c);
+    const chase = !only && (FOLLOW.exec(c) ?? AFTER.exec(c));
     if (chase) {
-      const ahead = SQUADS.indexOf(chase[1].toUpperCase()), before = c.slice(0, chase.index), own = SQUAD_RE.findIndex(re => re.test(before));
-      const who = own >= 0 ? living.filter(id => squadOf(id) === own) : living.filter(id => stemOf(id).test(before) || (id === 'velitel' && /\bja\b/.test(before)));
+      const unit = /^za [a-l]$|oddil|skupin|druzstv|formac/.test(chase[0]) ? null : living.find(id => stemOf(id).test(chase[0].slice(3))) ?? 'velitel', ahead = unit ? -2 : SQUADS.indexOf(chase[1].toUpperCase()), before = c.slice(0, chase.index), own = SQUAD_RE.findIndex(re => re.test(before));
+      const who = own >= 0 ? living.filter(id => squadOf(id) === own) : living.filter(id => stemOf(id).test(before) || (id === 'velitel' && unit !== 'velitel' && /\bja\b/.test(before)));
       const gap = +(/(\d+)\s*(m\b|metr|krok)/.exec(c)?.[1] ?? 4), f = own >= 0 && formationIn(sim, own), heads = f ? [f.order.find(id => who.includes(id))] : who;
-      if (heads.length && own !== ahead) { heads.forEach((id, i) => push([id], { type: 'follow_group', who: { squad: ahead }, gap, ...(i ? { side: (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.1 } : {}) })); who.forEach(id => mentioned.add(id)); continue; }
+      if (heads.length && own !== ahead) { heads.forEach((id, i) => push([id], { type: 'follow_group', who: unit ? { unit } : { squad: ahead }, gap, ...(i ? { side: (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.1 } : {}) })); who.forEach(id => mentioned.add(id)); continue; }
     }
     const calm = c.search(PEACE) >= 0;
     c = c.replace(PEACE, ' ');
@@ -165,7 +165,7 @@ export function parseOrder(text, sim, only = null) {
     const side = place?.q.far ? 'north' : place?.q.near ? 'south' : undefined;
     let did = false;
     const type = place?.feature?.type;
-    const landmark = ['bridge', 'ford', 'torii', 'hill'].includes(type);
+    const landmark = ['bridge', 'ford', 'torii', 'hill', 'fort'].includes(type);
     const attackWords = /utoc|zautoc|vyraz|napad|znic|zabi|sejmi|vrhn/.test(c);
     if (attackWords && !calm) subj.forEach(id => quiet.delete(id));
     if (place && !place.feature) notes.push('Takové místo na tomto bojišti není.');
@@ -237,7 +237,8 @@ export function parseOrder(text, sim, only = null) {
     forms: forms.length ? forms.map(({ shape, order, spacing }) => ({ shape, order, spacing })) : undefined, lines, said: [...new Set([...SQUAD_RE.flatMap((re, k) => re.test(t) ? [k] : []), ...(form === 'none' ? refs.filter(x => (/(?:rozpust|zrus)\w*([^,.;]*)/.exec(t)?.[1] ?? '') && shaped(/(?:rozpust|zrus)\w*([^,.;]*)/.exec(t)[1], x.shape)).map(x => x.k) : [])])],
     // „a potom ještě…“ navazuje, „místo toho“ začíná znovu
     append: /^\W*(a |pak|potom|jeste|nakonec|pote|az )/.test(t) && !/misto toho/.test(t),
-    solo: !(form && !forms.length) && byName.size < living.length ? [...byName].filter(id => !forms.some(f => f.order.includes(id))) : [] };
+    // kdo má vlastní úkol: jmenovaní; „klín“ nebo „oddíl B“ znamená celou formaci, ne jejího vedoucího
+    solo: !(form && !forms.length) && byName.size < living.length ? [...byName].filter(id => !forms.some(f => f.order.includes(id)) && !(!stemOf(id).test(t) && !(id === 'velitel' && /\b(ja|velitel\w*|pujdu|jdu)\b/.test(t)) && refs.some(x => x.order.includes(id)))) : [] };
 }
 
 // „Seřaďte se za sebou, Takeda první, Hattori druhý a já třetí“
@@ -295,6 +296,7 @@ export function parseFormation(t, living, spear) {
   }
   const value = id => rank[id] ?? (mention.includes(id) ? 12 + mention.indexOf(id) / 10 : 14);
   const rest = living.filter(id => !slots.includes(id)).sort((a, b) => value(a) - value(b));
-  const order = slots.map(x => x ?? rest.shift());
+  // „Hattori za Takedou“ ve velkém týmu se týká jen jmenovaných
+  const order = slots.map(x => x ?? rest.shift()).filter(id => shapeGiven || living.length <= 3 || !mention.length || mention.includes(id));
   return order.length > 1 ? { shape, order, spacing: spacingIn(t) ?? spacing, explicit, shapeGiven: !!shapeGiven } : null;
 }

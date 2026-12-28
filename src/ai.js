@@ -4,7 +4,7 @@ import { WEAPONS, markNo, anon, formationIn, membersOf } from './sim.js';
 import { SHAPES, SQUADS } from './formations.js';
 
 const KEY = 'busido.ai', GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
-export const defaults = { provider: 'offline', geminiKey: '', model: 'gemini-flash-lite-latest', fallback: 'gemma-4-31b-it', endpoint: '', baseUrl: '', oaModel: '', oaKey: '' };
+export const defaults = { provider: 'offline', geminiKey: '', model: 'gemini-flash-lite-latest', fallback: 'gemma-4-31b-it', middle: 'gemini-flash-latest', endpoint: '', baseUrl: '', oaModel: '', oaKey: '' };
 export function loadSettings() { try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...defaults }; } }
 export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
 
@@ -56,6 +56,7 @@ E: ${EVENTS.join(', ')}
 - "až X vystřelí / až nabíjí / až budou všichni na místě" = wait_until s enemy_fires / target_reloading / all_allies_in_position a teprve potom další krok.
 - Obchvat = flank se side left/right (a feature mostu, jde-li přes něj), potom engage. "zaútoč na místo" = move_to tam a potom engage.
 - Řekne-li hráč, že v některém porostu (type bush) je nebo číhá nepřítel, dej id porostu do "suspects" a nikoho tam kvůli tomu neposílej. "Vystřel do keře" = krok fire_at s feature toho porostu, jen střelci.
+- type fort = vyvýšená tvrz: vyjde se na ni po schodech (move_to), nahoře hradba chrání před střelami a střelba shora bolí víc. "Obsaďte tvrz", "nahoru na hradby" = move_to feature tvrze a hold_position.
 - "braň / drž místo" = move_to feature, potom hold_position. "přes most/brod" = move_to s "cross":true.
 REAKCE {"when":{"event":E,"value":číslo},"do":KROK} – jednorázová odpověď na událost, potom se bojovník vrátí k plánu. Příklad: "když vystřelí, zvedni štít" = {"when":{"event":"enemy_fires"},"do":{"type":"shield_wall"}}.
 FORMACE
@@ -68,14 +69,14 @@ FORMACE
 - Pohyb a útok celé formace dej v "units" JEN prvnímu z "order", ostatní jdou s ním sami. Ostatním kroky nedávej.
 - Formace v groups trvají, dokud je hráč nezruší. Beze zmínky o nich je v "formations" neopakuj. Rozkaz stávající formaci ("klín ať jde na most", "oddíl B") = kroky jejímu prvnímu.
 - Přidat někoho k formaci = "formations" s tím samým tvarem a doplněným "order". Odejít z formace ("oddělte se") = "release". Rozpustit = "disband" s písmenem oddílu.
-- Vlastní úkol člena ("Hattori ať vystřelí do keře", "Kiso se podívá za balvan") = kroky jen jemu a "solo":["id"]. Hra ho pošle, až formace splní dřívější kroky, a potom se sám vrátí. Formaci kvůli tomu neměň.
+- Vlastní úkol člena ("Hattori ať vystřelí do keře", "Kiso se podívá za balvan") = kroky jen jemu a "solo":["id"]. Hra ho pošle, až formace splní dřívější kroky, a potom se sám vrátí. Formaci kvůli tomu neměň. Má-li to být uprostřed cesty formace, zopakuj mu před tím i potom společné kroky formace (viz příklad); ostatní členy vynech.
 - "Hattori ať jde za formací", "oddíl B za oddílem A, X metrů" = krok {"type":"follow_group","who":"písmeno oddílu" nebo "id bojovníka","gap":metry 2 až 12} tomu, kdo jde vzadu (u formace jejímu prvnímu). Přestat následovat = seznam kroků bez follow_group.
 - Kroky form_up a break_up ve standingSteps jsou už domluvené, neopisuj je; hra je zachová.
 BEZ BOJE
 - "bez boje", "neútočte", "utečte" = krokům pohybu dej "peace":true a nepoužij engage ani aim_and_fire. Formace jen pro tu cestu patří do "march"; po příchodu se obnoví původní.
 MÍSTA
 - Hráč hledí na sever. x: -20 (vlevo, západ) až 20 (vpravo, východ). z: 20 (naše strana, jih) až -20 (nepřítel, sever).
-- Místo vybírej podle pole name ("levý most", "pravá brána") a do feature piš jeho id ze SITUACE. Levý a pravý nikdy nezaměň. Bez upřesnění ber balvan nebo keř na naší straně (south).
+- Místo vybírej podle pole name ("levý most", "pravá brána") a do feature piš jeho id ze SITUACE. Levý a pravý nikdy nezaměň. Bez upřesnění ber místo na naší straně (south), jinak nejbližší tomu, kdo tam jde. Když takové místo na bojišti není, krok vynech a napiš to do summary.
 NEPŘÍTEL
 - "nepřítel 1" = číslo number v playerKnownIntel.enemies, do target dej jeho id. Koho hráč neviděl, na toho miř přes "shooter" nebo "nearest" a v summary o něm nic neprozrazuj.
 HODNOCENÍ (posuzuj jen text rozkazu)
@@ -90,6 +91,8 @@ const EXAMPLES = [
     { summary: 'Takeda léčka, Velitel a Hattori obchvat zleva.', units: { takeda: { steps: [{ type: 'hide_in_bush' }, { type: 'ambush_in_bush' }] }, 'velitel,hattori': { steps: [{ type: 'flank', side: 'left' }, { type: 'engage', target: 'nearest' }] } }, release: ['velitel', 'hattori'] }],
   ['Já skočím k pravé bráně a vrátím se, vy počkejte.',
     { summary: 'Velitel sám k pravé bráně, ostatní čekají.', units: { velitel: { steps: [{ type: 'move_to', feature: '<id pravá brána>' }] } }, solo: ['velitel'] }],
+  ['Klín ať dojde k levé bráně, tam ať Hattori vystřelí do pravého keře a pak se všichni vraťte. (klín: takeda, velitel, hattori)',
+    { summary: 'Klín k levé bráně, tam výstřel Hattoriho, návrat.', units: { takeda: { steps: [{ type: 'move_to', feature: '<id levá brána>' }, { type: 'retreat_to', point: { x: 0, z: 13 } }] }, hattori: { steps: [{ type: 'move_to', feature: '<id levá brána>' }, { type: 'fire_at', feature: '<id pravý keř>' }, { type: 'retreat_to', point: { x: 0, z: 13 } }] } }, solo: ['hattori'] }],
   ['V zástupu bez boje přejděte levý most.',
     { summary: 'Přesun bez boje přes levý most v zástupu.', units: Object.fromEntries(['velitel', 'hattori', 'takeda'].map(id => [id, { steps: [{ type: 'move_to', feature: '<id levý most>', cross: true, peace: true }] }])), march: { shape: 'column', order: ['velitel', 'hattori', 'takeda'] } }],
 ];
@@ -201,7 +204,7 @@ const resting = new Map(), REST = 25000;
 export async function callTacticalAI(s, prompt, check = () => {}, temperature = 0.2) {
   if (s.provider === 'gemini' && !s.geminiKey) throw new Error('Chybí Google API klíč (⚙ Nastavení AI).');
   const errors = [];
-  let models = [...new Set(s.provider === 'gemini' ? [s.model, s.fallback].filter(Boolean) : [s.oaModel])];
+  let models = [...new Set(s.provider === 'gemini' ? [s.model, s.middle, s.fallback].filter(Boolean) : [s.oaModel])];
   const awake = models.filter(m => (resting.get(m) ?? 0) < Date.now());
   if (awake.length) { for (const m of models) if (!awake.includes(m)) errors.push(`[${m}] odpočívá po HTTP 429`); models = awake; }
   for (const model of models) {
@@ -224,7 +227,7 @@ export async function callTacticalAI(s, prompt, check = () => {}, temperature = 
           continue;
         }
         if (raw !== null || !e.transient || attempt > 1) break;
-        await new Promise(r => setTimeout(r, 800));
+        await new Promise(r => setTimeout(r, attempt * 900));
       }
     }
   }

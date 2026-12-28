@@ -137,9 +137,9 @@ export function createView(canvas, labelLayer) {
     hemi.color.set(scenery.light[0]); hemi.intensity = scenery.light[1];
     sun.color.set(scenery.light[2]); sun.intensity = scenery.light[3];
     for (const team of ['ally', 'enemy']) sim.units.filter(u => u.team === team).forEach((u, i) => soldier(sim, u, i));
-    for (const f of w.features) if (['bridge', 'ford', 'torii'].includes(f.type)) {
+    for (const f of w.features) if (['bridge', 'ford', 'torii', 'fort'].includes(f.type)) {
       const el = document.createElement('div'); el.className = 'label place'; el.textContent = f.name; labelLayer.append(el);
-      places.push({ el, x: f.x, z: f.type === 'torii' ? f.z : w.riverZ(f.x), dy: f.type === 'torii' ? 4.2 : 1.3 });
+      places.push({ el, x: f.x, z: f.type === 'torii' ? f.z : f.type === 'fort' ? f.z - 2.6 : w.riverZ(f.x), dy: f.type === 'torii' ? 4.2 : f.type === 'fort' ? 1.6 : 1.3 });
     }
     cam.yaw = 0;
   }

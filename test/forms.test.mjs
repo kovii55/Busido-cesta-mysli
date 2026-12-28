@@ -48,4 +48,13 @@ const two = ['Takeda, Sanada a Kiso do klínu, Kiso první', 'Mori a Asano za se
 { const { sim, f } = after(two, 'Oddíl C ať jde k levé bráně.'); if (f !== both || type(sim, 'mori') !== 'move_to') bad('oddil-c', f, type(sim, 'mori')); }
 { const { f } = after(two, 'Uesugi, Nagao a Ikeda udělají klín.'); if (f !== both + ' | wedge:uesugi,nagao,ikeda') bad('druhy-klin', f); }
 { const { f } = after(['Všichni do kruhu'], 'Všichni do čtverce, vpředu štíty a kopí.'); if (!/^block:sanada,(takeda|uesugi|nagao)/.test(f)) bad('vpredu', f); }
+{ // společné kroky a vlastní výstřel uprostřed: pořadí odpovídá rozkazu
+  const { sim } = after(two, 'Uesugi drž.'), w = sim.world, bush = w.features.find(f => f.type === 'bush').id, gate = w.features.find(f => f.type === 'torii').id, d = P.newDraft();
+  sim.byId.takeda.weapon = 'jumi';
+  const p = validatePlan({ units: { kiso: { steps: [{ type: 'move_to', feature: gate }, { type: 'retreat_to', point: { x: 0, z: 13 } }] }, takeda: { steps: [{ type: 'move_to', feature: gate }, { type: 'fire_at', feature: bush }, { type: 'retreat_to', point: { x: 1, z: 13 } }] } }, solo: ['takeda'] }, w);
+  P.mergePlan(sim, d, p, {}); applyPlan(sim, validatePlan(P.buildPlan(d), w));
+  if (type(sim, 'kiso') !== 'move_to,signal,retreat_to' || type(sim, 'takeda') !== 'formation_follow,leave,fire_at,formation_follow') bad('uprostred', type(sim, 'kiso'), type(sim, 'takeda'));
+}
+{ const { sim } = after(two, 'Sanada ať vystřelí do keře, potom ať klín pokračuje k pravé bráně.'); if (WEAPONS[sim.byId.sanada.weapon].ranged && type(sim, 'kiso') !== 'signal,move_to') bad('strela-a-dal', type(sim, 'kiso'), type(sim, 'sanada')); if (type(sim, 'kiso').includes('away')) bad('klin-neni-solo', type(sim, 'kiso')); }
+{ const { sim, f } = after([], 'Já povedu Hattoriho s Takedou v zástupu k bráně, Sanada s Kisem ať jdou za námi 6 metrů.'); if (f !== 'column:velitel,hattori,takeda' || type(sim, 'sanada') !== 'follow_group' || type(sim, 'velitel') !== 'move_to') bad('za-nami', f, type(sim, 'sanada'), type(sim, 'velitel')); }
 console.log('Selhání:', fail);

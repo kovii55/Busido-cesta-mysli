@@ -1,6 +1,7 @@
 // Vzhled bojiště: textury země, voda, stromy, úkryty, obzor a částice. Jen čte svět, nic v něm nemění.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { HALF } from './terrain.js';
+import { buildFort } from './fortview.js';
 
 const LOOK = {
   sakura: { sky: ['#241d22', '#5b3f3a', '#b07a55'], fog: '#94694c', light: ['#ffe2c2', 1.35, '#ffbd92', 1.8], grass: ['#5a5538', '#756844'], dirt: '#84694f', rock: '#7d7266', stone: '#756a60', bush: ['#4a5430', '#65703a'], flower: '#f4a4b8',
@@ -106,7 +107,7 @@ export function buildScenery(w, r, group) {
   // za hranicí bojiště se krajina zvedá do údolních svahů
   const visual = (x, z) => {
     const out = Math.max(Math.abs(x), Math.abs(z)) - 30;
-    let y = h(x, z);
+    let y = (w.ground ?? h)(x, z); // tvrze se kreslí zvlášť, země pod nimi zůstává
     if (out > 0) y += Math.min(out * 0.2, 7) * (0.6 + fbm(x * 0.09, z * 0.09)) * (w.river ? smooth(2, 9, Math.abs(z - w.riverZ(x))) : 1);
     return y;
   };
@@ -280,6 +281,10 @@ export function buildScenery(w, r, group) {
     }
   }
   // válečné korouhve: naše červené, nepřátelské černé
+  for (const f of w.forts ?? []) {
+    const o = buildFort(f, { L, lambert, mesh, inked, many, noise, r, ground: w.ground, rockMap: t.rock });
+    group.add(shade(o.group, true)); blockers.push({ x: f.x, z: f.z, r: 3, o: o.top, min: 0.35 });
+  }
   const banner = (x, z, cloth) => {
     const g = new THREE.Group();
     g.add(mesh(new THREE.CylinderGeometry(0.035, 0.045, 3.4, 6), lambert('#3b2618'), 0, 1.7, 0), mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.8, 5), lambert('#3b2618'), 0.35, 3.3, 0), mesh(new THREE.BoxGeometry(0.62, 2, 0.03), lambert(cloth), 0.38, 2.25, 0), mesh(new THREE.CircleGeometry(0.2, 18), new THREE.MeshBasicMaterial({ color: '#efe0c0', side: THREE.DoubleSide }), 0.38, 2.6, 0.03));
@@ -287,6 +292,8 @@ export function buildScenery(w, r, group) {
   };
   for (const [x, z] of [[-6.5, 17.5], [6, 17.5]]) if (clear(x, z)) banner(x, z, '#9e1b24');
   for (const f of w.features.filter(q => q.type === 'torii')) for (const s of [-3.7, 3.4]) if (clear(f.x + s, f.z - 0.8)) banner(f.x + s, f.z - 0.8, '#23262f');
+
+  for (const f of w.forts ?? []) if (f.kind === 'tower') banner(f.x0 + 0.35, f.home > 0 ? f.z0 + 0.35 : f.z1 - 0.35, f.home > 0 ? '#9e1b24' : '#23262f');
 
   // --- stromy ---
   const cone = (rad, H) => new THREE.ConeGeometry(rad, H, 9);

@@ -19,7 +19,7 @@ export function formGap(lines, plan, sim, d) {
   return '';
 }
 // AI nesmí přidat útok, o kterém hráč nemluvil
-const FIGHT = /utoc|utok|napad|znic|zabi|sejm|vrhn|vyraz|bojuj|\bboj|pobij|poraz|dobyj|dobijt|obejd|obejit|obchv|oblic|obklic|sevr|kridl|zleva|zprava|strel|stril|bodn|bodej|lecc|leck|vsichni na ne|do nich|chran|kryj/;
+const FIGHT = /utoc|utok|napad|znic|zabi|sejm|vrhn|vyraz|bojuj|\bboj|pobij|poraz|dobyj|dobijt|obejd|obejit|obchv|oblic|obklic|sevr|kridl|zleva|zprava|bodn|bodej|lecc|leck|vsichni na ne|do nich|chran|kryj/;
 function trim(plan, text) {
   if (FIGHT.test(text)) return;
   for (const u of Object.values(plan.units)) { const l = u.steps.filter(s => s.type !== 'engage'); if (l.length) u.steps = l; }
@@ -44,7 +44,10 @@ export function fixForms(plan, local, text) {
   if (plan.forms) plan.forms = plan.forms.filter(f => f.order.length > 1);
   for (const f of formsOf(plan)) {
     const said = local.lines?.find(l => l.shape === f.shape && sameSet(l.order, f.order));
-    if (said?.explicit) f.order = said.order;
+    if ((said?.explicit || said?.ranked) && f.order.join() !== said.order.join()) {
+      const [was, now] = [f.order[0], said.order[0]], u = plan.units; f.order = [...said.order];
+      if (was !== now && u[was] && !u[now]) { u[now] = u[was]; delete u[was]; } // kroky formace patří novému vedoucímu
+    }
     if (said?.spacing !== undefined) f.spacing = said.spacing; else if (!SPACING.test(text)) delete f.spacing;
   }
 }

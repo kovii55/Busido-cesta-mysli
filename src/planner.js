@@ -249,7 +249,11 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
     d.units[id] = [...old, ...steps].slice(-14);
     if (!plan.solo?.includes(id) && !d.soft.includes(id)) d.soft.push(id);
   };
-  for (const [id, u] of Object.entries(plan.units)) d.reactions[id] = u.reactions;
+  for (const [id, u] of Object.entries(plan.units)) { // nikdo nejde sám za sebou ani za svou formací
+    d.reactions[id] = u.reactions; const f = formOf(sim, d, id);
+    u.steps = u.steps.filter(s => s.type !== 'follow_group' || (s.who.unit ? !f?.order.includes(s.who.unit) : !f || s.who.squad !== sq(id)));
+    if (!u.steps.length) delete plan.units[id];
+  }
   // nové formace: hned, nebo až po tom, co mají rozdělané; kroky z textu přijdou za ně
   for (const f of forms) {
     const order = f.order.filter(id => sim.byId[id].hp > 0), now = formOf(sim, d, order[0]);
@@ -260,7 +264,7 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
       const first = (plan.units[order[0]]?.steps ?? []).map(s => s.type);
       for (const id of order) { // členové se kryjí a čekají jen spolu s vedoucím; ostatní jejich kroky by formaci rozházely
         delete d.units[id]; const u = plan.units[id]; if (!u) continue;
-        const l = plan.solo?.includes(id) || id === order[0] || !first.length ? u.steps : u.steps.filter(s => !['take_cover', 'wait_until', 'hide_in_bush', 'ambush_in_bush'].includes(s.type) || first.includes(s.type));
+        const cut = u.steps.findIndex(s => ['formation_follow', 'engage', 'move_to', 'flank', 'retreat_to'].includes(s.type)), l = plan.solo?.includes(id) || id === order[0] || !first.length ? u.steps : u.steps.slice(0, cut < 0 ? undefined : cut).filter(s => ['take_cover', 'wait_until'].includes(s.type) && first.includes(s.type));
         if (l.length) plainList(id, l);
       }
       quit(sim, d, order, k);
@@ -278,22 +282,36 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
     d.squad = k;
   }
   // ostatní: členové formace mají vlastní úkol jako odbočku, vedoucí vede celou formaci
-  const own = {}, out = {}, rest = Object.entries(plan.units).filter(([id]) => !inForm.has(id));
-  const flush = () => { for (const k in own) { errand(sim, d, formationOf(sim, d, +k), own[k]); delete own[k]; } };
+  const out = {}, rest = Object.entries(plan.units).filter(([id]) => !inForm.has(id)), ready = new Set();
   for (const [id, u] of rest) if (formOf(sim, d, id) && u.steps.some(s => s.type === 'detach_from_formation')) (out[sq(id)] ??= []).push(id);
   for (const [k, ids] of Object.entries(out)) breakUp(sim, d, +k, ids);
-  const gone = Object.values(out).flat();
+  const gone = Object.values(out).flat(), names = rest.map(([id]) => id), solo = id => plan.solo?.includes(id) || d.cmd === id;
+  const alike = (a, b) => sign(a) === sign(b) || (a.type === b.type && ['retreat_to', 'engage', 'hold_position'].includes(a.type));
   for (const [id, u] of rest) {
-    const f = formOf(sim, d, id), k = sq(id), lead = f?.order[0], text = l => JSON.stringify(l?.filter(bare).map(sign)), theirs = lead && plan.units[lead]?.steps, solo = plan.solo?.includes(id) || d.cmd === id;
+    const f = formOf(sim, d, id), k = sq(id), lead = f?.order[0];
     if (gone.includes(id)) { const l = u.steps.filter(bare); if (d.raw[id]) { d.units[id].push(...l); settle(d, id); } else d.units[id] = l.length ? l : [{ type: 'hold_position' }]; continue; }
-    if (!f || (id === lead && (!solo || (!d.cmd && f.order.slice(1).every(o => plan.units[o] && text(plan.units[o].steps) === text(u.steps)))))) { flush(); plainList(id, u.steps.filter(s => !f || bare(s))); if (f) part(d, k).command = id; continue; }
-    // co má stejné jako vedoucí, dělá s formací; zbylé (výstřel, kryt, léčka) je jeho vlastní úkol
-    const shared = id !== lead && theirs ? theirs.map(sign) : [], mine = u.steps.filter(s => bare(s) && !shared.includes(sign(s)));
-    if (id !== lead && theirs && (!mine.length || (!solo && !mine.some(s => ['fire_at', 'take_cover', 'hide_in_bush', 'follow_group'].includes(s.type))))) continue;
-    const now = add(id) || shared.length ? { rest: mine } : fresh(id, mine);
-    if (now.rest.length) (own[k] ??= {})[id] = now.rest;
+    if (!f) { plainList(id, u.steps); continue; }
+    if (ready.has(k)) continue;
+    ready.add(k);
+    const mates = names.filter(o => o !== lead && f.order.includes(o) && !gone.includes(o)), text = o => JSON.stringify(plan.units[o]?.steps.filter(bare).map(sign));
+    const leads = names.includes(lead) && (!solo(lead) || (!d.cmd && f.order.slice(1).every(o => text(o) === text(lead))));
+    const theirs = leads ? plan.units[lead].steps.filter(bare) : [], tasks = {}; // tasks[i] = co kdo dělá sám před i-tým krokem formace
+    for (const o of mates) {
+      const mine = plan.units[o].steps.filter(bare);
+      if (!leads) { const l = add(o) ? mine : fresh(o, mine).rest; if (l.length) (tasks[0] ??= {})[o] = l; continue; }
+      const met = mine.some(s => theirs.some(q => alike(s, q))); let at = met || names.indexOf(o) < names.indexOf(lead) ? 0 : theirs.length;
+      for (const s of mine) {
+        const j = theirs.findIndex((q, i) => i >= at && alike(s, q));
+        if (j >= 0) at = j + 1; // tohle dělá společně s formací
+        else if (solo(o) || ['fire_at', 'take_cover', 'hide_in_bush', 'follow_group'].includes(s.type)) ((tasks[at] ??= {})[o] ??= []).push(s);
+      }
+    }
+    if (!leads && names.includes(lead)) { const l = add(lead) ? plan.units[lead].steps.filter(bare) : fresh(lead, plan.units[lead].steps.filter(bare)).rest; if (l.length) (tasks[0] ??= {})[lead] = l; }
+    if (leads) part(d, k).command = lead;
+    const stops = Object.keys(tasks).map(Number).sort((a, b) => a - b);
+    if (leads && stops[0] !== 0) plainList(lead, theirs.slice(0, stops[0]));
+    stops.forEach((at, i) => { errand(sim, d, formationOf(sim, d, k), tasks[at]); const next = theirs.slice(at, stops[i + 1]); if (next.length) fullList(sim, d, lead).push(...next); });
   }
-  flush();
   for (const t of tails) { const f = forms[0] ?? selFormation(sim, d) ?? formationOf(sim, d); if (f) behind(sim, d, t.ids.filter(id => !f.order.includes(id)), sq(f.order[0]), t.gap); }
   for (const m of marches) {
     const lead = m.order?.[0] ?? Object.keys(plan.units)[0]; if (!lead) continue;
@@ -442,6 +460,7 @@ export function tap(sim, d, hit) {
   const f = hit.feature;
   if (f?.type === 'boulder') return give(sim, d, [{ type: 'take_cover', feature: f.id }], `do krytu (${f.name})`);
   if (f?.type === 'bush') return give(sim, d, [{ type: 'hide_in_bush', feature: f.id }, ...(d.quiet ? [] : [{ type: 'ambush_in_bush' }])], `${d.quiet ? 'úkryt' : 'léčka'} (${f.name})`);
+  if (f?.type === 'fort') return give(sim, d, [{ type: 'move_to', feature: f.id }], `obsadit: ${f.name}`);
   if (f) return give(sim, d, [{ type: 'move_to', feature: f.id }], f.name);
   if (hit.point) give(sim, d, [{ type: 'move_to', point: hit.point }], 'přesun na vybrané místo');
 }

@@ -1,5 +1,6 @@
 // Procedurální bojiště. Souřadnice v metrech, -20..20. Jih (+z) = hráč, sever (-z) = nepřítel, západ (-x) = levé křídlo hráče.
 import { nameFeatures } from './places.js';
+import { placeForts, fortHeight, nearWall } from './forts.js';
 export const SIZE = 40, HALF = 20, CELL = 1, N = 40;
 
 export function rng(seed) {
@@ -125,13 +126,7 @@ export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
   }
   for (const h of hills) if (h.h > 1) { const f = add('hill', h.x, h.z, h.s); if (h.shape === 'range') f.kind = 'range'; }
 
-  // Pevné překážky – přesné kruhy a zábradlí mostů
-  const solids = [];
-  for (const f of features) {
-    if (f.type === 'boulder') solids.push({ x: f.x, z: f.z, r: f.radius });
-    if (f.type === 'torii') for (const [dx, dz, rad] of [[-1.3, 0, 0.2], [1.3, 0, 0.2], [-2.6, 1, 0.25], [2.6, 1, 0.25]]) solids.push({ x: f.x + dx, z: f.z + dz, r: rad });
-  }
-  for (const tr of trees) solids.push({ x: tr.x, z: tr.z, r: 0.28 * tr.size });
+  const solids = []; // pevné překážky – přesné kruhy a zábradlí mostů
 
   const baseH = (x, z) => {
     let y = 0;
@@ -155,7 +150,7 @@ export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
     }
     return Math.max(y, crest) + Math.min(y, crest) * 0.3;
   };
-  const height = (x, z) => {
+  const ground = (x, z) => {
     let y = baseH(x, z);
     if (river) {
       const d = Math.abs(z - riverZ(x));
@@ -170,6 +165,15 @@ export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
     }
     return y;
   };
+  // Tvrze mají vlastní náhodu, aby se ostatní na mapách nezměnilo
+  const forts = placeForts({ r: rng(seed + 505), size, world: { river, riverZ, spawns: base }, features, base: ground, trees });
+  forts.forEach((f, i) => { const side = sideOf(f.z), q = { id: `fort_${side}_${i + 1}`, type: 'fort', kind: f.kind, side, x: f.x, z: f.z, radius: 2.4 }; f.id = q.id; features.push(q); });
+  const height = forts.length ? (x, z) => fortHeight(forts, x, z, ground) ?? ground(x, z) : ground;
+  for (const f of features) {
+    if (f.type === 'boulder') solids.push({ x: f.x, z: f.z, r: f.radius });
+    if (f.type === 'torii') for (const [dx, dz, rad] of [[-1.3, 0, 0.2], [1.3, 0, 0.2], [-2.6, 1, 0.25], [2.6, 1, 0.25]]) solids.push({ x: f.x + dx, z: f.z + dz, r: rad });
+  }
+  for (const tr of trees) solids.push({ x: tr.x, z: tr.z, r: 0.28 * tr.size });
   nameFeatures(features);
   // Cesty z našeho tábora přes nejbližší přechod k branám (jen vzhled)
   const roads = features.filter(f => f.type === 'torii').map(g => {
@@ -182,13 +186,14 @@ export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
     }
     return [...pts, raw.at(-1)];
   });
-  return { seed, size, theme, roads, biome: `${style.label} – ${biome.toLowerCase()}`, mountain, hills, river, riverZ, crossings, features, trees, solids, height };
+  return { seed, size, theme, roads, biome: `${style.label} – ${biome.toLowerCase()}`, mountain, hills, river, riverZ, crossings, features, trees, solids, forts, ground, height };
 }
 
 export const BODY = 0.3, RAIL_HALF = 2.8;
 // Je na tomto místě voda nebo pevná překážka? (pad = poloměr postavy)
 export function isSolid(world, x, z, pad = BODY) {
   if (world.solids.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad)) return true;
+  if (world.forts?.length && nearWall(world.forts, x, z, pad)) return true;
   if (!world.river) return false;
   const onDeck = world.crossings.some(c => Math.abs(x - c.x) < c.half - pad);
   for (const c of world.crossings) {

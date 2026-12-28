@@ -14,7 +14,7 @@ const HEAVY = ['kanabo', 'odaci', 'tate'];
 // --- kontrola slov pro náhradní režim ---
 const SIDES = { vlevo: /\bz?lev|vlevo|nalevo|zapad/, vpravo: /\bz?prav[^d]|vpravo|napravo|vychod/, uprostred: /prostred|stred/ };
 const sidePoint = (label, where) => { const k = plain(where); return { label, yes: SIDES[k], no: Object.entries(SIDES).filter(([n]) => n !== k).map(x => x[1]) }; };
-const STEM = { bridge: /\bmost/, ford: /\bbrod/, torii: /\bbran|torii/, bush: /\bker|krov/, boulder: /balvan|kamen|skal/, hill: /kopec|kopc|vrch|hreben|pohor|\bhor/ };
+const STEM = { bridge: /\bmost/, ford: /\bbrod/, torii: /\bbran|torii/, bush: /\bker|krov/, boulder: /balvan|kamen|skal/, hill: /kopec|kopc|vrch|hreben|pohor|\bhor/, fort: /tvrz|pevnos|hradb|opevn|plosin/ };
 const KIND = { bamboo: /bambus|\bhaj/, grass: /\btrav|rakos/, hay: /stoh|slam/, ruin: /\bzed|\bzdi|ruin|trosk/ };
 const stem = f => KIND[f.kind] ?? STEM[f.type];
 const anyOf = (...res) => new RegExp(res.map(r => r.source).join('|'));
@@ -187,6 +187,7 @@ export function terrainFacts(w) {
   put(`Kryty na naší straně zleva doprava: ${south.map(label).join(', ')}.`, 'Kolik máme na naší straně míst, za která se dá krýt, a co stojí úplně vlevo?', [{ label: `počet: ${south.length}`, yes: numberRe(south.length) }, { label: `vlevo: ${label(south[0])}`, yes: stem(south[0]) }]);
   const spots = byX(w.features.filter(f => f.type === 'bush'));
   put(`Úkryty v porostu: ${spots.map(f => quote(f)).join(', ')}.`, 'Kolik je na bojišti porostů, ve kterých se dá schovat?', [{ label: `${spots.length}`, yes: numberRe(spots.length) }], 1);
+  for (const f of w.features.filter(q => q.type === 'fort')) put(`${f.kind === 'broken' ? 'Zbořená' : 'Celá'} tvrz stojí ${lateral(f.x)}, ${half(f)}.`, 'Kde na bojišti stojí tvrz a je celá, nebo zbořená?', [sidePoint('strana', lateral(f.x)), { label: half(f), yes: f.z > 0 ? /nas|jih/ : /nepr|sever|jejich|naproti|za/ }, { label: f.kind === 'broken' ? 'zbořená' : 'celá', yes: f.kind === 'broken' ? /zbor|rozb|ruin|trosk|znic/ : /cel[aeo]|neporus|nezbor/ }]);
   const top = w.hills.slice().sort((a, b) => b.h - a.h)[0];
   if (top?.h > 1) { const what = { mesa: 'stolová hora s rovným vrškem', ridge: 'dlouhý hřeben', range: 'táhlé pohoří', dome: 'oblý kopec' }[top.shape]; put(`Nejvyšší místo: ${what}, ${lateral(top.x)}, ${half(top)}.`, 'Kde je nejvyšší místo bojiště a jaký má tvar?', [sidePoint('strana', lateral(top.x)), { label: half(top), yes: top.z > 0 ? /nas|\bu nas|jih|dol/ : /nepr|sever|jejich|naproti|za/ }]); }
   for (const f of [...cross, ...gates]) { // co je hned vedle mostu, brodu nebo brány
