@@ -21,7 +21,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '2.3', SHOUTS = { 3: 3, 5: 4, 10: 5 };
+const SEG = 5, VERSION = '2.4', SHOUTS = { 3: 3, 5: 4, 10: 5 };
 
 // --- začátek bitvy ---
 async function newBattle(size = store.lastMode(), seed = Math.floor(Math.random() * 1e9), from = null) {

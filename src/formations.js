@@ -1,7 +1,7 @@
 // Tvary formací. Místa jsou v násobcích rozestupu vůči vedoucímu: back = za ním, side = vlevo od něj.
 export const SHAPES = {
   column: { name: 'zástup', icon: '⋮', min: 2, info: 'Jeden za druhým. Projde úzkými místy.' },
-  line: { name: 'řada', icon: '⋯', min: 2, info: 'Všichni vedle sebe, všichni útočí naráz.' },
+  line: { name: 'řada', icon: '⋯', min: 2, info: 'Všichni vedle sebe, vedoucí uprostřed. Široké čelo.' },
   wedge: { name: 'klín', icon: '▲', min: 2, info: 'Trojúhelník, čelo udeří první.' },
   arrow: { name: 'šíp', icon: '➤', min: 5, info: 'Krátký klín a za ním zástup záloh. Prorazí střed.' },
   scales: { name: 'rybí šupiny', icon: '◭', min: 4, info: 'Plný trojúhelník. Hustý a odolný útok.' },
@@ -16,7 +16,6 @@ export const SQUADS = [...'ABCDEFGHIJKLMNOPQRSTUVWX'];
 const TINTS = ['#f0d9a0', '#8fd3c4', '#f0a0b6', '#a9c4f5', '#cbe08a', '#e9b06a', '#cfa8ea'];
 export const squadColor = k => TINTS[(k ?? 0) % TINTS.length];
 export const shapeName = f => SHAPES[f.shape]?.name ?? f.shape;
-export const leadsFirst = shape => ['wedge', 'arrow', 'scales'].includes(shape);
 
 // pořadí míst od středu ven: 0, +1, −1, +2, −2…
 const outward = k => k ? (k % 2 ? 1 : -1) * Math.ceil(k / 2) : 0;
@@ -28,7 +27,7 @@ export function slotsFor(shape, n) {
     const row = Math.ceil(k / 2), hand = k % 2 ? 1 : -1;
     let p = { back: k, side: 0 };
     if (!k && shape !== 'custom') p = { back: 0, side: 0 };
-    else if (shape === 'line') p = { back: 0, side: n <= 3 ? -k : outward(k) };
+    else if (shape === 'line') p = { back: 0, side: outward(k) };
     else if (shape === 'wedge') p = { back: row, side: hand * row * 0.9 };
     else if (shape === 'arrow') p = k <= wings * 2 ? { back: row, side: hand * row * 0.95 } : { back: k - wings * 2, side: 0 };
     else if (shape === 'scales') { let r = 0, c = k; while (c > r) { c -= r + 1; r++; } p = { back: r * 0.9, side: r / 2 - c }; }

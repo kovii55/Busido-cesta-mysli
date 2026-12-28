@@ -113,6 +113,12 @@ s nastavitelným odstupem 2–10 m).
 - Zkouška v konzoli prohlížeče bez zásahu do hry: `await busido.zkus('Kiso a Mori do klínu', { before: ['…'] })`.
 - Tvrze (`forts.js`, `fortview.js`): celá a zbořená, výstup po schodech nebo suti, hradba zachytí 45 / 28 % střel zdola, střelba shora +20 %, zblízka se přes hradbu nebojuje. Asi na polovině map, vlastní náhoda (seed + 505), nahradí nejvýš dva balvany. Test `forts.test.mjs`.
 
+## Verze 2.4 – držení formace a útok čelem
+- Srážka (`sim.clash`, `updateClash`): nepřítel do 6,5 m → formace drží tvar a natočí se k němu, první udeří čelo, teprve pak (`open`) se ostatní smějí vzdálit nejvýš 3 m od svého místa a pomáhají proti cíli čela. Po boji se vrátí a příště začíná zase čelo. Platí pro všechny tvary. Výjimky: čelo je zaskočené, padlo, je to střelec, nebo někoho z formace nepřítel zraní dřív.
+- Stojící formace: čelo vyjde nepříteli pár kroků naproti a vrátí se (`sally`).
+- Přesun: formace se do nového směru nejdřív natočí; komu je na místě překážka, plynule se zařadí do stopy vedoucího (`u.tuck` ve `slotPoint`) místo obíhání balvanu. Řada má vedoucího uprostřed.
+- Překážky roztříděné po metrech (`world.cells`), výpočet je asi o čtvrtinu rychlejší. Test `clash.test.mjs`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

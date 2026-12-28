@@ -189,10 +189,17 @@ export function makeWorld(seed = Date.now(), { size = 3 } = {}) {
   return { seed, size, theme, roads, biome: `${style.label} – ${biome.toLowerCase()}`, mountain, hills, river, riverZ, crossings, features, trees, solids, forts, ground, height };
 }
 
+function sortSolids(solids) {
+  const cells = new Map();
+  for (const o of solids) { const R = o.r + 0.6; for (let i = Math.floor(o.x - R); i <= Math.floor(o.x + R); i++) for (let j = Math.floor(o.z - R); j <= Math.floor(o.z + R); j++) { const k = i * 64 + j; cells.has(k) ? cells.get(k).push(o) : cells.set(k, [o]); } }
+  return cells;
+}
 export const BODY = 0.3, RAIL_HALF = 2.8;
 // Je na tomto místě voda nebo pevná překážka? (pad = poloměr postavy)
 export function isSolid(world, x, z, pad = BODY) {
-  if (world.solids.some(o => Math.hypot(o.x - x, o.z - z) < o.r + pad)) return true;
+  // překážky roztříděné po metrech, ať se nemusí pokaždé procházet všechny
+  const near = pad <= 0.6 ? (world.cells ??= sortSolids(world.solids)).get(Math.floor(x) * 64 + Math.floor(z)) : world.solids;
+  if (near) for (const o of near) if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + pad) ** 2) return true;
   if (world.forts?.length && nearWall(world.forts, x, z, pad)) return true;
   if (!world.river) return false;
   const onDeck = world.crossings.some(c => Math.abs(x - c.x) < c.half - pad);
