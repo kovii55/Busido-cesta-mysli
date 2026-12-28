@@ -1627,6 +1627,21 @@ function goTo(sim2, u, p, exact = false) {
     if (exact && walkable(sim2.grid, p.x, p.z) && u.path.length) u.path[u.path.length - 1] = { x: p.x, z: p.z };
   }
 }
+function makeWay(sim2, o2, u, p) {
+  const f = formationIn(sim2, u.squad);
+  if (o2.team !== "ally" || !f?.order.includes(u.id) || f.order.includes(o2.id)) return false;
+  if (o2.aside) return true;
+  if (!o2.waiting || o2.hide || o2.bush || o2.crouch || o2.stun > sim2.t) return false;
+  const others = alive(sim2, "ally").filter((q) => q !== o2), h = Math.atan2(o2.x - p.x, o2.z - p.z), back = (sim2.squads[u.squad]?.muster ?? sim2.muster)?.face ?? u.face;
+  for (const R of [1.6, 2.4]) for (const a of [back + Math.PI, back + 2.5, back - 2.5, back + 1.6, back - 1.6, h]) {
+    const q = { x: o2.x + Math.sin(a) * R, z: o2.z + Math.cos(a) * R };
+    if (walkable(sim2.grid, q.x, q.z) && clearLine(sim2.grid, o2, q) && others.every((m) => dist(m, q) > 1.1 && !(m.goal && dist(m.goal, q) < 1.1))) {
+      o2.aside = { ...q, t: sim2.t + 2 };
+      return true;
+    }
+  }
+  return false;
+}
 function move(sim2, u, dt, mult = 1) {
   if (!u.path.length) return true;
   const p = u.path[0], d = dist(u, p), w = sim2.world, h = w.height;
@@ -1656,9 +1671,12 @@ function move(sim2, u, dt, mult = 1) {
     u.path.shift();
     return !u.path.length;
   }
-  if (u.path.length === 1 && d < 1.2 && !(u.hide && dist(p, u.hide) < 0.05) && alive(sim2, u.team).some((o2) => o2 !== u && !o2.path.length && dist(o2, p) < elbow(sim2, o2, u) * 0.94)) {
-    u.path = [];
-    return true;
+  if (u.path.length === 1 && d < 1.2 && !(u.hide && dist(p, u.hide) < 0.05)) {
+    const there = alive(sim2, u.team).find((o2) => o2 !== u && !o2.path.length && dist(o2, p) < elbow(sim2, o2, u) * 0.94);
+    if (there && !makeWay(sim2, there, u, p)) {
+      u.path = [];
+      return true;
+    }
   }
   const a0 = Math.atan2(p.x - u.x, p.z - u.z);
   u.face = a0;
@@ -2086,6 +2104,20 @@ function runStep(sim2, u, dt) {
     u.waiting = false;
     return;
   }
+  if (u.aside) {
+    if (sim2.t < u.aside.t && dist(u, u.aside) > 0.2) {
+      u.status = "Uhýbá formaci";
+      u.waiting = false;
+      u.goal = null;
+      u.path = [{ x: u.aside.x, z: u.aside.z }];
+      move(sim2, u, dt);
+      strikeInReach(sim2, u);
+      return;
+    }
+    u.aside = null;
+    u.path = [];
+    u.goal = null;
+  }
   react(sim2, u);
   const s = u.queue[u.step];
   if (sally(sim2, u, s, dt)) return;
@@ -2330,7 +2362,7 @@ function runStep(sim2, u, dt) {
         }
       }
       const off = dist(u, g.lead), back = walked >= need ? trailPoint(g.lead, need) : off > need ? { x: g.lead.x + (u.x - g.lead.x) * need / off, z: g.lead.z + (u.z - g.lead.z) * need / off } : u;
-      const p = nearestFree(sim2.grid, back.x + Math.cos(h) * side, back.z - Math.sin(h) * side), d = dist(u, p);
+      const p = back === u ? u : nearestFree(sim2.grid, back.x + Math.cos(h) * side, back.z - Math.sin(h) * side), d = dist(u, p);
       u.waiting = d < 0.8;
       if (d > 0.6) {
         goTo(sim2, u, p);
