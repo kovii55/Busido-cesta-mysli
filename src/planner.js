@@ -257,7 +257,12 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
     const g = { shape: f.shape ?? now?.shape ?? 'column', order, spacing: spacingFrom(f.spacing, now?.spacing), slots: f.slots }, steps = id => plan.units[id]?.steps.filter(bare) ?? [];
     if (!pending(sim, d, order)) {
       const k = home(sim, d, order);
-      for (const id of order) { delete d.units[id]; if (plan.units[id]) plainList(id, plan.units[id].steps); }
+      const first = (plan.units[order[0]]?.steps ?? []).map(s => s.type);
+      for (const id of order) { // členové se kryjí a čekají jen spolu s vedoucím; ostatní jejich kroky by formaci rozházely
+        delete d.units[id]; const u = plan.units[id]; if (!u) continue;
+        const l = plan.solo?.includes(id) || id === order[0] || !first.length ? u.steps : u.steps.filter(s => !['take_cover', 'wait_until', 'hide_in_bush', 'ambush_in_bush'].includes(s.type) || first.includes(s.type));
+        if (l.length) plainList(id, l);
+      }
       quit(sim, d, order, k);
       for (const id of order) if (sq(id) !== k) d.assign[id] = k;
       Object.assign(part(d, k), { formation: g }, plan.units[order[0]] && !plan.solo?.includes(order[0]) ? { command: order[0] } : {});
@@ -282,8 +287,10 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
     const f = formOf(sim, d, id), k = sq(id), lead = f?.order[0], text = l => JSON.stringify(l?.filter(bare).map(sign)), theirs = lead && plan.units[lead]?.steps, solo = plan.solo?.includes(id) || d.cmd === id;
     if (gone.includes(id)) { const l = u.steps.filter(bare); if (d.raw[id]) { d.units[id].push(...l); settle(d, id); } else d.units[id] = l.length ? l : [{ type: 'hold_position' }]; continue; }
     if (!f || (id === lead && (!solo || (!d.cmd && f.order.slice(1).every(o => plan.units[o] && text(plan.units[o].steps) === text(u.steps)))))) { flush(); plainList(id, u.steps.filter(s => !f || bare(s))); if (f) part(d, k).command = id; continue; }
-    if (id !== lead && theirs && (!solo || text(theirs) === text(u.steps))) continue; // jde s ostatními
-    const now = add(id) ? { rest: u.steps.filter(bare) } : fresh(id, u.steps.filter(bare));
+    // co má stejné jako vedoucí, dělá s formací; zbylé (výstřel, kryt, léčka) je jeho vlastní úkol
+    const shared = id !== lead && theirs ? theirs.map(sign) : [], mine = u.steps.filter(s => bare(s) && !shared.includes(sign(s)));
+    if (id !== lead && theirs && (!mine.length || (!solo && !mine.some(s => ['fire_at', 'take_cover', 'hide_in_bush', 'follow_group'].includes(s.type))))) continue;
+    const now = add(id) || shared.length ? { rest: mine } : fresh(id, mine);
     if (now.rest.length) (own[k] ??= {})[id] = now.rest;
   }
   flush();

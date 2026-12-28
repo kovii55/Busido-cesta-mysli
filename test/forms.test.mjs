@@ -40,4 +40,12 @@ for (const [size, text, want] of CASES) {
   const ok = validatePlan({ units: {}, formations: Object.entries(want).map(([shape, who]) => ({ shape, order: who.replace('!', '').split(',').reverse(), spacing: 3.5 })) }, s2.world), gap = formGap(l2.lines, ok, s2, d2);
   if (gap) bad('zbytecna-vytka', text, gap);
 }
+// odkaz na formaci, která už existuje
+const after = (before, text) => { const sim = fresh(10), act = t => { const l = parseOrder(t, sim), p = validatePlan(l, sim.world), d = P.newDraft(); if (l.solo.length) p.solo = l.solo; P.mergePlan(sim, d, p, {}); applyPlan(sim, validatePlan(P.buildPlan(d), sim.world)); }; before.forEach(act); act(text); return { sim, f: SQUADS.map((_, k) => formationIn(sim, k)).filter(Boolean).map(f => f.shape + ':' + f.order.join()).join(' | ') }; };
+const two = ['Takeda, Sanada a Kiso do klínu, Kiso první', 'Mori a Asano za sebou'], both = 'wedge:kiso,takeda,sanada | column:mori,asano', type = (s, id) => s.byId[id].queue.map(q => q.type).join();
+{ const { sim, f } = after(two, 'Klín ať jde k pravé bráně.'); if (f !== both || type(sim, 'kiso') !== 'move_to' || sim.byId.velitel.queue.some(s => s.type === 'move_to')) bad('odkaz', f, type(sim, 'kiso')); }
+{ const { f } = after(two, 'Rozpusťte zástup, klín ať zůstane jak je.'); if (f !== both.split(' | ')[0]) bad('rozpustit', f); }
+{ const { sim, f } = after(two, 'Oddíl C ať jde k levé bráně.'); if (f !== both || type(sim, 'mori') !== 'move_to') bad('oddil-c', f, type(sim, 'mori')); }
+{ const { f } = after(two, 'Uesugi, Nagao a Ikeda udělají klín.'); if (f !== both + ' | wedge:uesugi,nagao,ikeda') bad('druhy-klin', f); }
+{ const { f } = after(['Všichni do kruhu'], 'Všichni do čtverce, vpředu štíty a kopí.'); if (!/^block:sanada,(takeda|uesugi|nagao)/.test(f)) bad('vpredu', f); }
 console.log('Selhání:', fail);

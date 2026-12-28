@@ -3023,7 +3023,8 @@ var SHAPE_WORDS = [
   ["wedge", /\bklin\w*|trojuheln\w*/g]
 ];
 var FILL = /^(at|a|se|si|s|z|ze|do|v|ve|k|na|jako|spolu|spolecne|dohromady|my|vy|oni|ti|nasi|ted|nyni|hned|pak|potom|budou|bude|budu|budeme|pujdou|pujde|pujdu|jdou|jde|jdete|jdeme|jdi|serad\w*|srad\w*|srovn\w*|utvor\w*|udel\w*|vytvor\w*|sestav\w*|postav\w*|stoup\w*|formac\w*|tesn\w*|sirok\w*|vede|vest|povede|povedu|vedu|cele|vpredu|vzadu|konci|posledni\w*|prvni\w*|druh\w{1,2}|tret\w{1,3}|ctvrt\w{1,2}|pat\w{1,2}|sest\w{1,2}|sedm\w{1,2}|osm\w{1,2}|devat\w{1,2}|za|nim|ni|nimi|mnou|hlavni|jeden|dva|tri|ctyri|pet|sest|oddil\w*|skupin\w*|druzstv\w*|[a-l]|\d+|metr\w*|m|rozestup\w*|vsichni|vsem|vsechny|krome|az|mimo|ostatni\w*|zbytek|zbyl\w*|prosim)$/;
-function readForms(t, sim2, living2, squadOf2, spear) {
+var MAKE = /serad|srad|srovn|utvor|udel|vytvor|sestav|postav|zmen|zform|prejd\w* (do|na) /;
+function readForms(t, sim2, living2, squadOf2, spear, refs = []) {
   const out = [], named = /* @__PURE__ */ new Set();
   const people = (s) => {
     const [yes, no = ""] = s.split(/\b(?:krome|az na|mimo)\b/), ids = (p) => living2.filter((id) => stemOf(id).test(p) || id === "velitel" && /\b(ja|me|mne|mnou|budu|pujdu|jdu|povedu|vedu)\b/.test(p));
@@ -3048,6 +3049,10 @@ function readForms(t, sim2, living2, squadOf2, spear) {
     const hits = SHAPE_WORDS.flatMap(([shape, re]) => [...line.matchAll(re)].map((m) => ({ shape, i: m.index, end: m.index + m[0].length }))).sort((a, b) => a.i - b.i).filter((h, k, l) => !k || h.i >= l[k - 1].end);
     let from = 0;
     hits.forEach((h, k) => {
+      if (refs.some((x) => x.shape === h.shape) && !MAKE.test(line) && !/\b(do|v|ve) $/.test(line.slice(0, h.i)) && !/^(do|v|ve) /.test(line.slice(h.i, h.end))) {
+        from = h.end;
+        return;
+      }
       const cut = (s) => s.split(/,|:|\ba\b|\bpak\b|\bpotom\b/), front = cut(line.slice(from, h.i)), back = cut(line.slice(h.end, hits[k + 1]?.i ?? line.length));
       let near = [front.pop()];
       while (front.length && tidyPiece(front.at(-1))) near.unshift(front.pop());
@@ -3077,6 +3082,11 @@ function readForms(t, sim2, living2, squadOf2, spear) {
       const before = people(near.join(" , ")), after = people(rear.join(" , ")), ids = before.length > 1 && !(before.length < living2.length && /\bz[e]?\b/.test(rear[0] ?? "") && after.length) ? before : [.../* @__PURE__ */ new Set([...before, ...after])];
       const text = `${near.join(", ")} ${line.slice(h.i, h.end)}, ${[...early, ...rear].join(", ")}`, all = ids.length > 1 ? ids : living2, f = parseFormation(text, all, all.includes(spear) ? spear : null);
       ids.forEach((id) => named.add(id));
+      const ahead = /\b(?:vpredu|dopredu|v cele|v prvni rade)\b([^.;]*)/.exec(line)?.[1] ?? "", rank2 = (id) => {
+        const x = sim2.byId[id].weapon;
+        return x === "tate" && /stit/.test(ahead) ? 0 : ["jari", "nagae", "naginata"].includes(x) && /kop/.test(ahead) ? 1 : WEAPONS[x].ranged ? 3 : 2;
+      };
+      if (f && !f.explicit && /stit|kop/.test(ahead)) f.order = [...f.order].sort((a, b) => rank2(a) - rank2(b));
       out.push({ shape: h.shape === "arrow" && all.length < 5 ? "wedge" : h.shape, order: f?.order ?? all, who: ids.length > 1 ? ids : null, explicit: !!f?.explicit, spacing: spacingIn(line) });
       from = early.some((p) => p.trim()) ? line.indexOf(early.at(-1), h.end) + early.at(-1).length : h.end;
     });
@@ -3107,8 +3117,13 @@ function parseOrder(text, sim2, only = null) {
   const squads = living2.length > 3 && !only ? splitSquads(t, living2) : void 0;
   const squadOf2 = (id) => squads?.[id] ?? sim2.byId[id].squad;
   let subj = living2.slice(), mentioned = /* @__PURE__ */ new Set();
-  const form = parseFormation(t.replace(PEACE, " "), living2, spear);
-  const lines = only ? [] : readForms(t.replace(PEACE, " "), sim2, living2, squadOf2, spear), forms = lines.some((f) => f.who && f.who.length < living2.length) ? lines : [];
+  let form = parseFormation(t.replace(PEACE, " "), living2, spear);
+  const refs = [...new Set(living2.map((id) => sim2.byId[id].squad))].map((k) => ({ k, f: formationIn(sim2, k) })).filter((x) => x.f).map(({ k, f }) => ({ shape: f.shape, order: f.order, k }));
+  const lines = only ? [] : readForms(t.replace(PEACE, " "), sim2, living2, squadOf2, spear, refs), forms = lines.some((f) => f.who && f.who.length < living2.length) ? lines : [];
+  const shaped = (c, shape) => new RegExp(SHAPE_WORDS.find(([s]) => s === shape)?.[1].source ?? "$^").test(c);
+  const spoken = MAKE.test(t) ? [] : refs.filter((x) => shaped(t, x.shape));
+  if (form && form !== "none" && !form.explicit && !lines.length && spoken.length) form = form.spacing !== void 0 ? { order: null, spacing: form.spacing } : null;
+  if (form?.order && !form.explicit && lines.length === 1) form.order = lines[0].order;
   const quiet = /* @__PURE__ */ new Set(), byName = /* @__PURE__ */ new Set();
   const suspects = [], BUSH2 = /\bker\b|kere|keri|krov|porost|zarost|bambus|\bhaj(e|i|em|ku)?\b|\btrav|rakos/;
   const reported = (c) => BUSH2.test(c) && !/(schovej|schovat|skryj|ukryj|nalic|udelej|priprav|cekej|bodej|bodni|jdi|jdete|bezte|vlez)/.test(c) && /(pozor|nepritel|nekdo|\bje tam|lecka|leck[uy]|ciha|skryv|schovav|schovan|podezr|sedi)/.test(c);
@@ -3154,6 +3169,9 @@ function parseOrder(text, sim2, only = null) {
     else {
       if (/velitel|\bja\b|\bjdu\b|\bpujdu\b/.test(c)) named.push("velitel");
       for (const id of living2) if (id !== "velitel" && stemOf(id).test(c)) named.push(id);
+      if (!lines.length) {
+        for (const x of spoken) if (shaped(c, x.shape)) named.push(...x.order.filter((id) => living2.includes(id)));
+      }
       SQUAD_RE.forEach((re, k) => {
         if (re.test(c)) named.push(...living2.filter((id) => squadOf2(id) === k));
       });
@@ -3259,7 +3277,7 @@ function parseOrder(text, sim2, only = null) {
       push(subj, { type: "aim_and_fire", target: "shooter" });
       did = true;
     }
-    if (/stit|pavez/.test(c)) {
+    if (/stit|pavez/.test(c) && !/vpredu|dopredu|v cele|prvni|vzadu/.test(c)) {
       push(subj, { type: "shield_wall" });
       did = true;
     }
@@ -3301,7 +3319,7 @@ function parseOrder(text, sim2, only = null) {
     suspects,
     forms: forms.length ? forms.map(({ shape, order, spacing }) => ({ shape, order, spacing })) : void 0,
     lines,
-    said: SQUAD_RE.flatMap((re, k) => re.test(t) ? [k] : []),
+    said: [.../* @__PURE__ */ new Set([...SQUAD_RE.flatMap((re, k) => re.test(t) ? [k] : []), ...form === "none" ? refs.filter((x) => (/(?:rozpust|zrus)\w*([^,.;]*)/.exec(t)?.[1] ?? "") && shaped(/(?:rozpust|zrus)\w*([^,.;]*)/.exec(t)[1], x.shape)).map((x) => x.k) : []])],
     // „a potom ještě…“ navazuje, „místo toho“ začíná znovu
     append: /^\W*(a |pak|potom|jeste|nakonec|pote|az )/.test(t) && !/misto toho/.test(t),
     solo: !(form && !forms.length) && byName.size < living2.length ? [...byName].filter((id) => !forms.some((f) => f.order.includes(id))) : []
@@ -3309,7 +3327,7 @@ function parseOrder(text, sim2, only = null) {
 }
 function parseFormation(t, living2, spear) {
   if (/oddil|skupin|druzstv/.test(t) && /rozdel/.test(t)) t = t.replace(/rozdel\w*/g, " ");
-  if (/rozejd|rozdelte|zruste formaci|zrus formaci|rozpust/.test(t)) return "none";
+  if (/rozejd|rozdelte|zrus(te)? (formaci|klin|radu|zastup|kruh|ctverec)|rozpust/.test(t)) return "none";
   const shapeGiven = /za sebou|za sebe|zastup|jeden za druhym/.test(t) ? "column" : /vedle sebe|do rady|v rade|\blini[ei]/.test(t) ? "line" : /rybi|supin/.test(t) ? "scales" : /jerab|pulmesic|\bsevre/.test(t) ? "crane" : /\b(do|v) kruhu|kruhov/.test(t) ? "circle" : /ctverec|ctverc|do bloku/.test(t) ? "block" : /dvojstup|dvojrad|po dvou/.test(t) ? "double" : /do sipu|\bv sipu|sipov/.test(t) ? living2.length >= 5 ? "arrow" : "wedge" : /klin|trojuheln/.test(t) ? "wedge" : null;
   const spacing = /(vetsi|sirsi|delsi) rozestup|dal od sebe|roztahn/.test(t) ? "wider" : /(mensi|uzsi|tesne) rozestup|tesne|blizko u sebe|bliz k sobe|semkn/.test(t) ? "tighter" : void 0;
   const words = shapeGiven || /serad|srovnejte|formac|za mnou|nasledujte|drzte se za|jdete za/.test(t) || living2.some((id) => new RegExp("\\bza " + STEMS[id]).test(t));
@@ -3961,9 +3979,13 @@ function mergePlan(sim2, d, plan, { append = false } = {}) {
     const g = { shape: f.shape ?? now?.shape ?? "column", order, spacing: spacingFrom(f.spacing, now?.spacing), slots: f.slots }, steps = (id) => plan.units[id]?.steps.filter(bare) ?? [];
     if (!pending(sim2, d, order)) {
       const k2 = home(sim2, d, order);
+      const first = (plan.units[order[0]]?.steps ?? []).map((s) => s.type);
       for (const id of order) {
         delete d.units[id];
-        if (plan.units[id]) plainList(id, plan.units[id].steps);
+        const u = plan.units[id];
+        if (!u) continue;
+        const l = plan.solo?.includes(id) || id === order[0] || !first.length ? u.steps : u.steps.filter((s) => !["take_cover", "wait_until", "hide_in_bush", "ambush_in_bush"].includes(s.type) || first.includes(s.type));
+        if (l.length) plainList(id, l);
       }
       quit(sim2, d, order, k2);
       for (const id of order) if (sq(id) !== k2) d.assign[id] = k2;
@@ -4009,8 +4031,9 @@ function mergePlan(sim2, d, plan, { append = false } = {}) {
       if (f) part(d, k).command = id;
       continue;
     }
-    if (id !== lead && theirs && (!solo2 || text(theirs) === text(u.steps))) continue;
-    const now = add(id) ? { rest: u.steps.filter(bare) } : fresh2(id, u.steps.filter(bare));
+    const shared = id !== lead && theirs ? theirs.map(sign) : [], mine = u.steps.filter((s) => bare(s) && !shared.includes(sign(s)));
+    if (id !== lead && theirs && (!mine.length || !solo2 && !mine.some((s) => ["fire_at", "take_cover", "hide_in_bush", "follow_group"].includes(s.type)))) continue;
+    const now = add(id) || shared.length ? { rest: mine } : fresh2(id, mine);
     if (now.rest.length) (own[k] ??= {})[id] = now.rest;
   }
   flush();
@@ -4571,6 +4594,7 @@ function cardHtml(sim2, d, first) {
 var formsOf = (p) => [...p.forms ?? [], ...p.formation?.order ? [p.formation] : [], ...Object.values(p.per ?? {}).map((q) => q.formation).filter((f) => f?.order), ...p.march?.order?.length ? [p.march] : []];
 var sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 function formGap(lines, plan, sim2, d) {
+  repairSets(lines, plan);
   const got = formsOf(plan), now = groups(sim2, d).map((g) => g.formation).filter(Boolean);
   for (const f of lines ?? []) {
     const ok = got.some((g) => g.shape === f.shape && (!f.who || sameSet(g.order, f.who))) || !f.who && [...now, ...Object.values(plan.per ?? {}).map((q) => q.formation).filter(Boolean), plan.formation].some((g) => g?.shape === f.shape);
@@ -4578,7 +4602,35 @@ function formGap(lines, plan, sim2, d) {
   }
   return "";
 }
+var FIGHT = /utoc|utok|napad|znic|zabi|sejm|vrhn|vyraz|bojuj|\bboj|pobij|poraz|dobyj|dobijt|obejd|obejit|obchv|oblic|obklic|sevr|kridl|zleva|zprava|strel|stril|bodn|bodej|lecc|leck|vsichni na ne|do nich|chran|kryj/;
+function trim(plan, text) {
+  if (FIGHT.test(text)) return;
+  for (const u of Object.values(plan.units)) {
+    const l = u.steps.filter((s) => s.type !== "engage");
+    if (l.length) u.steps = l;
+  }
+}
+function repairSets(lines, plan) {
+  const free = [...formsOf(plan)];
+  for (const l of lines ?? []) {
+    if (!l.who) continue;
+    const near = free.filter((f2) => f2.shape === l.shape).map((f2) => [f2, f2.order.filter((id) => l.who.includes(id)).length]).sort((a, b) => b[1] - a[1])[0];
+    if (!near || near[1] * 2 < l.who.length) continue;
+    const f = near[0];
+    free.splice(free.indexOf(f), 1);
+    if (!sameSet(f.order, l.who)) f.order = [...f.order.filter((id) => l.who.includes(id)), ...l.who.filter((id) => !f.order.includes(id))];
+  }
+}
 function fixForms(plan, local, text) {
+  repairSets(local.lines, plan);
+  const all = formsOf(plan);
+  for (const f of plan.forms ?? []) {
+    const l = local.lines?.find((x) => x.who && x.shape === f.shape && sameSet(x.who, f.order));
+    if (l) {
+      for (const o2 of all) if (o2 !== f) o2.order = o2.order.filter((id) => !f.order.includes(id));
+    }
+  }
+  if (plan.forms) plan.forms = plan.forms.filter((f) => f.order.length > 1);
   for (const f of formsOf(plan)) {
     const said = local.lines?.find((l) => l.shape === f.shape && sameSet(l.order, f.order));
     if (said?.explicit) f.order = said.order;
@@ -4608,15 +4660,19 @@ async function understand({ sim: sim2, d, text, only = null, first = true, s = l
   if (s.provider !== "offline") {
     try {
       const soFar = isEmpty(d) ? null : describeAll(sim2, d);
-      let asked = false;
+      let asked = false, last2 = null;
       const res = await callTacticalAI(s, buildPrompt(sim2, text, first ? "initial_team_order" : only ? "commander_only" : "team_order", only, soFar, groups(sim2, d)), (json) => {
         const p = justFor(validatePlan(json, sim2.world), only);
         if (!usable(p) && !local.skip) throw new Error('Plán je prázdný: v "units" chybí kroky nebo mají neznámé "type".');
+        last2 = json;
         const wrong = asked || only ? "" : formGap(local.lines, p, sim2, d);
         if (wrong) {
           asked = true;
           throw new Error(wrong);
         }
+      }).catch((e) => {
+        if (last2 && !/Zrušeno/.test(e.message)) return { json: last2, raw: JSON.stringify(last2), model: s.model, ms: 0, errors: [e.message] };
+        throw e;
       });
       plan = justFor(validatePlan(res.json, sim2.world), only);
       raw = res.raw;
@@ -4642,6 +4698,10 @@ async function understand({ sim: sim2, d, text, only = null, first = true, s = l
     plan.solo = [.../* @__PURE__ */ new Set([...local.solo, ...byAI ? plan.solo ?? [] : []])].filter((id) => !inForm.includes(id));
   }
   if (byAI && !only) fixForms(plan, local, norm(text));
+  if (byAI) {
+    trim(plan, norm(text));
+    note2.push(...local.notes.filter((n) => /^Takové místo/.test(n)));
+  }
   return { plan, local, byAI, note: note2, source, raw, ok: !!usable(plan) || local.skip || local.ask.length > 0 };
 }
 
