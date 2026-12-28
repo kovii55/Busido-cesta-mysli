@@ -1071,7 +1071,9 @@ function runStep(sim, u, dt) {
   };
   if (intercept(sim, u, s, dt)) return;
   const free = s.type === 'hold_position' && !s.point && !s.feature && !u.hide;
-  if ((['move_to', 'retreat_to', 'flank', 'engage'].includes(s.type) || free) && formingUp(sim, u)) {
+  // i na cestu ke krytu nebo do keře se formace nejdřív srovná, jen když je to hned vedle, tak ne
+  const shelter = sim.formUp && ['take_cover', 'hide_in_bush'].includes(s.type) && findFeature(sim, u, s, s.type === 'take_cover' ? 'boulder' : 'bush');
+  if ((['move_to', 'retreat_to', 'flank', 'engage'].includes(s.type) || free || (shelter && dist(u, shelter) > 5)) && formingUp(sim, u)) {
     u.status = 'Jde naproti – řadí formaci'; u.waiting = false; u.stepT = 0;
     goTo(sim, u, sim.muster, true); move(sim, u, dt); strikeInReach(sim, u); return;
   }
@@ -1106,7 +1108,7 @@ function runStep(sim, u, dt) {
         const mates = followersOf(sim, u);
         if (arrived && mates.length) {
           const hidden = o => s.type === 'take_cover' ? o.hide && o.waiting : o.inBush;
-          if (u.stepT < 10 && !mates.every(hidden)) { u.waiting = true; return; }
+          if (sim.t - (s.here ??= sim.t) < 10 && !mates.every(hidden)) { u.waiting = true; return; }
           if (u.queue[u.step + 1]) sim.formUp = sim.t + 6;
         }
       }
@@ -1170,7 +1172,10 @@ function runStep(sim, u, dt) {
       // když ti vpředu bojují poblíž, přidá se
       const foe = sim.byId[g.lead.lockId ?? g.lead.foe];
       if (!s.peace && foe?.hp > 0 && dist(foe, g.lead) < 5 && dist(foe, u) < 8 && canSee(sim, u, foe)) { u.waiting = false; attack(sim, u, foe, dt); return; }
-      const h = g.lead.course ?? g.lead.face, back = trailPoint(g.lead, g.depth + s.gap), side = s.side ?? 0;
+      const need = g.depth + s.gap, h = g.lead.course ?? g.lead.face, side = s.side ?? 0;
+      // stopa je ještě krátká (oddíl teprve vyráží): počká, až ho předejdou, nebo dojde rovnou k nim; dozadu necouvá
+      let walked = 0; { let a = g.lead; for (let i = (g.lead.trail?.length ?? 0) - 1; i >= 0 && walked < need; i--) { walked += dist(a, g.lead.trail[i]); a = g.lead.trail[i]; } }
+      const off = dist(u, g.lead), back = walked >= need ? trailPoint(g.lead, need) : off > need ? { x: g.lead.x + (u.x - g.lead.x) * need / off, z: g.lead.z + (u.z - g.lead.z) * need / off } : u;
       const p = nearestFree(sim.grid, back.x + Math.cos(h) * side, back.z - Math.sin(h) * side), d = dist(u, p);
       u.waiting = d < 0.8;
       if (d > 0.6) { goTo(sim, u, p); move(sim, u, dt, d > 2.5 ? 1.2 : 0.95); }
@@ -1225,7 +1230,8 @@ function runStep(sim, u, dt) {
       }
       // vedoucí se kryje nebo leží v keři: formace udělá totéž u stejného místa
       const still = !leadStep || ['take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until'].includes(leadStep.type);
-      const rock = still && lead.hide && rockFor(sim, u, sim.world.features.find(f => f.id === lead.hide.id));
+      // (dokud tam vedoucí sám nedojde, jdou všichni dál ve formaci za ním)
+      const rock = still && lead.hide && dist(lead, lead.hide) < 1.6 && rockFor(sim, u, sim.world.features.find(f => f.id === lead.hide.id));
       if (rock) {
         updateCover(sim, u, rock); keepCover(sim, u, dt);
         u.waiting = dist(u, u.hide) < 0.5; u.status = `V krytu s: ${lead.name}`;
@@ -1233,7 +1239,7 @@ function runStep(sim, u, dt) {
         return;
       }
       u.hide = null;
-      const bush = still && lead.bush && sim.world.features.find(f => f.id === lead.bush);
+      const thicket = still && lead.bush && sim.world.features.find(f => f.id === lead.bush), bush = thicket && dist(lead, thicket) < thicket.radius + 0.6 ? thicket : null;
       if (bush) {
         const off = rankOf(sim, u, s.leader) ? 0.7 : -0.7, own = bushSpot(sim, u, bush), q = sim.size > 3 ? nearestFree(sim.grid, own.x, own.z) : nearestFree(sim.grid, bush.x + off, bush.z);
         u.status = `V keři s: ${lead.name}`; u.waiting = dist(u, q) < 0.5; u.crouch = u.waiting;

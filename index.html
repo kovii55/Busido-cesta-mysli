@@ -2116,7 +2116,8 @@ function runStep(sim2, u, dt) {
   };
   if (intercept(sim2, u, s, dt)) return;
   const free = s.type === "hold_position" && !s.point && !s.feature && !u.hide;
-  if ((["move_to", "retreat_to", "flank", "engage"].includes(s.type) || free) && formingUp(sim2, u)) {
+  const shelter = sim2.formUp && ["take_cover", "hide_in_bush"].includes(s.type) && findFeature(sim2, u, s, s.type === "take_cover" ? "boulder" : "bush");
+  if ((["move_to", "retreat_to", "flank", "engage"].includes(s.type) || free || shelter && dist(u, shelter) > 5) && formingUp(sim2, u)) {
     u.status = "Jde naproti – řadí formaci";
     u.waiting = false;
     u.stepT = 0;
@@ -2187,7 +2188,7 @@ function runStep(sim2, u, dt) {
         const mates = followersOf(sim2, u);
         if (arrived && mates.length) {
           const hidden = (o2) => s.type === "take_cover" ? o2.hide && o2.waiting : o2.inBush;
-          if (u.stepT < 10 && !mates.every(hidden)) {
+          if (sim2.t - (s.here ??= sim2.t) < 10 && !mates.every(hidden)) {
             u.waiting = true;
             return;
           }
@@ -2319,7 +2320,16 @@ function runStep(sim2, u, dt) {
         attack(sim2, u, foe, dt);
         return;
       }
-      const h = g.lead.course ?? g.lead.face, back = trailPoint(g.lead, g.depth + s.gap), side = s.side ?? 0;
+      const need = g.depth + s.gap, h = g.lead.course ?? g.lead.face, side = s.side ?? 0;
+      let walked = 0;
+      {
+        let a = g.lead;
+        for (let i = (g.lead.trail?.length ?? 0) - 1; i >= 0 && walked < need; i--) {
+          walked += dist(a, g.lead.trail[i]);
+          a = g.lead.trail[i];
+        }
+      }
+      const off = dist(u, g.lead), back = walked >= need ? trailPoint(g.lead, need) : off > need ? { x: g.lead.x + (u.x - g.lead.x) * need / off, z: g.lead.z + (u.z - g.lead.z) * need / off } : u;
       const p = nearestFree(sim2.grid, back.x + Math.cos(h) * side, back.z - Math.sin(h) * side), d = dist(u, p);
       u.waiting = d < 0.8;
       if (d > 0.6) {
@@ -2404,7 +2414,7 @@ function runStep(sim2, u, dt) {
         }
       }
       const still = !leadStep || ["take_cover", "hide_in_bush", "ambush_in_bush", "hold_position", "wait_until"].includes(leadStep.type);
-      const rock2 = still && lead.hide && rockFor(sim2, u, sim2.world.features.find((f) => f.id === lead.hide.id));
+      const rock2 = still && lead.hide && dist(lead, lead.hide) < 1.6 && rockFor(sim2, u, sim2.world.features.find((f) => f.id === lead.hide.id));
       if (rock2) {
         updateCover(sim2, u, rock2);
         keepCover(sim2, u, dt);
@@ -2414,7 +2424,7 @@ function runStep(sim2, u, dt) {
         return;
       }
       u.hide = null;
-      const bush = still && lead.bush && sim2.world.features.find((f) => f.id === lead.bush);
+      const thicket = still && lead.bush && sim2.world.features.find((f) => f.id === lead.bush), bush = thicket && dist(lead, thicket) < thicket.radius + 0.6 ? thicket : null;
       if (bush) {
         const off = rankOf(sim2, u, s.leader) ? 0.7 : -0.7, own = bushSpot(sim2, u, bush), q = sim2.size > 3 ? nearestFree(sim2.grid, own.x, own.z) : nearestFree(sim2.grid, bush.x + off, bush.z);
         u.status = `V keři s: ${lead.name}`;
@@ -8569,7 +8579,7 @@ var gen = 0;
 var tale = null;
 var forgo = false;
 var SEG = 5;
-var VERSION = "2.4";
+var VERSION = "2.5";
 var SHOUTS = { 3: 3, 5: 4, 10: 5 };
 async function newBattle(size2 = lastMode(), seed2 = Math.floor(Math.random() * 1e9), from = null) {
   cancelAI();
