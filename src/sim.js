@@ -1021,10 +1021,11 @@ function sally(sim, u, s, dt) {
   if (e?.hp > 0) {
     const men = sim.formation.order.map(id => sim.byId[id]).filter(m => m.hp > 0), post = c.post ??= u.post ?? { x: u.x, z: u.z }, reach = s ? 2.5 : 4.5;
     u.post = null;
-    if (dist(e, post) < reach + WEAPONS[u.weapon].range && men.some(m => dist(m, e) < 5)) { u.waiting = false; u.crouch = false; u.status = `Vede útok na: ${e.name}`; attack(sim, u, e, dt); return true; }
+    if (dist(e, post) < reach + WEAPONS[u.weapon].range && men.some(m => dist(m, e) < 5)) { u.waiting = false; u.crouch = false; u.status = `Vede útok na: ${e.name}`; u.foe = e.id; attack(sim, u, e, dt); return true; }
     return false;
   }
   if (!c && u.post) {
+    u.foe = null;
     if (dist(u, u.post) < 0.6) { u.post = null; u.path = []; u.goal = null; return false; }
     u.status = 'Vrací se na místo'; u.waiting = false; if (!u.path.length) u.goal = null; goTo(sim, u, u.post, true); move(sim, u, dt, 0.8);
     if (!u.path.length) u.post = null;
@@ -1041,9 +1042,9 @@ function defend(sim, u, s, dt) {
     if (!near || u.path.length || !(sim.t - (u.cutT ?? -9) < 1.5 || (s?.type === 'ambush_in_bush' && dist(u, near) < reach + 1.5))) return false;
     u.guard = { x: u.x, z: u.z };
   }
-  if (near && dist(u, u.guard) < 4) { u.waiting = false; u.crouch = false; u.status = `Brání se: ${near.name}`; attack(sim, u, near, dt); return true; }
+  if (near && dist(u, u.guard) < 4) { u.waiting = false; u.crouch = false; u.status = `Brání se: ${near.name}`; u.foe = near.id; attack(sim, u, near, dt); return true; }
   if (dist(u, u.guard) > 0.6 && !(u.guard.back > 5)) { u.guard.back = (u.guard.back ?? 0) + dt; u.waiting = false; u.status = 'Vrací se na místo'; if (!u.path.length) u.goal = null; goTo(sim, u, u.guard, true); move(sim, u, dt); return true; }
-  u.guard = null; u.path = []; u.goal = null;
+  u.guard = null; u.foe = null; u.path = []; u.goal = null;
   return false;
 }
 
@@ -1217,7 +1218,7 @@ function runStep(sim, u, dt) {
       u.crouch = false; g.lead.followed = sim.t;
       u.status = label ?? `Jde za: ${s.who.unit ? g.lead.name : 'oddíl ' + SQUADS[s.who.squad]} (${s.gap} m)`;
       // když ti vpředu bojují poblíž, přidá se
-      const foe = sim.byId[g.lead.lockId ?? g.lead.foe];
+      const fray = s.who.unit ? null : sim.squads[s.who.squad]?.clash, foe = sim.byId[g.lead.foe ?? g.lead.lockId ?? (fray?.open ? fray.foe : null)];
       if (!s.peace && foe?.hp > 0 && dist(foe, g.lead) < 5 && dist(foe, u) < 8 && canSee(sim, u, foe)) { u.waiting = false; attack(sim, u, foe, dt); return; }
       const need = g.depth + s.gap, h = g.lead.course ?? g.lead.face, side = s.side ?? 0;
       // stopa je ještě krátká (oddíl teprve vyráží): počká, až ho předejdou, nebo dojde rovnou k nim; dozadu necouvá

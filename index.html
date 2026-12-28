@@ -2045,12 +2045,14 @@ function sally(sim2, u, s, dt) {
       u.waiting = false;
       u.crouch = false;
       u.status = `Vede útok na: ${e.name}`;
+      u.foe = e.id;
       attack(sim2, u, e, dt);
       return true;
     }
     return false;
   }
   if (!c && u.post) {
+    u.foe = null;
     if (dist(u, u.post) < 0.6) {
       u.post = null;
       u.path = [];
@@ -2081,6 +2083,7 @@ function defend(sim2, u, s, dt) {
     u.waiting = false;
     u.crouch = false;
     u.status = `Brání se: ${near.name}`;
+    u.foe = near.id;
     attack(sim2, u, near, dt);
     return true;
   }
@@ -2094,6 +2097,7 @@ function defend(sim2, u, s, dt) {
     return true;
   }
   u.guard = null;
+  u.foe = null;
   u.path = [];
   u.goal = null;
   return false;
@@ -2401,7 +2405,7 @@ function runStep(sim2, u, dt) {
       u.crouch = false;
       g.lead.followed = sim2.t;
       u.status = label ?? `Jde za: ${s.who.unit ? g.lead.name : "oddíl " + SQUADS[s.who.squad]} (${s.gap} m)`;
-      const foe = sim2.byId[g.lead.lockId ?? g.lead.foe];
+      const fray = s.who.unit ? null : sim2.squads[s.who.squad]?.clash, foe = sim2.byId[g.lead.foe ?? g.lead.lockId ?? (fray?.open ? fray.foe : null)];
       if (!s.peace && foe?.hp > 0 && dist(foe, g.lead) < 5 && dist(foe, u) < 8 && canSee(sim2, u, foe)) {
         u.waiting = false;
         attack(sim2, u, foe, dt);
