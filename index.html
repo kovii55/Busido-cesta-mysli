@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-o+d0qNvCCz1+wD6ggtfsm1wbnDSUa4Wy79Cd4AIM8hE=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-73ldHg8sPxaY6i4pXfOn2J6vJU2v658CrX1fdHul3VE=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -15903,13 +15903,14 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
     const other = p.pen === "other" && !party2.canTake() ? `<p>${n} vybírá bitvu: ${describe2(p.cond)}…</p>` : "";
     return o2.busy ? `<p class="small">${n} je teď v bitvě. Až se vrátí do menu, můžete se domluvit.</p>` : other || `<button class="seal" data-pp="take">Vybrat bitvu</button><p class="small">Kdo začne první, ten vybírá podmínky. Druhý je přijme, nebo odmítne.</p>`;
   }
+  const nameless = () => store.card().jmeno ? "" : '<p class="small">Ostatní tě uvidí jen jako „Velitel“.</p><button class="shout" data-go="editor">✏️ Nastavit si jméno</button>';
   const codeBox = (p) => p.code ? `<p class="code">${p.code}</p><div class="chips mids"><button data-pp="copy">📋 Zkopírovat pozvánku</button></div><p class="small" id="copied"></p>` : "";
   function friendRows(l, full = false) {
     return l.map((f) => `<div class="friend"><div><b>${esc2(f.name)}</b><small>${store.rankName(f.points)} · ${f.points} · ${STATE[f.state]}</small></div>${f.state !== "pryc" && home2() ? social.state.invited?.uid === f.uid && !social.state.invited.no ? "<button disabled>Pozváno</button>" : `<button data-call="${f.uid}">Pozvat</button>` : ""}${full ? `<button data-del="${f.uid}" title="Odebrat z přátel">${sure2 === f.uid ? "Opravdu?" : "✕"}</button>` : ""}</div>`).join("");
   }
   function partyPage() {
     const p = party2.state, news2 = party2.note || say, top = news2 ? `<p class="hint">${esc2(news2)}</p>` : "";
-    if (!p) return `${top}<button class="seal" data-pp="create">Založit party</button><p class="small">Dostaneš kód, který pošleš kamarádovi, nebo pozveš někoho z přátel.</p>
+    if (!p) return `${top}<button class="seal" data-pp="create">Založit party</button><p class="small">Dostaneš kód, který pošleš kamarádovi, nebo pozveš někoho z přátel.</p>${nameless()}
       <h3>Mám kód</h3><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-pp="join">Připojit se</button></div>
       <h3>Přátelé</h3>${signed() ? friendRows(social.friends().filter((f) => f.state !== "pryc").slice(0, 6)) || '<p class="small">Nikdo z přátel teď není ve hře.</p>' : ""}<button class="shout" data-go="friends">👥 Přátelé a žebříček</button>
       <h3>Náhodný soupeř</h3>${chips("qsize", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], quick.size)}${chips("qeven", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], quick.even ? 1 : "")}<button class="shout" data-pp="random">Najít soupeře</button><p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
@@ -15930,7 +15931,7 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
     }
     if (!s.on) return tabs + top + (s.error ? '<button class="shout" data-pp="retry">Zkusit znovu</button>' : out);
     const asks = social.asks(), sent = social.sent(), l = social.friends();
-    return `${tabs}${top}<p>Tvůj kód hráče: <b class="tag">${showTag(s.tag) || "…"}</b> <button data-pp="copyTag" class="tiny">📋</button></p><p class="small" id="copied"></p>
+    return `${tabs}${top}<p>Tvůj kód hráče: <b class="tag">${showTag(s.tag) || "…"}</b> <button data-pp="copyTag" class="tiny">📋</button></p><p class="small" id="copied"></p>${nameless()}
       <div class="chips"><input id="tag" maxlength="12" placeholder="#KÓD HRÁČE" autocomplete="off" autocapitalize="characters"><button data-pp="add" ${busy2 ? "disabled" : ""}>Přidat</button></div>
       ${asks.length ? `<h3>Žádosti</h3>${asks.map((f) => `<div class="friend"><div><b>${esc2(f.name)}</b><small>${showTag(f.tag)}</small></div><button data-yes="${f.uid}">Přijmout</button><button data-del="${f.uid}" data-now="1">✕</button></div>`).join("")}` : ""}
       <h3>Přátelé${l.length ? ` (${l.length})` : ""}</h3>${friendRows(l, true) || '<p class="small">Zatím nikdo. Vyměňte si s kamarádem kódy hráče.</p>'}

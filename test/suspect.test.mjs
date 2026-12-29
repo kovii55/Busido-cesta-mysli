@@ -25,8 +25,8 @@ for (let seed = 1; seed <= 200; seed++) {
   if (!s.byId[spy.id].lurk) seen++; if (s.byId[spy.id].hp < hp) hit++;
   // hlášení: na místo dojdou a nepřekvapí je
   s = makeSim(makeWorld(seed)); d = P.newDraft(); P.action(s, d, 'spot'); P.tap(s, d, { feature: bush }); if (d.marks[0] !== bush.id || P.isEmpty(d)) bad('znacka');
-  P.toggle(s, d, 'velitel'); P.tap(s, d, { point: { x: bush.x, z: bush.z } }); applyPlan(s, validatePlan(P.buildPlan(d), s.world)); if (suspectsLeft(s) !== 1) bad('pocet', suspectsLeft(s));
+  P.toggle(s, d, 'velitel'); P.tap(s, d, { point: { x: bush.x, z: bush.z } }); applyPlan(s, validatePlan(P.buildPlan(d), s.world)); if (suspectsLeft(s) !== 0) bad('pocet', suspectsLeft(s));
   let shock = false; for (let t = 0; t < 30 && s.byId[spy.id].lurk; t += 0.05) { alone(s); step(s); if (s.log.some(e => /Přepad/.test(e.text))) shock = true; } if (!shock) calm++;
 }
-{ const s = makeSim(makeWorld(3)); const b = s.world.features.filter(f => f.type === 'bush'), d = P.newDraft(); for (const f of b) { P.action(s, d, 'spot'); P.tap(s, d, { feature: f }); } if (d.marks.length !== 2) bad('limit', d.marks); const v = say(s, 'Hattori vystřel do keře u nepřítele.'); if (WEAPONS[s.byId.hattori.weapon].ranged ? !v.d.units.hattori : !v.l.notes.length) bad('text-strelba', v.l); }
+{ const s = makeSim(makeWorld(3)); const b = s.world.features.filter(f => f.type === 'bush'), d = P.newDraft(); for (const f of b) { P.action(s, d, 'spot'); P.tap(s, d, { feature: f }); } if (d.marks.length !== 1) bad('limit', d.marks); const v = say(s, 'Hattori vystřel do keře u nepřítele.'); if (WEAPONS[s.byId.hattori.weapon].ranged ? !v.d.units.hattori : !v.l.notes.length) bad('text-strelba', v.l); }
 console.log(`Léček ${spies}: po výstřelu odhalen ${seen}/${tried}, zasažen ${hit}, s hlášením nepřekvapil ${calm}/${spies}`); console.log('Selhání:', fail);

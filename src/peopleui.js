@@ -35,13 +35,14 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
     const other = p.pen === 'other' && !party.canTake() ? `<p>${n} vybírá bitvu: ${describe(p.cond)}…</p>` : '';
     return o.busy ? `<p class="small">${n} je teď v bitvě. Až se vrátí do menu, můžete se domluvit.</p>` : other || `<button class="seal" data-pp="take">Vybrat bitvu</button><p class="small">Kdo začne první, ten vybírá podmínky. Druhý je přijme, nebo odmítne.</p>`;
   }
+  const nameless = () => store.card().jmeno ? '' : '<p class="small">Ostatní tě uvidí jen jako „Velitel“.</p><button class="shout" data-go="editor">✏️ Nastavit si jméno</button>';
   const codeBox = p => p.code ? `<p class="code">${p.code}</p><div class="chips mids"><button data-pp="copy">📋 Zkopírovat pozvánku</button></div><p class="small" id="copied"></p>` : '';
   function friendRows(l, full = false) {
     return l.map(f => `<div class="friend"><div><b>${esc(f.name)}</b><small>${store.rankName(f.points)} · ${f.points} · ${STATE[f.state]}</small></div>${f.state !== 'pryc' && home() ? social.state.invited?.uid === f.uid && !social.state.invited.no ? '<button disabled>Pozváno</button>' : `<button data-call="${f.uid}">Pozvat</button>` : ''}${full ? `<button data-del="${f.uid}" title="Odebrat z přátel">${sure === f.uid ? 'Opravdu?' : '✕'}</button>` : ''}</div>`).join('');
   }
   function partyPage() {
     const p = party.state, news = party.note || say, top = news ? `<p class="hint">${esc(news)}</p>` : '';
-    if (!p) return `${top}<button class="seal" data-pp="create">Založit party</button><p class="small">Dostaneš kód, který pošleš kamarádovi, nebo pozveš někoho z přátel.</p>
+    if (!p) return `${top}<button class="seal" data-pp="create">Založit party</button><p class="small">Dostaneš kód, který pošleš kamarádovi, nebo pozveš někoho z přátel.</p>${nameless()}
       <h3>Mám kód</h3><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-pp="join">Připojit se</button></div>
       <h3>Přátelé</h3>${signed() ? friendRows(social.friends().filter(f => f.state !== 'pryc').slice(0, 6)) || '<p class="small">Nikdo z přátel teď není ve hře.</p>' : ''}<button class="shout" data-go="friends">👥 Přátelé a žebříček</button>
       <h3>Náhodný soupeř</h3>${chips('qsize', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10']], quick.size)}${chips('qeven', [[1, '⚖️ Souměrná mapa'], ['', '🏞 Různorodá mapa']], quick.even ? 1 : '')}<button class="shout" data-pp="random">Najít soupeře</button><p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
@@ -59,7 +60,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
     if (tab === 'zebricek') { const l = social.ranking(); return `${tabs}${top}<table class="rank">${l.map((f, i) => `<tr class="${f.me ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] ?? i + 1 + '.'}</td><td><b>${esc(f.name)}</b><br><small>${store.rankName(f.points)}</small></td><td><b>${f.points}</b><br><small>cti</small></td><td>${f.wins}/${f.battles}<br><small>výhry</small></td></tr>`).join('')}</table>${l.length < 2 ? s.on ? '<p class="small">Až přidáš přátele, uvidíš tu, kdo je výš.</p>' : out : '<p class="small">Řadí se podle bodů cti.</p>'}`; }
     if (!s.on) return tabs + top + (s.error ? '<button class="shout" data-pp="retry">Zkusit znovu</button>' : out);
     const asks = social.asks(), sent = social.sent(), l = social.friends();
-    return `${tabs}${top}<p>Tvůj kód hráče: <b class="tag">${showTag(s.tag) || '…'}</b> <button data-pp="copyTag" class="tiny">📋</button></p><p class="small" id="copied"></p>
+    return `${tabs}${top}<p>Tvůj kód hráče: <b class="tag">${showTag(s.tag) || '…'}</b> <button data-pp="copyTag" class="tiny">📋</button></p><p class="small" id="copied"></p>${nameless()}
       <div class="chips"><input id="tag" maxlength="12" placeholder="#KÓD HRÁČE" autocomplete="off" autocapitalize="characters"><button data-pp="add" ${busy ? 'disabled' : ''}>Přidat</button></div>
       ${asks.length ? `<h3>Žádosti</h3>${asks.map(f => `<div class="friend"><div><b>${esc(f.name)}</b><small>${showTag(f.tag)}</small></div><button data-yes="${f.uid}">Přijmout</button><button data-del="${f.uid}" data-now="1">✕</button></div>`).join('')}` : ''}
       <h3>Přátelé${l.length ? ` (${l.length})` : ''}</h3>${friendRows(l, true) || '<p class="small">Zatím nikdo. Vyměňte si s kamarádem kódy hráče.</p>'}
