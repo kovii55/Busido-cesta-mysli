@@ -61,7 +61,7 @@ E: ${EVENTS.join(', ')}
 - "braň / drž místo" = move_to feature, potom hold_position. "přes most/brod" = move_to s "cross":true.
 REAKCE {"when":{"event":E,"value":číslo},"do":KROK} – jednorázová odpověď na událost, potom se bojovník vrátí k plánu. Příklad: "když vystřelí, zvedni štít" = {"when":{"event":"enemy_fires"},"do":{"type":"shield_wall"}}.
 FORMACE
-- TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== 'custom').map(([k, v]) => `${k} = ${v.name} (aspoň ${v.min}; ${v.info})`).join(' ')} wedge = i "trojúhelník". řada = line, zástup = column.
+- TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== 'custom').map(([k, v]) => `${k} = ${v.name} (${v.info})`).join(' ')} wedge = i "trojúhelník". řada = line, zástup = column.
 - "formations" = jen formace, které mají tímhle rozkazem VZNIKNOUT nebo změnit tvar či sestavu. Každá skupina, které hráč dá tvar, je samostatná položka seznamu, může jich být víc najednou.
 - Do "order" dej přesně ty, které hráč do té formace určil: nikoho nepřidávej a nikoho nevynech. "ostatní" = všichni živí, kteří v rozkazu ještě nemají jiný úkol. Neurčí-li nikoho, patří do ní všichni, kterých se věta týká.
 - Tvar vezmi doslova z rozkazu, žádný jiný nevymýšlej. Neřekne-li hráč tvar, formaci netvoř.

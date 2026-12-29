@@ -1,15 +1,15 @@
 // Tvary formací. Místa jsou v násobcích rozestupu vůči vedoucímu: back = za ním, side = vlevo od něj.
 export const SHAPES = {
-  column: { name: 'zástup', icon: '⋮', min: 2, info: 'Jeden za druhým. Projde úzkými místy.' },
-  line: { name: 'řada', icon: '⋯', min: 2, info: 'Všichni vedle sebe, vedoucí uprostřed. Široké čelo.' },
-  wedge: { name: 'klín', icon: '▲', min: 2, info: 'Trojúhelník, čelo udeří první.' },
-  arrow: { name: 'šíp', icon: '➤', min: 5, info: 'Krátký klín a za ním zástup záloh. Prorazí střed.' },
-  scales: { name: 'rybí šupiny', icon: '◭', min: 4, info: 'Plný trojúhelník. Hustý a odolný útok.' },
-  crane: { name: 'jeřábí křídla', icon: '⋎', min: 4, info: 'Křídla jdou napřed a nepřítele sevřou.' },
-  circle: { name: 'kruh', icon: '◯', min: 4, info: 'Obrana na všechny strany proti přepadu.' },
-  block: { name: 'čtverec', icon: '▦', min: 4, info: 'Řady za sebou: vpředu štíty a kopí, vzadu střelci.' },
-  double: { name: 'dvojstup', icon: '⁞⁞', min: 4, info: 'Dva zástupy vedle sebe. Rychlý přesun.' },
-  custom: { name: 'vlastní', icon: '✎', min: 2, info: 'Tvar, který sis poskládal v okně formace.' },
+  column: { name: 'zástup', icon: '⋮', info: 'Jeden za druhým. Projde úzkými místy.' },
+  line: { name: 'řada', icon: '⋯', info: 'Všichni vedle sebe, vedoucí uprostřed. Široké čelo.' },
+  wedge: { name: 'klín', icon: '▲', info: 'Trojúhelník, čelo udeří první.' },
+  arrow: { name: 'šíp', icon: '➤', info: 'Krátký klín a za ním zástup záloh. Prorazí střed.' },
+  scales: { name: 'rybí šupiny', icon: '◭', info: 'Plný trojúhelník. Hustý a odolný útok.' },
+  crane: { name: 'jeřábí křídla', icon: '⋎', info: 'Křídla jdou napřed a nepřítele sevřou.' },
+  circle: { name: 'kruh', icon: '◯', info: 'Obrana na všechny strany proti přepadu.' },
+  block: { name: 'čtverec', icon: '▦', info: 'Řady za sebou: vpředu štíty a kopí, vzadu střelci.' },
+  double: { name: 'dvojstup', icon: '⁞⁞', info: 'Dva zástupy vedle sebe. Rychlý přesun.' },
+  custom: { name: 'vlastní', icon: '✎', info: 'Tvar, který sis poskládal v okně formace.' },
 };
 // Oddílů je vždycky dost: každá formace má svůj a ostatní zůstávají volné
 export const SQUADS = [...'ABCDEFGHIJKLMNOPQRSTUVWX'];
@@ -40,12 +40,39 @@ export function slotsFor(shape, n) {
   return out;
 }
 
-// Místa pro konkrétní pořadí; vlastní tvar je uložený podle jmen
+// Kolik míst má celý tvar, když v něm stojí n lidí. Míň lidí obsadí přední místa a zbytek zůstane volný.
+export function fullSize(shape, n) {
+  const odd = k => k + (k + 1) % 2;
+  if (shape === 'column') return Math.max(4, n);
+  if (['line', 'wedge', 'crane'].includes(shape)) return odd(Math.max(5, n));
+  if (shape === 'scales') return n <= 6 ? 6 : Math.max(10, n);
+  if (shape === 'block') { const k = Math.max(4, n), cols = Math.ceil(Math.sqrt(k)); return cols * Math.ceil(k / cols); }
+  if (shape === 'double') { const k = Math.max(6, n); return k + k % 2; }
+  if (shape === 'arrow') return Math.max(5, n);
+  if (shape === 'circle') return n < 4 ? 6 : n;
+  return n;
+}
+// Všechna místa tvaru v pořadí, v jakém se obsazují (kruh v malé sestavě odpředu do stran)
+export function places(shape, cap, n = cap) {
+  const all = slotsFor(shape, cap);
+  return shape === 'circle' && n < 4 ? all.map((_, k) => all[(outward(k) + cap) % cap]) : all;
+}
+
+// Místa pro konkrétní pořadí vůči vedoucímu. f.slots = kdo si v okně formace vybral jiné místo:
+// { jméno: { slot } } volné místo tvaru, { jméno: { back, side } } vlastní místo, $ = { shape, cap, few } původní tvar
 export function layout(f, order = f.order) {
-  const base = slotsFor(f.shape === 'custom' ? 'wedge' : f.shape, order.length);
-  if (f.shape !== 'custom' || !f.slots) return base;
-  const o = f.slots[order[0]] ?? { back: 0, side: 0 };
-  return order.map((id, i) => f.slots[id] ? { back: f.slots[id].back - o.back, side: f.slots[id].side - o.side } : base[i]);
+  const n = order.length, own = f.slots, m = own?.$, shape = m?.shape ?? (f.shape === 'custom' ? 'wedge' : f.shape);
+  if (!own) return places(shape, fullSize(shape, n), n).slice(0, n);
+  const cap = Math.max(m?.cap ?? 0, m ? n : fullSize(shape, n)), base = places(shape, cap, m?.few ? 3 : cap), taken = new Set(order.map(id => own[id]?.slot).filter(k => k !== undefined));
+  let next = 0;
+  const at = order.map(id => {
+    const p = own[id];
+    if (p && p.slot === undefined) return p;
+    let k = p?.slot;
+    if (k === undefined) { while (taken.has(next)) next++; taken.add(k = next); }
+    return base[k] ?? { back: k, side: 0 };
+  });
+  return at.map(p => ({ back: p.back - at[0].back, side: p.side - at[0].side, ...(p.face !== undefined && f.shape !== 'custom' ? { face: p.face } : {}) }));
 }
 
 // Ovál kolem skupiny (vždy obsáhne všechny): střed, osy, natočení

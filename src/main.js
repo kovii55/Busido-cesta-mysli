@@ -23,7 +23,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '2.9', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
+const SEG = 5, VERSION = '3.0', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
 let duel = null; // spojení se soupeřem: { link, size, mine, theirs, peerT, until }
 
 // --- začátek bitvy ---
@@ -518,6 +518,7 @@ const root = document.documentElement, canFull = !!root.requestFullscreen && !ma
 const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
 document.body.classList.toggle('nofull', !canFull);
 $('full').onclick = toggleFull;
+addEventListener('contextmenu', e => { if (!e.target.closest?.('input,textarea,pre,.err,.code,#copied')) e.preventDefault(); });
 $('zin').onclick = () => view.zoom(0.75);
 $('zout').onclick = () => view.zoom(1.33);
 $('zc').onclick = () => view.reset();

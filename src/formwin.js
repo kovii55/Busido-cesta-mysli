@@ -1,5 +1,5 @@
 // Okno formace: pohled shora na jeden oddíl, tažením se mění místa, ťuknutím se vybírá bojovník.
-import { SHAPES, layout } from './formations.js';
+import { SHAPES, places, fullSize } from './formations.js';
 import { NAMES, COLORS } from './plan.js';
 import { WEAPONS } from './sim.js';
 import { selFormation, setFormation, snap } from './planner.js';
@@ -24,10 +24,20 @@ function bodyTop(id, weapon) {
 // V okně jsou vždy jen právě označení bojovníci
 export function openFormation(sim, d, body, done) {
   const mates = d.sel.filter(id => sim.byId[id].hp > 0), f = selFormation(sim, d), whole = !!f && mates.length === f.order.length && mates.every(id => f.order.includes(id));
-  const s = { shape: f?.shape ?? 'wedge', order: whole ? [...f.order] : [...mates], spacing: f?.spacing ?? 1.7, slots: whole ? f.slots : undefined, pick: null };
-  if (s.shape === 'custom' && !s.slots) s.shape = 'wedge';
+  const s = { order: whole ? [...f.order] : [...mates], spacing: f?.spacing ?? 1.7, pick: null, free: null };
+  // s.at[i] = kde stojí i-tý v pořadí: { slot } místo tvaru, { back, side } vlastní místo
+  const shape = (k, slots) => {
+    s.base = k; s.few = slots ? !!slots.$.few : s.order.length < 4; s.cap = slots?.$.cap ?? fullSize(k, s.order.length);
+    s.slots = places(k, s.cap, s.few ? 3 : s.cap); s.free = null;
+    s.at = s.order.map((id, i) => slots?.[id] ? { ...slots[id] } : { slot: i });
+  };
+  const known = whole && f.slots?.$ && f.order.every(id => f.slots[id]) ? f.slots : null;
+  shape(known ? known.$.shape : f && f.shape !== 'custom' ? f.shape : 'wedge', known);
+  const custom = () => s.at.some(p => p.slot === undefined), kind = () => custom() ? 'custom' : s.base;
+  const frees = () => s.slots.map((_, k) => k).filter(k => !s.at.some(p => p.slot === k));
   const W = 320, H = 330;
-  const spots = () => layout(s).map(q => ({ ...q, x: -q.side * s.spacing, y: q.back * s.spacing })); // v metrech
+  const metres = q => ({ ...q, x: -q.side * s.spacing, y: q.back * s.spacing });
+  const spots = () => s.at.map(p => metres(p.slot === undefined ? p : s.slots[p.slot])); // v metrech
   let v;
   const view = (p, k = 1) => { // celá formace i s těly se vejde do okna, předek je nahoře; k < 1 = zmenšit, ať zbude místo na názvy
     const xs = p.map(q => q.x), ys = p.map(q => q.y), x0 = Math.min(...xs) - 0.9, x1 = Math.max(...xs) + 0.9, y0 = Math.min(...ys) - 1.5, y1 = Math.max(...ys) + 1;
@@ -35,9 +45,10 @@ export function openFormation(sim, d, body, done) {
     return { u, ox: W / 2 - (x0 + x1) / 2 * u, oy: 20 + (H - 34) / 2 - (y0 + y1) / 2 * u };
   };
   const arm = id => WEAPONS[sim.byId[id].weapon].name;
-  function labels(p) { // název zbraně ke každému: co nejblíž, nikdy přes jiný název, postavu ani přes okraj
-    for (const k of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
-      v = view(p, k);
+  function labels(p, holes) { // název zbraně ke každému: co nejblíž, nikdy přes jiný název, postavu ani přes okraj
+    for (const clear of [true, false]) for (const k of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) { // nejdřív tak, aby názvy nezakryly ani volná kolečka
+      v = view([...p, ...holes], k);
+      const gone = holes.map(q => ({ x: v.ox + q.x * v.u, y: v.oy + q.y * v.u })), hole = Math.max(7, v.u * 0.42);
       const at = p.map(q => ({ x: v.ox + q.x * v.u, y: v.oy + q.y * v.u })), R = Math.max(9, v.u * 0.5), taken = [], out = [];
       const order = at.map((_, i) => i).sort((i, j) => Math.abs(at[j].x - W / 2) - Math.abs(at[i].x - W / 2)); // krajní mají míň možností
       for (const i of order) {
@@ -47,6 +58,7 @@ export function openFormation(sim, d, body, done) {
           const x = Math.abs(Math.cos(t)) < 0.01 ? at[i].x : cx, y = cy;
           if (x - w < 2 || x + w > W - 2 || y - h < 18 || y + h > H - 20) continue;
           if (at.some(o => Math.abs(o.x - x) < w + R * 0.8 && Math.abs(o.y - y) < h + R * 0.75)) continue;
+          if (clear && gone.some(o => Math.abs(o.x - x) < w + hole * 0.8 && Math.abs(o.y - y) < h + hole * 0.7)) continue;
           if (taken.some(o => Math.abs(o.x - x) < o.w + w && Math.abs(o.y - y) < o.h + h)) continue;
           const spear = at.reduce((n, o, j) => { const l = ((LONG[sim.byId[s.order[j]].weapon] ?? 0) + 0.3) * v.u, sx = o.x + 0.36 * v.u; return n + (Math.abs(sx - x) < w && y + h > o.y - l && y - h < o.y ? 1 : 0); }, 0); // přes kopí jen v nouzi
           const line = at.reduce((n, o, j) => n + (j !== i && g > 6 && toLine(o, at[i], { x, y }) < R ? 1 : 0), 0);
@@ -61,39 +73,40 @@ export function openFormation(sim, d, body, done) {
     return p.map(() => ({ dx: 0, dy: 0, w: 0, far: false }));
   }
   function picture() {
-    const p = spots(), L = labels(p);
+    const p = spots(), empty = frees(), L = labels(p, empty.map(k => metres(s.slots[k])));
     let near = null;
     for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { const g = Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y); if (!near || g < near.g) near = { g, a: p[i], b: p[j] }; }
     const X = q => v.ox + q.x * v.u, Y = q => v.oy + q.y * v.u;
     body.querySelector('#fw').innerHTML = `<text x="${W / 2}" y="13" text-anchor="middle" class="ft">▲ směr k nepříteli</text>
       ${near ? `<line x1="${X(near.a)}" y1="${Y(near.a)}" x2="${X(near.b)}" y2="${Y(near.b)}" class="gapl"/>` : ''}
-      ${p.map((q, i) => { const id = s.order[i], l = L[i], turn = q.face === undefined || q.face === null ? 0 : -q.face * D; return `<g data-f="${id}" transform="translate(${X(q)},${Y(q)})">${l.far ? `<line x1="0" y1="0" x2="${l.dx + (l.dx > l.w ? -l.w : l.dx < -l.w ? l.w : -l.dx)}" y2="${l.dy}" class="tie"/>` : ''}<circle r="${Math.max(15, v.u * 0.55)}" fill="transparent" class="hit${s.pick === id ? ' pick' : ''}"/><g transform="rotate(${turn}) scale(${v.u})">${bodyTop(id, sim.byId[id].weapon)}</g>${v.u < 25 ? `<circle r="7.5" fill="${COLORS[id]}" stroke="#1c130d"/>` : ''}<text y="${v.u < 25 ? 3 : 4}" text-anchor="middle" class="fl"${v.u < 25 ? ' style="font-size:9px"' : ''}>${NAMES[id][0]}${i + 1}</text><text x="${l.dx}" y="${l.dy + 4}" text-anchor="middle" class="fw-arm">${arm(id)}</text></g>`; }).join('')}
+      ${empty.map(k => { const q = metres(s.slots[k]); return `<g data-free="${k}" transform="translate(${X(q)},${Y(q)})"><circle r="${Math.max(13, v.u * 0.5)}" fill="transparent"/><circle r="${Math.max(7, v.u * 0.42)}" class="free${s.free === k ? ' pick' : ''}"/></g>`; }).join('')}
+      ${p.map((q, i) => { const id = s.order[i], l = L[i], turn = q.face === undefined || q.face === null || custom() ? 0 : -q.face * D; return `<g data-f="${id}" transform="translate(${X(q)},${Y(q)})">${l.far ? `<line x1="0" y1="0" x2="${l.dx + (l.dx > l.w ? -l.w : l.dx < -l.w ? l.w : -l.dx)}" y2="${l.dy}" class="tie"/>` : ''}<circle r="${Math.max(15, v.u * 0.55)}" fill="transparent" class="hit${s.pick === id ? ' pick' : ''}"/><g transform="rotate(${turn}) scale(${v.u})">${bodyTop(id, sim.byId[id].weapon)}</g>${v.u < 25 ? `<circle r="7.5" fill="${COLORS[id]}" stroke="#1c130d"/>` : ''}<text y="${v.u < 25 ? 3 : 4}" text-anchor="middle" class="fl"${v.u < 25 ? ' style="font-size:9px"' : ''}>${NAMES[id][0]}${i + 1}</text><text x="${l.dx}" y="${l.dy + 4}" text-anchor="middle" class="fw-arm">${arm(id)}</text></g>`; }).join('')}
       <path d="M12 ${H - 12}h${v.u}M12 ${H - 16}v8M${12 + v.u} ${H - 16}v8" class="gapl solid"/><text x="${18 + v.u}" y="${H - 8}" class="ft">1 m</text>
       ${near ? `<text x="${W - 8}" y="${H - 8}" text-anchor="end" class="ft">nejblíž k sobě ${near.g.toFixed(1).replace('.', ',')} m</text>` : ''}`;
     return p;
   }
   function draw() {
-    if (s.shape !== 'custom' && SHAPES[s.shape].min > s.order.length) s.shape = s.order.length > 2 ? 'wedge' : 'column';
     body.innerHTML = `<svg id="fw" viewBox="0 0 ${W} ${H}"></svg>
-      <p class="small hint">${s.pick ? `${NAMES[s.pick]} – ${WEAPONS[sim.byId[s.pick].weapon].name}, ${s.order.indexOf(s.pick) + 1}. v pořadí` : 'Táhni bojovníka na jiného = vymění si místa. Táhni ho vedle = vlastní tvar.'}</p>
+      <p class="small hint">${s.pick ? `${NAMES[s.pick]} – ${WEAPONS[sim.byId[s.pick].weapon].name}, ${s.order.indexOf(s.pick) + 1}. v pořadí` : s.free !== null ? 'Teď klikni na bojovníka, který má jít na označené volné místo.' : `Táhni na jiného = vymění si místa, vedle = vlastní místo.${frees().length ? ' Volné kolečko: klikni na něj, pak na bojovníka.' : ''}`}</p>
       ${s.pick ? '<div class="chips"><button data-do="lead">⤒ Do čela</button></div>' : ''}
-      <div class="chips shapes">${Object.entries(SHAPES).filter(([k, q]) => k !== 'custom' ? q.min <= s.order.length : s.shape === 'custom').map(([k, q]) => `<button data-shape="${k}" class="${s.shape === k ? 'on' : ''}">${q.icon} ${q.name}</button>`).join('')}</div>
-      <p class="small">${SHAPES[s.shape].info}</p>
+      <div class="chips shapes">${Object.entries(SHAPES).filter(([k]) => k !== 'custom' || custom()).map(([k, q]) => `<button data-shape="${k}" class="${kind() === k ? 'on' : ''}">${q.icon} ${q.name}</button>`).join('')}</div>
+      <p class="small">${SHAPES[kind()].info}</p>
       <label>Rozestupy <b id="gapv">${s.spacing.toFixed(1)} m</b><input id="gap" type="range" min="0.7" max="4" step="0.1" value="${s.spacing}"></label>
       <div class="chips"><button data-do="sort">Seřadit podle zbraní</button></div>
       <button class="seal" data-do="ok">Použít formaci</button>`;
     picture();
-    body.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => { s.shape = b.dataset.shape; draw(); });
+    body.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => { if (b.dataset.shape !== 'custom') shape(b.dataset.shape); draw(); });
     body.querySelector('#gap').oninput = e => { s.spacing = +e.target.value; body.querySelector('#gapv').textContent = s.spacing.toFixed(1) + ' m'; picture(); };
     body.querySelectorAll('[data-do]').forEach(b => b.onclick = () => {
       const a = b.dataset.do;
-      if (a === 'lead') s.order = [s.pick, ...s.order.filter(id => id !== s.pick)];
-      if (a === 'sort') { const w = id => FRONT.indexOf(sim.byId[id].weapon); s.order.sort((x, y) => w(x) - w(y)); if (s.shape === 'custom') s.shape = 'wedge'; }
+      if (a === 'lead') { const i = s.order.indexOf(s.pick); if (custom()) s.at.unshift(...s.at.splice(i, 1)); s.order.unshift(...s.order.splice(i, 1)); } // ve vlastním tvaru zůstane na svém místě
+      if (a === 'sort') { const w = id => FRONT.indexOf(sim.byId[id].weapon); s.order.sort((x, y) => w(x) - w(y)); if (custom()) shape(s.base); }
       if (a !== 'ok') return draw();
       snap(d);
-      const later = setFormation(sim, d, { shape: s.shape, order: [...s.order], spacing: +s.spacing.toFixed(1), slots: s.shape === 'custom' ? s.slots : undefined });
+      const moved = s.at.some((p, i) => p.slot !== i), slots = moved ? { ...Object.fromEntries(s.order.map((id, i) => [id, { ...s.at[i] }])), $: { shape: s.base, cap: s.cap, few: s.few } } : undefined;
+      const later = setFormation(sim, d, { shape: kind(), order: [...s.order], spacing: +s.spacing.toFixed(1), slots });
       d.sel = [...s.order]; d.used = false;
-      d.msg = `Formace ${SHAPES[s.shape].name} (${s.order.length})${later ? ' vznikne, až dodělají, co mají teď' : ''}. Teď ťukni, kam má jít.`;
+      d.msg = `Formace ${SHAPES[kind()].name} (${s.order.length})${later ? ' vznikne, až dodělají, co mají teď' : ''}. Teď ťukni, kam má jít.`;
       done();
     });
     drag();
@@ -102,6 +115,13 @@ export function openFormation(sim, d, body, done) {
     const svg = body.querySelector('#fw'), X = x => Math.max(14, Math.min(W - 14, x)), Y = y => Math.max(28, Math.min(H - 26, y));
     const at = e => { const r = svg.getBoundingClientRect(), k = Math.max(W / r.width, H / r.height); return { x: (e.clientX - r.left - r.width / 2) * k + W / 2, y: (e.clientY - r.top - r.height / 2) * k + H / 2 }; };
     let hold = null;
+    const settle = (i, k) => { s.at[i] = { slot: k }; s.pick = s.free = null; draw(); };
+    svg.onclick = e => { // volné místo: kolečko a pak bojovník (nebo naopak)
+      const h = e.target.closest('[data-free]'); if (!h) return;
+      const k = +h.dataset.free;
+      if (s.pick) return settle(s.order.indexOf(s.pick), k);
+      s.free = s.free === k ? null : k; draw();
+    };
     svg.onpointerdown = e => { const g = e.target.closest('[data-f]'); if (!g) return; svg.setPointerCapture(e.pointerId); hold = { g, id: g.dataset.f, from: at(e), moved: false }; svg.append(g); };
     svg.onpointermove = e => {
       if (!hold) return;
@@ -112,16 +132,12 @@ export function openFormation(sim, d, body, done) {
     svg.onpointerup = e => {
       if (!hold) return;
       const { id, moved } = hold, q = at(e), p = spots(); hold = null;
-      if (!moved) { s.pick = s.pick === id ? null : id; return draw(); }
+      if (!moved) { if (s.free !== null) return settle(s.order.indexOf(id), s.free); s.pick = s.pick === id ? null : id; return draw(); }
       const mx = (X(q.x) - v.ox) / v.u, my = (Y(q.y) - v.oy) / v.u, i = s.order.indexOf(id);
       const over = s.order.findIndex((o, k) => o !== id && Math.hypot(p[k].x - mx, p[k].y - my) * v.u < 17);
-      if (over >= 0) { [s.order[i], s.order[over]] = [s.order[over], s.order[i]]; if (s.shape === 'custom') { const a = s.order[i], b = s.order[over], t = s.slots[a]; s.slots = { ...s.slots, [a]: s.slots[b], [b]: t }; } }
-      else {
-        const round = x => Math.round(x * 4) / 4;
-        s.slots = Object.fromEntries(s.order.map((o, k) => [o, { back: round(p[k].back), side: round(p[k].side) }]));
-        s.slots[id] = { back: round(my / s.spacing), side: round(-mx / s.spacing) };
-        s.shape = 'custom';
-      }
+      s.free = null;
+      if (over >= 0) [s.order[i], s.order[over]] = [s.order[over], s.order[i]]; // vymění si místa
+      else { const fine = x => Math.round(x * 100) / 100; s.at[i] = { back: fine(my / s.spacing), side: fine(-mx / s.spacing) }; } // vlastní místo, na volné místo tvaru se nikdy nepřichytí
       draw();
     };
     svg.onpointercancel = () => { hold = null; draw(); };

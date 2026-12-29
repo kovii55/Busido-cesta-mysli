@@ -158,6 +158,15 @@ s nastavitelným odstupem 2–10 m).
 - `toRanks` v sim.js: je-li dalším krokem formace, střelec se odpoutá hned (zastaví ho jen nepřítel do 2,5 m), ostatní, když se na ně čeká. Střelec na pochodu nestojí a střílí za chůze.
 - Zkoušky: `test/select.test.mjs`, `test/late.test.mjs`.
 
+## Verze 3.0 – různorodé mapy, průzkum bez nápovědy, formace od dvou, volná místa
+- `makeWorld`: každá strana má svůj počet úkrytů (3v3: 2–6, 5v5: 3–8, 10v10: 5–13) i porostů a svoje rozmístění (`plan`, `rocks`). Vždy aspoň jeden úkryt na dva bojovníky, tábory zůstávají volné. Jen mapa pro souboj hráčů je dál souměrná, aby byla férová.
+- Průzkum: svědci i pořadí se střídají, nespolehlivý mluví jako ostatní a prozradí ho jen drobnost (`LIES`). U AI se označení typu „zrádce“ odstraní (`EXPOSED`) a hlášení se zamíchají.
+- Všechny tvary jdou od dvou lidí. `fullSize` = kolik míst má celý tvar, `places` = pořadí obsazování, `f.slots` = kdo stojí jinde (`{slot}` volné místo tvaru, `{back, side}` vlastní místo, `$` původní tvar).
+- Okno formace: volná místa jsou kolečka (kolečko → bojovník). Tažením se jen vymění, nebo vznikne vlastní místo, nikdy se nepřichytí na volné.
+- Text ve hře nejde označit (mimo pole na psaní), aby dlouhé podržení nespouštělo vyhledávání Chromu.
+- Karta: „Všichni“ a „Zrušit označení“ mají vlastní řádek pod jmény.
+- Zkoušky: `test/scout.test.mjs`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

@@ -10,7 +10,7 @@ for (let seed = 1; seed <= +(process.env.N ?? 30); seed++) for (const size of [3
     if (isSolid(w.a, x, z) !== isSolid(w.b, -x, -z)) bad('soumernost', seed, size, x, z);
     if (Math.abs(w.a.height(x, z) - w.b.height(-x, -z)) > 0.01) bad('vyska', seed, size, x.toFixed(1), z.toFixed(1));
   }
-  if (w.a.features.filter(f => f.type === 'boulder' && f.z > 0).length < size) bad('balvany', seed, size);
+  if (w.a.features.filter(f => f.type === 'boulder' && f.z > 0).length < size / 2) bad('balvany', seed, size);
   const s = { a: makeSim(w.a), b: makeSim(w.b) }, box = { a: [], b: [] }, LAG = 3;
   takeWeapons(s.a, weaponsOf(s.b)); takeWeapons(s.b, weaponsOf(s.a));
   for (const k of ['a', 'b']) { const v = k === 'a' ? 'attack' : 'rocks', units = {}; ALLIES.forEach(id => units[id] = { steps: v === 'attack' ? [{ type: 'engage', target: 'nearest' }] : [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires_or_near' } }, { type: 'engage', target: 'nearest' }] }); applyPlan(s[k], validatePlan({ units }, w[k])); }

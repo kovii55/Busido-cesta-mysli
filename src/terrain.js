@@ -106,20 +106,23 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
       if (free(x, z, rad)) { add(type, x, z, rad); placed++; }
     }
   };
-  // Tři zaručené balvany na každé straně (kryt pro celý tým)
-  for (const s of [1, -1]) {
-    for (const bx of [-6, 0, 6]) add('boulder', bx + between(-1.5, 1.5), s * between(7.2, 9.2), between(1.15, 1.5));
-  }
-  if (size > 3) for (const s of [1, -1]) for (const bx of [-12.5, 12.5]) { // větší týmy potřebují víc krytu
-    const x = bx + between(-1.5, 1.5), z = s * between(6.5, 10), rad = between(1.15, 1.5);
-    if (free(x, z, rad)) add('boulder', x, z, rad);
-  }
+  // Každá strana má svůj počet a svoje rozmístění úkrytů: někde je jich víc než bojovníků, jinde míň, jednou v houfu, jindy roztroušené
+  const lay = rng(seed + 909), roll = (a, b) => a + Math.floor(lay() * (b - a + 1)), sides = duel ? [1] : [1, -1];
+  const [least, most] = { 3: [2, 6], 5: [3, 8], 10: [5, 13] }[size] ?? [Math.ceil(size / 2), size + 3];
+  const plan = sides.map(s => ({ s, left: roll(least, most), lean: (lay() - 0.5) * 15, wide: 5 + lay() * 10, bushes: roll(size > 5 ? 3 : 2, size > 5 ? 6 : 5) }));
+  const rocks = (p, n, z0, z1, xMax) => {
+    for (let i = 0; i < 500 && n > 0 && p.left > 0; i++) {
+      const x = i < 250 ? p.lean + (lay() + lay() - 1) * p.wide : (lay() - 0.5) * 2 * xMax, z = p.s * (z0 + lay() * (z1 - z0)), rad = 0.8 + lay() * 0.7;
+      if (Math.abs(z) > 10.5 && Math.abs(x) < 11) continue; // tábory zůstanou volné, tým se v nich řadí
+      if (Math.abs(x) < xMax && free(x, z, rad)) { add('boulder', x, z, rad); n--; p.left--; }
+    }
+  };
+  for (const p of plan) rocks(p, 2, 5, 10.5, 11); // dva vždycky v dosahu tábora
   const wide = style.bushes[0] === 'bush' ? 0 : 0.5; // háje a vysoká tráva jsou rozlehlejší
-  scatter('bush', 3, -12, 12, 4, 13, 1.1, 1.5 + wide);
-  scatter('bush', 3, -12, 12, -13, -4, 1.1, 1.5 + wide);
+  for (const p of plan) p.s > 0 ? scatter('bush', p.bushes, -13, 13, 3.5, 13, 1.1, 1.5 + wide) : scatter('bush', p.bushes, -13, 13, -13, -3.5, 1.1, 1.5 + wide);
   const gateRoll = r();
   for (const gx of gateRoll < 0.3 ? [0] : gateRoll < 0.75 ? [-10, 10] : [-12, 0, 12]) add('torii', gx + between(-1.5, 1.5), between(-17, -14), 1.5);
-  scatter('boulder', 3, -17, 17, -17, 17, 0.8, 1.2);
+  for (const p of plan) rocks(p, 99, 2.6, 15.5, 17);
   const trees = [];
   for (let i = 0; i < 400 && trees.length < 22; i++) {
     const x = between(-19, 19), z = between(-19, 19);
@@ -182,9 +185,9 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
   const forts = duel ? [] : placeForts({ r: rng(seed + 505), size, world: { river, riverZ, spawns: base }, features, base: ground, trees });
   forts.forEach((f, i) => { const side = sideOf(f.z), q = { id: `fort_${side}_${i + 1}`, type: 'fort', kind: f.kind, side, x: f.x, z: f.z, radius: 2.4 }; f.id = q.id; features.push(q); });
   const height = forts.length ? (x, z) => fortHeight(forts, x, z, ground) ?? ground(x, z) : ground;
-  // aspoň tolik balvanů na každé straně, kolik je bojovníků (vlastní náhoda, zbytek mapy se nemění)
-  const extra = rng(seed + 707);
-  for (const s of duel ? [1] : [1, -1]) for (let i = 0; i < 500 && features.filter(f => f.type === 'boulder' && sideOf(f.z) === sideOf(s * 9)).length < size; i++) {
+  // tvrz mohla nějaký úkryt nahradit: aspoň jeden na dva bojovníky zůstane vždycky
+  const extra = rng(seed + 707), need = Math.ceil(size / 2);
+  for (const s of duel ? [1] : [1, -1]) for (let i = 0; i < 500 && features.filter(f => f.type === 'boulder' && sideOf(f.z) === sideOf(s * 9)).length < need; i++) {
     const x = extra() * 33 - 16.5, z = s * (3.5 + extra() * 12), rad = 0.85 + extra() * 0.4;
     if (free(x, z, rad) && !forts.some(f => Math.hypot(f.x - x, f.z - z) < 5.5) && !trees.some(t => Math.hypot(t.x - x, t.z - z) < rad + 1.2) && !crossings.some(c => Math.hypot(c.x - x, riverZ(c.x) - z) < 4.5)) { const f = add('boulder', x, z, rad); if (duel) add('boulder', -x, -z, rad).kind = f.kind; }
   }

@@ -18,7 +18,7 @@ for (const size of [5, 10]) for (let seed = 1; seed <= 30; seed++) {
   const world = makeWorld(seed, { size });
   if (makeSim(world).units.length !== size * 2) bad('pocet');
   for (const shape of Object.keys(SHAPES)) {
-    if (shape === 'custom' || SHAPES[shape].min > size) continue;
+    if (shape === 'custom') continue;
     const sim = makeSim(world);
     plan(sim, { units: { velitel: { steps: [{ type: 'move_to', point: { x: seed % 2 ? 7 : -7, z: 9 } }] } }, formation: { shape, order: [...ALLIES], spacing: 1.7 } });
     go(sim, 35);

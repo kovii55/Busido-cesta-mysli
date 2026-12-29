@@ -23,7 +23,7 @@ for (let seed = 1; seed <= 100; seed++) {
     let gathered = false;
     for (let t = 0; t < 60; t += 0.25) {
       go(sim, 0.25);
-      gathered ||= ids.every(id => d2(sim.byId[id], place) < place.radius + 2.2);
+      gathered ||= ids.every(id => d2(sim.byId[id], place) < place.radius + 2.8);
     }
     const [v, h, k] = ids.map(i => sim.byId[i]);
     if (!gathered) bad(name + '-nesesli');

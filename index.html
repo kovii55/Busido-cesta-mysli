@@ -41,6 +41,8 @@ button{cursor:pointer}button.on{background:#9e1b24;border-color:#e87a96}
 #card.closed #cardBody{display:none}
 ul{padding-left:18px;margin:4px 0 8px}.small{font-size:13px}
 textarea{width:100%;resize:none;font-size:16px}
+/* dlouhé podržení neoznačí text, takže Chrome nenabídne vyhledávání; psát a kopírovat jde dál */
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,.err,.err *,pre,.code,#copied{-webkit-user-select:text;user-select:text}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.chips button{font-size:12px}
 .seal{background:#b8292f;border-color:#f4a4b8;width:100%;font-weight:bold;margin-top:5px}
 details{margin-bottom:6px}label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}label input,label select{width:62%;font-size:16px}
@@ -49,9 +51,9 @@ dialog{margin:auto;width:min(94vw,520px);max-height:85vh;background:#3a2e25;colo
 dialog::backdrop{background:#0008}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;margin-top:6px}
 .dh{display:flex;justify-content:space-between;margin-bottom:8px}
-.squads span{align-self:center}#who{display:flex;gap:3px;flex:none}.plan ul{margin:2px 0}.news{color:#ffd98a;font-weight:bold}#cardBody summary{cursor:pointer}.drawers{gap:4px;border-top:1px solid #8a705066;padding-top:5px;margin-top:5px}#card.planning .drawers button{padding:5px 7px}.drawers .on{background:#6a4a2c;border-color:#e0b45a}.code{font-size:34px;letter-spacing:6px;text-align:center;font-weight:bold;color:#ffd98a;margin:8px 0;user-select:all}#code{font-size:18px;width:120px;text-transform:uppercase;letter-spacing:2px}.drawer{display:flex;flex-wrap:wrap;gap:5px;background:#2a201a99;border-radius:8px;padding:5px;margin:4px 0}.drawer .chips{display:contents}.drawer ul,.drawer .gear{width:100%}.drawer .hint{width:100%}.fullbtn{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));pointer-events:auto;font-size:19px;padding:4px 10px}.nofull .fullbtn,.nofull #full{display:none}.orders{border-top:1px solid #8a705066;margin-top:5px;padding-top:4px}.orders ul{margin:2px 0}.gap{align-self:center}#card.planning .chips{gap:5px;margin:4px 0}#card.planning #cardBody{max-height:50vh}#card.planning .drawer button{font-size:12px;padding:5px 8px}.drawer ul{margin:4px 0;padding-left:18px}
+.squads span{align-self:center}#who{display:flex;gap:3px;flex:none}.plan ul{margin:2px 0}.news{color:#ffd98a;font-weight:bold}#cardBody summary{cursor:pointer}.drawers{gap:4px;border-top:1px solid #8a705066;padding-top:5px;margin-top:5px}#card.planning .drawers button{padding:5px 7px}.drawers .on{background:#6a4a2c;border-color:#e0b45a}.code{font-size:34px;letter-spacing:6px;text-align:center;font-weight:bold;color:#ffd98a;margin:8px 0;user-select:all}#code{font-size:18px;width:120px;text-transform:uppercase;letter-spacing:2px}.drawer{display:flex;flex-wrap:wrap;gap:5px;background:#2a201a99;border-radius:8px;padding:5px;margin:4px 0}.drawer .chips{display:contents}.drawer ul,.drawer .gear{width:100%}.drawer .hint{width:100%}.fullbtn{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));pointer-events:auto;font-size:19px;padding:4px 10px}.nofull .fullbtn,.nofull #full{display:none}.orders{border-top:1px solid #8a705066;margin-top:5px;padding-top:4px}.orders ul{margin:2px 0}.gap{align-self:center}#card.planning .chips{gap:5px;margin:4px 0}#card.planning .marks{margin-top:10px}#card.planning #cardBody{max-height:50vh}#card.planning .drawer button{font-size:12px;padding:5px 8px}.drawer ul{margin:4px 0;padding-left:18px}
 #card.busy #stop{pointer-events:auto}
-#fw{width:100%;max-height:46vh;touch-action:none;background:#2a2019;border:1px solid #6e573e;border-radius:8px}#fw g{cursor:grab}#fw .hit.pick{stroke:#fff;stroke-width:2.5}.gapl{stroke:#cbb68c;stroke-width:1.2;stroke-dasharray:3 3;fill:none}.gapl.solid{stroke-dasharray:none}
+#fw{width:100%;max-height:46vh;touch-action:none;background:#2a2019;border:1px solid #6e573e;border-radius:8px}#fw g{cursor:grab}#fw .hit.pick{stroke:#fff;stroke-width:2.5}.gapl{stroke:#cbb68c;stroke-width:1.2;stroke-dasharray:3 3;fill:none}.free{fill:#e8d8b41f;stroke:#e8d8b4;stroke-width:1.4;stroke-dasharray:3 2.5}.free.pick{fill:#ffd98a55;stroke:#fff;stroke-width:2.2;stroke-dasharray:none}#fw [data-free]{cursor:pointer}.gapl.solid{stroke-dasharray:none}
 .ft{fill:#cbb68c;font-size:11px}.fl{fill:#1c0f08;font-size:11px;font-weight:bold;pointer-events:none}.fw-arm{fill:#f3e6c6;font-size:11px;font-weight:bold;pointer-events:none;paint-order:stroke;stroke:#2a2019;stroke-width:3px}.tie{stroke:#8f7a58;stroke-width:1}.shapes button{font-size:12px}
 input[type=range]{padding:0;accent-color:#b8292f}
 .label.alarm{background:#9e1b24;border:1px solid #ffd9b0;border-radius:50%;padding:2px 4px;font-size:15px;box-shadow:0 0 10px #ff5a3c}
@@ -1030,19 +1032,26 @@ function makeWorld(seed2 = Date.now(), { size: size2 = 3, duel: duel2 = null } =
       }
     }
   };
-  for (const s of [1, -1]) {
-    for (const bx of [-6, 0, 6]) add("boulder", bx + between(-1.5, 1.5), s * between(7.2, 9.2), between(1.15, 1.5));
-  }
-  if (size2 > 3) for (const s of [1, -1]) for (const bx of [-12.5, 12.5]) {
-    const x = bx + between(-1.5, 1.5), z = s * between(6.5, 10), rad = between(1.15, 1.5);
-    if (free(x, z, rad)) add("boulder", x, z, rad);
-  }
+  const lay = rng(seed2 + 909), roll = (a, b) => a + Math.floor(lay() * (b - a + 1)), sides = duel2 ? [1] : [1, -1];
+  const [least, most] = { 3: [2, 6], 5: [3, 8], 10: [5, 13] }[size2] ?? [Math.ceil(size2 / 2), size2 + 3];
+  const plan = sides.map((s) => ({ s, left: roll(least, most), lean: (lay() - 0.5) * 15, wide: 5 + lay() * 10, bushes: roll(size2 > 5 ? 3 : 2, size2 > 5 ? 6 : 5) }));
+  const rocks = (p, n, z0, z1, xMax) => {
+    for (let i = 0; i < 500 && n > 0 && p.left > 0; i++) {
+      const x = i < 250 ? p.lean + (lay() + lay() - 1) * p.wide : (lay() - 0.5) * 2 * xMax, z = p.s * (z0 + lay() * (z1 - z0)), rad = 0.8 + lay() * 0.7;
+      if (Math.abs(z) > 10.5 && Math.abs(x) < 11) continue;
+      if (Math.abs(x) < xMax && free(x, z, rad)) {
+        add("boulder", x, z, rad);
+        n--;
+        p.left--;
+      }
+    }
+  };
+  for (const p of plan) rocks(p, 2, 5, 10.5, 11);
   const wide = style.bushes[0] === "bush" ? 0 : 0.5;
-  scatter("bush", 3, -12, 12, 4, 13, 1.1, 1.5 + wide);
-  scatter("bush", 3, -12, 12, -13, -4, 1.1, 1.5 + wide);
+  for (const p of plan) p.s > 0 ? scatter("bush", p.bushes, -13, 13, 3.5, 13, 1.1, 1.5 + wide) : scatter("bush", p.bushes, -13, 13, -13, -3.5, 1.1, 1.5 + wide);
   const gateRoll = r();
   for (const gx of gateRoll < 0.3 ? [0] : gateRoll < 0.75 ? [-10, 10] : [-12, 0, 12]) add("torii", gx + between(-1.5, 1.5), between(-17, -14), 1.5);
-  scatter("boulder", 3, -17, 17, -17, 17, 0.8, 1.2);
+  for (const p of plan) rocks(p, 99, 2.6, 15.5, 17);
   const trees = [];
   for (let i = 0; i < 400 && trees.length < 22; i++) {
     const x = between(-19, 19), z = between(-19, 19);
@@ -1117,8 +1126,8 @@ function makeWorld(seed2 = Date.now(), { size: size2 = 3, duel: duel2 = null } =
     features.push(q);
   });
   const height = forts.length ? (x, z) => fortHeight(forts, x, z, ground) ?? ground(x, z) : ground;
-  const extra = rng(seed2 + 707);
-  for (const s of duel2 ? [1] : [1, -1]) for (let i = 0; i < 500 && features.filter((f) => f.type === "boulder" && sideOf(f.z) === sideOf(s * 9)).length < size2; i++) {
+  const extra = rng(seed2 + 707), need = Math.ceil(size2 / 2);
+  for (const s of duel2 ? [1] : [1, -1]) for (let i = 0; i < 500 && features.filter((f) => f.type === "boulder" && sideOf(f.z) === sideOf(s * 9)).length < need; i++) {
     const x = extra() * 33 - 16.5, z = s * (3.5 + extra() * 12), rad = 0.85 + extra() * 0.4;
     if (free(x, z, rad) && !forts.some((f) => Math.hypot(f.x - x, f.z - z) < 5.5) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < rad + 1.2) && !crossings.some((c) => Math.hypot(c.x - x, riverZ(c.x) - z) < 4.5)) {
       const f = add("boulder", x, z, rad);
@@ -1322,16 +1331,16 @@ function findPath(g, from, to) {
 
 // src/formations.js
 var SHAPES = {
-  column: { name: "zástup", icon: "⋮", min: 2, info: "Jeden za druhým. Projde úzkými místy." },
-  line: { name: "řada", icon: "⋯", min: 2, info: "Všichni vedle sebe, vedoucí uprostřed. Široké čelo." },
-  wedge: { name: "klín", icon: "▲", min: 2, info: "Trojúhelník, čelo udeří první." },
-  arrow: { name: "šíp", icon: "➤", min: 5, info: "Krátký klín a za ním zástup záloh. Prorazí střed." },
-  scales: { name: "rybí šupiny", icon: "◭", min: 4, info: "Plný trojúhelník. Hustý a odolný útok." },
-  crane: { name: "jeřábí křídla", icon: "⋎", min: 4, info: "Křídla jdou napřed a nepřítele sevřou." },
-  circle: { name: "kruh", icon: "◯", min: 4, info: "Obrana na všechny strany proti přepadu." },
-  block: { name: "čtverec", icon: "▦", min: 4, info: "Řady za sebou: vpředu štíty a kopí, vzadu střelci." },
-  double: { name: "dvojstup", icon: "⁞⁞", min: 4, info: "Dva zástupy vedle sebe. Rychlý přesun." },
-  custom: { name: "vlastní", icon: "✎", min: 2, info: "Tvar, který sis poskládal v okně formace." }
+  column: { name: "zástup", icon: "⋮", info: "Jeden za druhým. Projde úzkými místy." },
+  line: { name: "řada", icon: "⋯", info: "Všichni vedle sebe, vedoucí uprostřed. Široké čelo." },
+  wedge: { name: "klín", icon: "▲", info: "Trojúhelník, čelo udeří první." },
+  arrow: { name: "šíp", icon: "➤", info: "Krátký klín a za ním zástup záloh. Prorazí střed." },
+  scales: { name: "rybí šupiny", icon: "◭", info: "Plný trojúhelník. Hustý a odolný útok." },
+  crane: { name: "jeřábí křídla", icon: "⋎", info: "Křídla jdou napřed a nepřítele sevřou." },
+  circle: { name: "kruh", icon: "◯", info: "Obrana na všechny strany proti přepadu." },
+  block: { name: "čtverec", icon: "▦", info: "Řady za sebou: vpředu štíty a kopí, vzadu střelci." },
+  double: { name: "dvojstup", icon: "⁞⁞", info: "Dva zástupy vedle sebe. Rychlý přesun." },
+  custom: { name: "vlastní", icon: "✎", info: "Tvar, který sis poskládal v okně formace." }
 };
 var SQUADS = [..."ABCDEFGHIJKLMNOPQRSTUVWX"];
 var TINTS = ["#f0d9a0", "#8fd3c4", "#f0a0b6", "#a9c4f5", "#cbe08a", "#e9b06a", "#cfa8ea"];
@@ -1367,11 +1376,43 @@ function slotsFor(shape, n) {
   }
   return out;
 }
+function fullSize(shape, n) {
+  const odd2 = (k) => k + (k + 1) % 2;
+  if (shape === "column") return Math.max(4, n);
+  if (["line", "wedge", "crane"].includes(shape)) return odd2(Math.max(5, n));
+  if (shape === "scales") return n <= 6 ? 6 : Math.max(10, n);
+  if (shape === "block") {
+    const k = Math.max(4, n), cols = Math.ceil(Math.sqrt(k));
+    return cols * Math.ceil(k / cols);
+  }
+  if (shape === "double") {
+    const k = Math.max(6, n);
+    return k + k % 2;
+  }
+  if (shape === "arrow") return Math.max(5, n);
+  if (shape === "circle") return n < 4 ? 6 : n;
+  return n;
+}
+function places(shape, cap, n = cap) {
+  const all = slotsFor(shape, cap);
+  return shape === "circle" && n < 4 ? all.map((_, k) => all[(outward(k) + cap) % cap]) : all;
+}
 function layout(f, order = f.order) {
-  const base = slotsFor(f.shape === "custom" ? "wedge" : f.shape, order.length);
-  if (f.shape !== "custom" || !f.slots) return base;
-  const o2 = f.slots[order[0]] ?? { back: 0, side: 0 };
-  return order.map((id, i) => f.slots[id] ? { back: f.slots[id].back - o2.back, side: f.slots[id].side - o2.side } : base[i]);
+  const n = order.length, own = f.slots, m = own?.$, shape = m?.shape ?? (f.shape === "custom" ? "wedge" : f.shape);
+  if (!own) return places(shape, fullSize(shape, n), n).slice(0, n);
+  const cap = Math.max(m?.cap ?? 0, m ? n : fullSize(shape, n)), base = places(shape, cap, m?.few ? 3 : cap), taken = new Set(order.map((id) => own[id]?.slot).filter((k) => k !== void 0));
+  let next = 0;
+  const at2 = order.map((id) => {
+    const p = own[id];
+    if (p && p.slot === void 0) return p;
+    let k = p?.slot;
+    if (k === void 0) {
+      while (taken.has(next)) next++;
+      taken.add(k = next);
+    }
+    return base[k] ?? { back: k, side: 0 };
+  });
+  return at2.map((p) => ({ back: p.back - at2[0].back, side: p.side - at2[0].side, ...p.face !== void 0 && f.shape !== "custom" ? { face: p.face } : {} }));
 }
 function oval(list2, margin = 1.5) {
   if (!list2.length) return null;
@@ -3756,7 +3797,17 @@ var SIGNS = [
   ["bylo cítit rybí olej z naleštěné zbroje", /olej|citit|smrad|vun/],
   ["se srnka v půli kroku otočila a utekla", /srn/]
 ];
-var LIES = [["měl upito", /upit|opil|sake/], ["viděl to jen za tmy", /tm[aeyo]|noc/], ["pletl si, který je den", /\bden\b|dny|plet/], ["předtím tvrdil, že viděl i draka", /drak/], ["chtěl za to zaplatit", /zaplat|peniz|penez|mince/], ["stál prý celou dobu zády", /zady|otocen/]];
+var LIES = [
+  ["Páchlo z něj saké", /sak|pach|pil|opil/],
+  ["Bylo to prý za noci bez měsíce", /noc|mesic|\btm/],
+  ["Dvakrát se spletl, který je den", /\bden\b|splet|plet/],
+  ["Cestou k nám prý potkal i draka", /drak/],
+  ["Celou dobu natahoval ruku pro minci", /minc|\bruk|peniz|penez|zaplat/],
+  ["Prý u toho seděl otočený zády", /zad|otoc/],
+  ["Kapuci si nesundal, ani když ho o to stráž požádala", /kapuc|tvar/],
+  ["Když to měl zopakovat, vyprávěl to trochu jinak", /jinak|zopak|zmen/],
+  ["Pořád se přitom ohlížel k severu", /ohliz|sever/]
+];
 function pool(sim2) {
   const w = sim2.world, foes = sim2.units.filter((u) => u.team === "enemy"), guns = foes.filter(isGun), gun = guns[0], out = [];
   const put = (id, truth, more) => out.push({ id, truth, value: 1, ...more });
@@ -3811,7 +3862,8 @@ var PLAN = { kryti_a_palba: "držet se v krytu a střílet", obchvat: "poslat n�
 var PLAN_RE = { kryti_a_palba: /ceka|kryt|drz|zpat/, obchvat: /kridl|bok|stran|obch/, prepad: /ciha|prepad|lecc|leck|porost|skry/, drzeni_vysiny: /drz|hlid|ceka|vyhled|zustan/, vlny: /postupn|vln|skupin|jeden po|jeden za/, kleste: /obou|klest|obe|oba|stran/, vypad: /hned|rychl|zacat|rano|netrpe/ };
 var NUM = ["zadn|nula", "jed(en|na|no|nu|noho)", "dv(a|e|ou|oj)", "tri|troj|trem", "ctyr", "\\bpet|\\bpat", "sest", "sedm", "osm", "devet|devit", "deset|deviti|desit"];
 var numberRe = (n) => new RegExp(`\\b${n}\\b|\\b(${NUM[n] ?? "xx"})`);
-var WITNESS = ["Zvěd", "Rybář", "Dřevorubec", "Mnich", "Uhlíř", "Převozník", "Pastevec", "Hattori", "Takeda", "Poslíček", "Lovec"];
+var WITNESS = ["Zvěd", "Rybář", "Dřevorubec", "Mnich", "Uhlíř", "Převozník", "Pastevec", "Hattori", "Takeda", "Poslíček", "Lovec", "Poutník", "Kramář", "Podomní zpěvák", "Kovář", "Bylinkář", "Ponocný", "Sběrač hub", "Mlynář", "Starý lučištník", "Rákosník", "Kuchař"];
+var EXPOSED = /zr[aá]d|lh[aá][rř]|l[zž]iv|podvod|nespolehliv|fale[sš]n|vyzv[eě]da|[sš]peh|[sš]pion|pochybn|ned[uů]v[eě]ryhodn|podez[rř]el/i;
 function scout(sim2) {
   const r = rng(sim2.world.seed + 31), shuffle = (l) => l.map((x) => [r(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), pick = (l) => l[Math.floor(r() * l.length)];
   const items = pool(sim2), people = shuffle(WITNESS), spy = sim2.units.find((u) => u.lurk), facts2 = [], reports = [];
@@ -3830,13 +3882,13 @@ function scout(sim2) {
   if (r() < 0.6) {
     const spyBush = spy && items.find((i) => i.id.startsWith("lecka:")).bush, it = pick(items.filter((i) => i.id.startsWith("fama:") && i.bush !== spyBush));
     if (it) {
-      const [why, re] = pick(LIES), by = pick(["Poutník", "Kramář", "Podomní zpěvák"]);
-      add(it, by, `tvrdí, že se někdo skrývá ${it.clue.text}. Jenže ${why}.`, `hlášení bylo nespolehlivé, nikdo tam není.`, { q: "Které hlášení bylo nespolehlivé, proč a na jaké místo ukazovalo?", points: [{ label: by, yes: new RegExp(plain(by).slice(0, 6)) }, { label: "proč", yes: re }, { label: `místo ${quote(it.clue.mark)}`, yes: stem(it.clue.mark) }] });
+      const [why, re] = pick(LIES), by = people.splice(people.findIndex((p) => !["Hattori", "Takeda"].includes(p)), 1)[0], [sign2] = pick(SIGNS.filter((q) => !reports.some((t) => t.includes(q[0]))));
+      add(it, by, `si všiml, že ${it.clue.text} ${sign2}. ${why}.`, `hlášení bylo nespolehlivé, nikdo tam není.`, { q: "Které hlášení bylo nespolehlivé, proč a na jaké místo ukazovalo?", points: [{ label: by, yes: new RegExp(plain(by).slice(0, 6)) }, { label: "proč", yes: re }, { label: `místo ${quote(it.clue.mark)}`, yes: stem(it.clue.mark) }] });
     }
   }
   const rest = shuffle(items.filter((i) => i.say && !i.id.startsWith("videt:") && (!i.rare || r() < 0.2)));
   rest.sort((a, b) => (b.id === "strelec" && r() < 0.75) - (a.id === "strelec" && r() < 0.75));
-  chosen.push(...rest.slice(0, 3 + Math.floor(r() * 2)));
+  chosen.push(...rest.slice(0, Math.max(4 - reports.length - chosen.length, 3 + Math.floor(r() * 2))));
   for (const it of chosen) add(it, people.pop() ?? "Zvěd", pick(it.say));
   const order = shuffle(reports.map((_, i) => i));
   sim2.startFacts = order.map((i) => facts2[i]);
@@ -3844,7 +3896,7 @@ function scout(sim2) {
   return sim2.intel;
 }
 function scenarioPrompt(sim2, recent = [], story = null) {
-  const items = pool(sim2);
+  const items = pool(sim2), people = WITNESS.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, 10).map((x) => x[1]);
   return `Jsi autor bitev ve hře o samurajích, která trénuje paměť a logiku. Připrav pozorování před bojem, pokaždé jiné a zapamatovatelné. Odpověz POUZE jedním JSON objektem.
 FORMÁT: {"title":"název bitvy","briefing":"2 až 3 věty: proč se tu bojuje a co je na místě zvláštního","doctrine":"klíč","ambush":"id úkrytu nebo null","reports":[{"who":"kdo to hlásí","text":"co přesně viděl, slyšel, cítil nebo našel, 1 až 2 věty","items":["id položky"],"reliable":true}]}
 BITVA: ${sim2.world.biome}, ${sim2.size} na ${sim2.size}
@@ -3857,15 +3909,25 @@ PRAVIDLA
 - Vyber-li ambush, musí na něj ukazovat právě jedno hlášení s položkou "lecka:<id>". Bez léčky (null) žádnou takovou položku nepoužij.
 - Nic neprozrazuj přímo. Hráč to musí domyslet ze stopy: zvuk, pach, chování zvířat, zapomenutý předmět, útržek hovoru. Polohu ale popiš přesně, vůči pojmenovanému místu ze seznamu, jeho název piš doslova.
 - Aspoň jedno hlášení ať nese detail, který se bude později hodit spojit s jiným (čas, barva, počet, kdo to řekl).
-- Nejvýš jedno hlášení je nespolehlivé ("reliable":false, položka "fama:…") a z textu se to dá poznat.
+- Nejvýš jedno hlášení je nespolehlivé ("reliable":false, položka "fama:…"). Zní stejně věrohodně jako ostatní, prozradí ho jen jedna drobná zvláštnost v chování vypravěče nebo v příběhu, které si všimne jen pozorný hráč. Nikdy ho neoznač: v "who" ani v "text" nesmí být zrádce, lhář, špeh, podvodník, podezřelý ani nespolehlivý.
 - Žádná čísla souřadnic, žádná jména nepřátel (kromě položky "jmeno"), žádné zbraně jmenovitě.
-- Svědci ať jsou různí a mluví různě. Nepoužívej znovu tyto nápady z minulých bitev: ${JSON.stringify(recent.slice(-12))}`;
+- Svědci ať jsou různí a mluví různě. Vyber je hlavně z těchto lidí: ${people.join(", ")}. Pořadí hlášení promíchej, nespolehlivé ani to o střelci nedávej vždy na stejné místo. Nepoužívej znovu tyto nápady z minulých bitev: ${JSON.stringify(recent.slice(-12))}`;
 }
 function readScenario(json, sim2, doctrine = null) {
   if (doctrine) json = { ...json, doctrine };
   const items = Object.fromEntries(pool(sim2).map((i) => [i.id, i]));
   const ambush = json.ambush && items["lecka:" + json.ambush] ? json.ambush : null;
   const reports = (Array.isArray(json.reports) ? json.reports : []).filter((q) => String(q?.text ?? "").trim().length > 14).map((q) => ({ who: String(q.who ?? "Zvěd").trim(), text: String(q.text).trim(), items: (Array.isArray(q.items) ? q.items : [q.items]).filter((id) => items[id]) })).filter((q) => q.items.length).slice(0, 8);
+  const spare = WITNESS.filter((p) => !["Hattori", "Takeda"].includes(p) && !reports.some((q) => q.who.includes(p)));
+  for (const q of reports) {
+    if (EXPOSED.test(q.who)) q.who = spare.splice(Math.floor(Math.random() * spare.length), 1)[0] ?? "Poutník";
+    const kept = (q.text.match(/[^.!?]+[.!?]*["“”]?\s*/g) ?? []).filter((t) => !EXPOSED.test(t)).join("").trim();
+    if (kept.length > 14) q.text = kept;
+  }
+  for (let i = reports.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [reports[i], reports[j]] = [reports[j], reports[i]];
+  }
   if (reports.length < 4) throw new Error('Málo použitelných hlášení (potřeba aspoň 4 s platným "items").');
   if (!DOCTRINES[json.doctrine]) throw new Error(`Neznámá "doctrine": ${json.doctrine}`);
   const spied = reports.flatMap((q) => q.items).filter((id) => id.startsWith("lecka:"));
@@ -4634,7 +4696,7 @@ E: ${EVENTS.join(", ")}
 - "braň / drž místo" = move_to feature, potom hold_position. "přes most/brod" = move_to s "cross":true.
 REAKCE {"when":{"event":E,"value":číslo},"do":KROK} – jednorázová odpověď na událost, potom se bojovník vrátí k plánu. Příklad: "když vystřelí, zvedni štít" = {"when":{"event":"enemy_fires"},"do":{"type":"shield_wall"}}.
 FORMACE
-- TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== "custom").map(([k, v]) => `${k} = ${v.name} (aspoň ${v.min}; ${v.info})`).join(" ")} wedge = i "trojúhelník". řada = line, zástup = column.
+- TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== "custom").map(([k, v]) => `${k} = ${v.name} (${v.info})`).join(" ")} wedge = i "trojúhelník". řada = line, zástup = column.
 - "formations" = jen formace, které mají tímhle rozkazem VZNIKNOUT nebo změnit tvar či sestavu. Každá skupina, které hráč dá tvar, je samostatná položka seznamu, může jich být víc najednou.
 - Do "order" dej přesně ty, které hráč do té formace určil: nikoho nepřidávej a nikoho nevynech. "ostatní" = všichni živí, kteří v rozkazu ještě nemají jiný úkol. Neurčí-li nikoho, patří do ní všichni, kterých se věta týká.
 - Tvar vezmi doslova z rozkazu, žádný jiný nevymýšlej. Neřekne-li hráč tvar, formaci netvoř.
@@ -5003,7 +5065,7 @@ function moveTo(sim2, d, ids, k) {
   }
   const names = come.map((id) => NAMES[id]).join(", ");
   if (g) {
-    const later = setFormation(sim2, d, { ...g, order: [...g.order, ...come], slots: void 0, shape: g.shape === "custom" ? "wedge" : g.shape }, k);
+    const later = setFormation(sim2, d, { ...g, order: [...g.order, ...come], slots: g.shape === "custom" ? void 0 : g.slots, shape: g.shape === "custom" ? "wedge" : g.shape }, k);
     d.msg = `${names} se ${come.length > 1 ? "přidají" : "přidá"} k formaci oddílu ${SQUADS[k]}${later ? ", až dodělají, co mají" : ""}.`;
     return;
   }
@@ -5617,8 +5679,8 @@ function action(sim2, d, name) {
   }
   if (["attack", "hold", "rocks"].includes(name) || name.startsWith("wait:")) d.quiet = !!d.only && d.quiet;
   if (d.quiet && SHAPES[name]) {
-    if (d.sel.length < SHAPES[name].min) {
-      d.msg = `Na tvar ${SHAPES[name].name} vyber aspoň ${SHAPES[name].min} bojovníky v pořadí, v jakém mají jít.`;
+    if (d.sel.length < 2) {
+      d.msg = `Na tvar ${SHAPES[name].name} vyber aspoň dva bojovníky v pořadí, v jakém mají jít.`;
       return;
     }
     d.march = { shape: name, order: [...d.sel], spacing: d.march?.spacing ?? f?.spacing ?? 1.7 };
@@ -5656,8 +5718,8 @@ function action(sim2, d, name) {
   } else if (name === "reset") Object.assign(d, { units: {}, per: {}, assign: {}, reactions: {}, soft: [], raw: {}, follow: null, marks: [], spot: null, sel: d.cmd ? [d.cmd] : [], used: false, squad: 0, msg: "Vše smazáno, platí dosavadní rozkazy." });
   else if (SHAPES[name]) {
     const ids = d.sel.length >= 2 && (!d.used || !f || whole(f, d.sel)) ? d.sel : f?.order ?? d.sel;
-    if (ids.length < SHAPES[name].min) {
-      d.msg = `Na tvar ${SHAPES[name].name} vyber aspoň ${SHAPES[name].min} bojovníky v pořadí, v jakém mají jít.`;
+    if (ids.length < 2) {
+      d.msg = `Na tvar ${SHAPES[name].name} vyber aspoň dva bojovníky v pořadí, v jakém mají jít.`;
       return;
     }
     const later = setFormation(sim2, d, { shape: name, order: [...ids], spacing: f?.spacing ?? 1.7 });
@@ -5791,7 +5853,7 @@ function cardHtml(sim2, d, first) {
   const waits = ["any_fires", "enemy_fires", "ally_fires", "enemy_near", "enemy_fires_or_near"].map((e, i) => b("wait:" + e, ["na výstřel", "na výstřel nepřítele", "na výstřel spolubojovníka", "dokud nebude nepřítel skoro na dosah", "na výstřel nepřítele nebo dokud nebude skoro na dosah"][i])).join("");
   const main = [
     b("undo", "↶ Zpět"),
-    b("reset", "🗑 Smazat změny"),
+    b("reset", "🔄 Smazat změny"),
     b("skip", "⏭ Přeskočit pokyn"),
     b("fresh", "✂ Zahodit dosavadní"),
     b("attack", "⚔ Útok"),
@@ -5814,7 +5876,7 @@ function cardHtml(sim2, d, first) {
     const g = formationOf(sim2, d, k)?.order ?? [];
     return [...g, ...sim2.lineup.filter((id) => !g.includes(id) && groupIds(sim2, d, k).includes(id))];
   };
-  const split = used.length > 1, rows = used.map((k, i) => `<div class="chips${split ? " squads" : ""}">${split ? b("squad:" + k, `<b>${tag(k)}</b>`, inSquad(sim2, d, k).every((id) => d.sel.includes(id))) : ""}${rowIds(k).map(chip).join("")}${i === used.length - 1 ? `<button data-all>Všichni</button>${d.sel.length ? b("deselect", "✕ Zrušit označení") : ""}` : ""}</div>`).join("");
+  const split = used.length > 1, rows = used.map((k) => `<div class="chips${split ? " squads" : ""}">${split ? b("squad:" + k, `<b>${tag(k)}</b>`, inSquad(sim2, d, k).every((id) => d.sel.includes(id))) : ""}${rowIds(k).map(chip).join("")}</div>`).join("") + `<div class="chips marks"><button data-all>Všichni</button>${d.sel.length ? b("deselect", "✕ Zrušit označení") : ""}</div>`;
   const goal = d.sel.length && everyone(sim2).length > 2 ? used.filter((k) => !d.sel.every((id) => squadOf(sim2, d, id) === k)) : [];
   const shift = d.sel.length ? `<div class="chips"><span class="small">Označené přesunout do</span>${goal.map((k) => b("move:" + k, tag(k))).join("")}${b("move:new", "+ nový oddíl")}</div>` : '<p class="small hint">Nejdřív označ, koho chceš přesunout do jiného oddílu.</p>';
   const quick = Object.keys(SHAPES).filter((k) => k !== "custom").map((k) => b(k, `${SHAPES[k].icon} ${SHAPES[k].name[0].toUpperCase()}${SHAPES[k].name.slice(1)}`, f?.shape === k)).join("");
@@ -7592,7 +7654,7 @@ function createView(canvas, labelLayer) {
   const cam = { mode: "follow", who: "velitel", dist: 9, want: 9, yaw: 0, pitch: 0.35, topDist: 38, topWant: 38, pan: { x: 0, z: 7 }, plan: { zoom: 1, x: 0, z: 0 }, turn: 0, weapon: null };
   let ground = null, lastSim = null, onTap = null;
   const raycaster = new THREE6.Raycaster();
-  let worldGroup = new THREE6.Group(), actors = new THREE6.Group(), overlay = new THREE6.Group(), scenery = null, views = {}, labels = {}, places = [];
+  let worldGroup = new THREE6.Group(), actors = new THREE6.Group(), overlay = new THREE6.Group(), scenery = null, views = {}, labels = {}, places2 = [];
   let blockers = [];
   scene.add(worldGroup, actors, overlay);
   const fxMeshes = /* @__PURE__ */ new Map();
@@ -7744,7 +7806,7 @@ function createView(canvas, labelLayer) {
     labelLayer.innerHTML = "";
     views = {};
     labels = {};
-    places = [];
+    places2 = [];
     blockers = [];
     for (const m of fxMeshes.values()) scene.remove(m);
     fxMeshes.clear();
@@ -7765,7 +7827,7 @@ function createView(canvas, labelLayer) {
       el.className = "label place";
       el.textContent = f.name;
       labelLayer.append(el);
-      places.push({ el, x: f.x, z: f.type === "torii" ? f.z : f.type === "fort" ? f.z - 2.6 : w.riverZ(f.x), dy: f.type === "torii" ? 4.2 : f.type === "fort" ? 1.6 : 1.3 });
+      places2.push({ el, x: f.x, z: f.type === "torii" ? f.z : f.type === "fort" ? f.z - 2.6 : w.riverZ(f.x), dy: f.type === "torii" ? 4.2 : f.type === "fort" ? 1.6 : 1.3 });
     }
     cam.yaw = 0;
   }
@@ -8085,7 +8147,7 @@ function createView(canvas, labelLayer) {
       }
       if (el.className !== cls) el.className = cls;
     }
-    for (const p of places) {
+    for (const p of places2) {
       v3.set(p.x, h(p.x, p.z) + p.dy, p.z).project(camera);
       const show = !lobby && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.2;
       p.el.style.display = show ? "" : "none";
@@ -8275,10 +8337,22 @@ function bodyTop(id, weapon) {
 }
 function openFormation(sim2, d, body, done) {
   const mates = d.sel.filter((id) => sim2.byId[id].hp > 0), f = selFormation(sim2, d), whole2 = !!f && mates.length === f.order.length && mates.every((id) => f.order.includes(id));
-  const s = { shape: f?.shape ?? "wedge", order: whole2 ? [...f.order] : [...mates], spacing: f?.spacing ?? 1.7, slots: whole2 ? f.slots : void 0, pick: null };
-  if (s.shape === "custom" && !s.slots) s.shape = "wedge";
+  const s = { order: whole2 ? [...f.order] : [...mates], spacing: f?.spacing ?? 1.7, pick: null, free: null };
+  const shape = (k, slots) => {
+    s.base = k;
+    s.few = slots ? !!slots.$.few : s.order.length < 4;
+    s.cap = slots?.$.cap ?? fullSize(k, s.order.length);
+    s.slots = places(k, s.cap, s.few ? 3 : s.cap);
+    s.free = null;
+    s.at = s.order.map((id, i) => slots?.[id] ? { ...slots[id] } : { slot: i });
+  };
+  const known = whole2 && f.slots?.$ && f.order.every((id) => f.slots[id]) ? f.slots : null;
+  shape(known ? known.$.shape : f && f.shape !== "custom" ? f.shape : "wedge", known);
+  const custom = () => s.at.some((p) => p.slot === void 0), kind2 = () => custom() ? "custom" : s.base;
+  const frees = () => s.slots.map((_, k) => k).filter((k) => !s.at.some((p) => p.slot === k));
   const W = 320, H = 330;
-  const spots = () => layout(s).map((q) => ({ ...q, x: -q.side * s.spacing, y: q.back * s.spacing }));
+  const metres = (q) => ({ ...q, x: -q.side * s.spacing, y: q.back * s.spacing });
+  const spots = () => s.at.map((p) => metres(p.slot === void 0 ? p : s.slots[p.slot]));
   let v;
   const view2 = (p, k = 1) => {
     const xs = p.map((q) => q.x), ys = p.map((q) => q.y), x0 = Math.min(...xs) - 0.9, x1 = Math.max(...xs) + 0.9, y0 = Math.min(...ys) - 1.5, y1 = Math.max(...ys) + 1;
@@ -8286,9 +8360,10 @@ function openFormation(sim2, d, body, done) {
     return { u, ox: W / 2 - (x0 + x1) / 2 * u, oy: 20 + (H - 34) / 2 - (y0 + y1) / 2 * u };
   };
   const arm = (id) => WEAPONS[sim2.byId[id].weapon].name;
-  function labels(p) {
-    for (const k of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
-      v = view2(p, k);
+  function labels(p, holes) {
+    for (const clear of [true, false]) for (const k of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
+      v = view2([...p, ...holes], k);
+      const gone = holes.map((q) => ({ x: v.ox + q.x * v.u, y: v.oy + q.y * v.u })), hole = Math.max(7, v.u * 0.42);
       const at2 = p.map((q) => ({ x: v.ox + q.x * v.u, y: v.oy + q.y * v.u })), R = Math.max(9, v.u * 0.5), taken = [], out = [];
       const order = at2.map((_, i) => i).sort((i, j) => Math.abs(at2[j].x - W / 2) - Math.abs(at2[i].x - W / 2));
       for (const i of order) {
@@ -8299,6 +8374,7 @@ function openFormation(sim2, d, body, done) {
           const x = Math.abs(Math.cos(t)) < 0.01 ? at2[i].x : cx, y = cy;
           if (x - w < 2 || x + w > W - 2 || y - h < 18 || y + h > H - 20) continue;
           if (at2.some((o2) => Math.abs(o2.x - x) < w + R * 0.8 && Math.abs(o2.y - y) < h + R * 0.75)) continue;
+          if (clear && gone.some((o2) => Math.abs(o2.x - x) < w + hole * 0.8 && Math.abs(o2.y - y) < h + hole * 0.7)) continue;
           if (taken.some((o2) => Math.abs(o2.x - x) < o2.w + w && Math.abs(o2.y - y) < o2.h + h)) continue;
           const spear = at2.reduce((n, o2, j) => {
             const l = ((LONG[sim2.byId[s.order[j]].weapon] ?? 0) + 0.3) * v.u, sx = o2.x + 0.36 * v.u;
@@ -8317,7 +8393,7 @@ function openFormation(sim2, d, body, done) {
     return p.map(() => ({ dx: 0, dy: 0, w: 0, far: false }));
   }
   function picture() {
-    const p = spots(), L = labels(p);
+    const p = spots(), empty = frees(), L = labels(p, empty.map((k) => metres(s.slots[k])));
     let near = null;
     for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) {
       const g = Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y);
@@ -8326,8 +8402,12 @@ function openFormation(sim2, d, body, done) {
     const X = (q) => v.ox + q.x * v.u, Y = (q) => v.oy + q.y * v.u;
     body.querySelector("#fw").innerHTML = `<text x="${W / 2}" y="13" text-anchor="middle" class="ft">▲ směr k nepříteli</text>
       ${near ? `<line x1="${X(near.a)}" y1="${Y(near.a)}" x2="${X(near.b)}" y2="${Y(near.b)}" class="gapl"/>` : ""}
+      ${empty.map((k) => {
+      const q = metres(s.slots[k]);
+      return `<g data-free="${k}" transform="translate(${X(q)},${Y(q)})"><circle r="${Math.max(13, v.u * 0.5)}" fill="transparent"/><circle r="${Math.max(7, v.u * 0.42)}" class="free${s.free === k ? " pick" : ""}"/></g>`;
+    }).join("")}
       ${p.map((q, i) => {
-      const id = s.order[i], l = L[i], turn = q.face === void 0 || q.face === null ? 0 : -q.face * D;
+      const id = s.order[i], l = L[i], turn = q.face === void 0 || q.face === null || custom() ? 0 : -q.face * D;
       return `<g data-f="${id}" transform="translate(${X(q)},${Y(q)})">${l.far ? `<line x1="0" y1="0" x2="${l.dx + (l.dx > l.w ? -l.w : l.dx < -l.w ? l.w : -l.dx)}" y2="${l.dy}" class="tie"/>` : ""}<circle r="${Math.max(15, v.u * 0.55)}" fill="transparent" class="hit${s.pick === id ? " pick" : ""}"/><g transform="rotate(${turn}) scale(${v.u})">${bodyTop(id, sim2.byId[id].weapon)}</g>${v.u < 25 ? `<circle r="7.5" fill="${COLORS[id]}" stroke="#1c130d"/>` : ""}<text y="${v.u < 25 ? 3 : 4}" text-anchor="middle" class="fl"${v.u < 25 ? ' style="font-size:9px"' : ""}>${NAMES[id][0]}${i + 1}</text><text x="${l.dx}" y="${l.dy + 4}" text-anchor="middle" class="fw-arm">${arm(id)}</text></g>`;
     }).join("")}
       <path d="M12 ${H - 12}h${v.u}M12 ${H - 16}v8M${12 + v.u} ${H - 16}v8" class="gapl solid"/><text x="${18 + v.u}" y="${H - 8}" class="ft">1 m</text>
@@ -8335,18 +8415,17 @@ function openFormation(sim2, d, body, done) {
     return p;
   }
   function draw() {
-    if (s.shape !== "custom" && SHAPES[s.shape].min > s.order.length) s.shape = s.order.length > 2 ? "wedge" : "column";
     body.innerHTML = `<svg id="fw" viewBox="0 0 ${W} ${H}"></svg>
-      <p class="small hint">${s.pick ? `${NAMES[s.pick]} – ${WEAPONS[sim2.byId[s.pick].weapon].name}, ${s.order.indexOf(s.pick) + 1}. v pořadí` : "Táhni bojovníka na jiného = vymění si místa. Táhni ho vedle = vlastní tvar."}</p>
+      <p class="small hint">${s.pick ? `${NAMES[s.pick]} – ${WEAPONS[sim2.byId[s.pick].weapon].name}, ${s.order.indexOf(s.pick) + 1}. v pořadí` : s.free !== null ? "Teď klikni na bojovníka, který má jít na označené volné místo." : `Táhni na jiného = vymění si místa, vedle = vlastní místo.${frees().length ? " Volné kolečko: klikni na něj, pak na bojovníka." : ""}`}</p>
       ${s.pick ? '<div class="chips"><button data-do="lead">⤒ Do čela</button></div>' : ""}
-      <div class="chips shapes">${Object.entries(SHAPES).filter(([k, q]) => k !== "custom" ? q.min <= s.order.length : s.shape === "custom").map(([k, q]) => `<button data-shape="${k}" class="${s.shape === k ? "on" : ""}">${q.icon} ${q.name}</button>`).join("")}</div>
-      <p class="small">${SHAPES[s.shape].info}</p>
+      <div class="chips shapes">${Object.entries(SHAPES).filter(([k]) => k !== "custom" || custom()).map(([k, q]) => `<button data-shape="${k}" class="${kind2() === k ? "on" : ""}">${q.icon} ${q.name}</button>`).join("")}</div>
+      <p class="small">${SHAPES[kind2()].info}</p>
       <label>Rozestupy <b id="gapv">${s.spacing.toFixed(1)} m</b><input id="gap" type="range" min="0.7" max="4" step="0.1" value="${s.spacing}"></label>
       <div class="chips"><button data-do="sort">Seřadit podle zbraní</button></div>
       <button class="seal" data-do="ok">Použít formaci</button>`;
     picture();
     body.querySelectorAll("[data-shape]").forEach((b) => b.onclick = () => {
-      s.shape = b.dataset.shape;
+      if (b.dataset.shape !== "custom") shape(b.dataset.shape);
       draw();
     });
     body.querySelector("#gap").oninput = (e) => {
@@ -8356,18 +8435,23 @@ function openFormation(sim2, d, body, done) {
     };
     body.querySelectorAll("[data-do]").forEach((b) => b.onclick = () => {
       const a = b.dataset.do;
-      if (a === "lead") s.order = [s.pick, ...s.order.filter((id) => id !== s.pick)];
+      if (a === "lead") {
+        const i = s.order.indexOf(s.pick);
+        if (custom()) s.at.unshift(...s.at.splice(i, 1));
+        s.order.unshift(...s.order.splice(i, 1));
+      }
       if (a === "sort") {
         const w = (id) => FRONT.indexOf(sim2.byId[id].weapon);
         s.order.sort((x, y) => w(x) - w(y));
-        if (s.shape === "custom") s.shape = "wedge";
+        if (custom()) shape(s.base);
       }
       if (a !== "ok") return draw();
       snap(d);
-      const later = setFormation(sim2, d, { shape: s.shape, order: [...s.order], spacing: +s.spacing.toFixed(1), slots: s.shape === "custom" ? s.slots : void 0 });
+      const moved = s.at.some((p, i) => p.slot !== i), slots = moved ? { ...Object.fromEntries(s.order.map((id, i) => [id, { ...s.at[i] }])), $: { shape: s.base, cap: s.cap, few: s.few } } : void 0;
+      const later = setFormation(sim2, d, { shape: kind2(), order: [...s.order], spacing: +s.spacing.toFixed(1), slots });
       d.sel = [...s.order];
       d.used = false;
-      d.msg = `Formace ${SHAPES[s.shape].name} (${s.order.length})${later ? " vznikne, až dodělají, co mají teď" : ""}. Teď ťukni, kam má jít.`;
+      d.msg = `Formace ${SHAPES[kind2()].name} (${s.order.length})${later ? " vznikne, až dodělají, co mají teď" : ""}. Teď ťukni, kam má jít.`;
       done();
     });
     drag();
@@ -8379,6 +8463,19 @@ function openFormation(sim2, d, body, done) {
       return { x: (e.clientX - r.left - r.width / 2) * k + W / 2, y: (e.clientY - r.top - r.height / 2) * k + H / 2 };
     };
     let hold = null;
+    const settle2 = (i, k) => {
+      s.at[i] = { slot: k };
+      s.pick = s.free = null;
+      draw();
+    };
+    svg.onclick = (e) => {
+      const h = e.target.closest("[data-free]");
+      if (!h) return;
+      const k = +h.dataset.free;
+      if (s.pick) return settle2(s.order.indexOf(s.pick), k);
+      s.free = s.free === k ? null : k;
+      draw();
+    };
     svg.onpointerdown = (e) => {
       const g = e.target.closest("[data-f]");
       if (!g) return;
@@ -8397,22 +8494,17 @@ function openFormation(sim2, d, body, done) {
       const { id, moved } = hold, q = at2(e), p = spots();
       hold = null;
       if (!moved) {
+        if (s.free !== null) return settle2(s.order.indexOf(id), s.free);
         s.pick = s.pick === id ? null : id;
         return draw();
       }
       const mx = (X(q.x) - v.ox) / v.u, my = (Y(q.y) - v.oy) / v.u, i = s.order.indexOf(id);
       const over = s.order.findIndex((o2, k) => o2 !== id && Math.hypot(p[k].x - mx, p[k].y - my) * v.u < 17);
-      if (over >= 0) {
-        [s.order[i], s.order[over]] = [s.order[over], s.order[i]];
-        if (s.shape === "custom") {
-          const a = s.order[i], b = s.order[over], t = s.slots[a];
-          s.slots = { ...s.slots, [a]: s.slots[b], [b]: t };
-        }
-      } else {
-        const round = (x) => Math.round(x * 4) / 4;
-        s.slots = Object.fromEntries(s.order.map((o2, k) => [o2, { back: round(p[k].back), side: round(p[k].side) }]));
-        s.slots[id] = { back: round(my / s.spacing), side: round(-mx / s.spacing) };
-        s.shape = "custom";
+      s.free = null;
+      if (over >= 0) [s.order[i], s.order[over]] = [s.order[over], s.order[i]];
+      else {
+        const fine = (x) => Math.round(x * 100) / 100;
+        s.at[i] = { back: fine(my / s.spacing), side: fine(-mx / s.spacing) };
       }
       draw();
     };
@@ -9639,11 +9731,11 @@ function wrapPeerConnectionEvent(window2, eventNameToWrap, wrapper) {
   if (!window2.RTCPeerConnection) {
     return;
   }
-  const addEventListener = Object.getOwnPropertyDescriptor(
+  const addEventListener2 = Object.getOwnPropertyDescriptor(
     EventTarget.prototype,
     "addEventListener"
   );
-  if (!addEventListener.writable) {
+  if (!addEventListener2.writable) {
     log("Unable to polyfill events");
     return;
   }
@@ -13956,7 +14048,7 @@ var gen = 0;
 var tale = null;
 var forgo = false;
 var SEG = 5;
-var VERSION = "2.9";
+var VERSION = "3.0";
 var SHOUTS = { 3: 3, 5: 4, 10: 5 };
 var DUEL_SEG = 7;
 var duel = null;
@@ -14717,6 +14809,9 @@ var toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() :
 });
 document.body.classList.toggle("nofull", !canFull);
 $("full").onclick = toggleFull;
+addEventListener("contextmenu", (e) => {
+  if (!e.target.closest?.("input,textarea,pre,.err,.code,#copied")) e.preventDefault();
+});
 $("zin").onclick = () => view.zoom(0.75);
 $("zout").onclick = () => view.zoom(1.33);
 $("zc").onclick = () => view.reset();

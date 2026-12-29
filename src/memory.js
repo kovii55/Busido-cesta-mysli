@@ -52,7 +52,9 @@ function clueTo(w, bush) {
 }
 const SIGNS = [['najednou vyletěli ptáci', /ptac|ptak/], ['náhle ztichli cvrčci', /cvrc/], ['se stébla hnula proti větru', /stebl|trav|vitr|vetr/], ['se zablesklo, jako když slunce padne na kov', /zablesk|kov|odlesk|slunc/],
   ['zavrčel toulavý pes a nechtěl jít dál', /\bpes|\bpsa|psi/], ['ležely čerstvě ulámané větvičky', /vetvi|ulam/], ['bylo cítit rybí olej z naleštěné zbroje', /olej|citit|smrad|vun/], ['se srnka v půli kroku otočila a utekla', /srn/]];
-const LIES = [['měl upito', /upit|opil|sake/], ['viděl to jen za tmy', /tm[aeyo]|noc/], ['pletl si, který je den', /\bden\b|dny|plet/], ['předtím tvrdil, že viděl i draka', /drak/], ['chtěl za to zaplatit', /zaplat|peniz|penez|mince/], ['stál prý celou dobu zády', /zady|otocen/]];
+// Drobná zvláštnost vypravěče: jediné, podle čeho se pozná, že se na jeho hlášení nedá spolehnout
+const LIES = [['Páchlo z něj saké', /sak|pach|pil|opil/], ['Bylo to prý za noci bez měsíce', /noc|mesic|\btm/], ['Dvakrát se spletl, který je den', /\bden\b|splet|plet/], ['Cestou k nám prý potkal i draka', /drak/], ['Celou dobu natahoval ruku pro minci', /minc|\bruk|peniz|penez|zaplat/],
+  ['Prý u toho seděl otočený zády', /zad|otoc/], ['Kapuci si nesundal, ani když ho o to stráž požádala', /kapuc|tvar/], ['Když to měl zopakovat, vyprávěl to trochu jinak', /jinak|zopak|zmen/], ['Pořád se přitom ohlížel k severu', /ohliz|sever/]];
 
 export function pool(sim) {
   const w = sim.world, foes = sim.units.filter(u => u.team === 'enemy'), guns = foes.filter(isGun), gun = guns[0], out = [];
@@ -93,7 +95,8 @@ const NUM = ['zadn|nula', 'jed(en|na|no|nu|noho)', 'dv(a|e|ou|oj)', 'tri|troj|tr
 const numberRe = n => new RegExp(`\\b${n}\\b|\\b(${NUM[n] ?? 'xx'})`);
 
 // --- hlášení bez AI: pokaždé jiný výběr, jiní svědkové a jiná podání ---
-const WITNESS = ['Zvěd', 'Rybář', 'Dřevorubec', 'Mnich', 'Uhlíř', 'Převozník', 'Pastevec', 'Hattori', 'Takeda', 'Poslíček', 'Lovec'];
+const WITNESS = ['Zvěd', 'Rybář', 'Dřevorubec', 'Mnich', 'Uhlíř', 'Převozník', 'Pastevec', 'Hattori', 'Takeda', 'Poslíček', 'Lovec', 'Poutník', 'Kramář', 'Podomní zpěvák', 'Kovář', 'Bylinkář', 'Ponocný', 'Sběrač hub', 'Mlynář', 'Starý lučištník', 'Rákosník', 'Kuchař'];
+const EXPOSED = /zr[aá]d|lh[aá][rř]|l[zž]iv|podvod|nespolehliv|fale[sš]n|vyzv[eě]da|[sš]peh|[sš]pion|pochybn|ned[uů]v[eě]ryhodn|podez[rř]el/i; // tím by se nespolehlivý svědek prozradil
 export function scout(sim) {
   const r = rng(sim.world.seed + 31), shuffle = l => l.map(x => [r(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), pick = l => l[Math.floor(r() * l.length)];
   const items = pool(sim), people = shuffle(WITNESS), spy = sim.units.find(u => u.lurk), facts = [], reports = [];
@@ -107,12 +110,14 @@ export function scout(sim) {
   }
   if (r() < 0.6) {
     const spyBush = spy && items.find(i => i.id.startsWith('lecka:')).bush, it = pick(items.filter(i => i.id.startsWith('fama:') && i.bush !== spyBush));
-    if (it) { const [why, re] = pick(LIES), by = pick(['Poutník', 'Kramář', 'Podomní zpěvák']); add(it, by, `tvrdí, že se někdo skrývá ${it.clue.text}. Jenže ${why}.`, `hlášení bylo nespolehlivé, nikdo tam není.`, { q: 'Které hlášení bylo nespolehlivé, proč a na jaké místo ukazovalo?', points: [{ label: by, yes: new RegExp(plain(by).slice(0, 6)) }, { label: 'proč', yes: re }, { label: `místo ${quote(it.clue.mark)}`, yes: stem(it.clue.mark) }] }); }
+    if (it) { // mluví stejně jako ostatní, prozradí ho jen drobnost na konci
+      const [why, re] = pick(LIES), by = people.splice(people.findIndex(p => !['Hattori', 'Takeda'].includes(p)), 1)[0], [sign] = pick(SIGNS.filter(q => !reports.some(t => t.includes(q[0]))));
+      add(it, by, `si všiml, že ${it.clue.text} ${sign}. ${why}.`, `hlášení bylo nespolehlivé, nikdo tam není.`, { q: 'Které hlášení bylo nespolehlivé, proč a na jaké místo ukazovalo?', points: [{ label: by, yes: new RegExp(plain(by).slice(0, 6)) }, { label: 'proč', yes: re }, { label: `místo ${quote(it.clue.mark)}`, yes: stem(it.clue.mark) }] }); }
   }
   const rest = shuffle(items.filter(i => i.say && !i.id.startsWith('videt:') && (!i.rare || r() < 0.2)));
   // o střelci se dozvíme většinou, ostatní se střídá
   rest.sort((a, b) => (b.id === 'strelec' && r() < 0.75) - (a.id === 'strelec' && r() < 0.75));
-  chosen.push(...rest.slice(0, 3 + Math.floor(r() * 2)));
+  chosen.push(...rest.slice(0, Math.max(4 - reports.length - chosen.length, 3 + Math.floor(r() * 2))));
   for (const it of chosen) add(it, people.pop() ?? 'Zvěd', pick(it.say));
   const order = shuffle(reports.map((_, i) => i));
   sim.startFacts = order.map(i => facts[i]);
@@ -122,7 +127,7 @@ export function scout(sim) {
 
 // --- hlášení a záměr nepřítele od AI ---
 export function scenarioPrompt(sim, recent = [], story = null) {
-  const items = pool(sim);
+  const items = pool(sim), people = WITNESS.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, 10).map(x => x[1]);
   return `Jsi autor bitev ve hře o samurajích, která trénuje paměť a logiku. Připrav pozorování před bojem, pokaždé jiné a zapamatovatelné. Odpověz POUZE jedním JSON objektem.
 FORMÁT: {"title":"název bitvy","briefing":"2 až 3 věty: proč se tu bojuje a co je na místě zvláštního","doctrine":"klíč","ambush":"id úkrytu nebo null","reports":[{"who":"kdo to hlásí","text":"co přesně viděl, slyšel, cítil nebo našel, 1 až 2 věty","items":["id položky"],"reliable":true}]}
 BITVA: ${sim.world.biome}, ${sim.size} na ${sim.size}
@@ -135,9 +140,9 @@ PRAVIDLA
 - Vyber-li ambush, musí na něj ukazovat právě jedno hlášení s položkou "lecka:<id>". Bez léčky (null) žádnou takovou položku nepoužij.
 - Nic neprozrazuj přímo. Hráč to musí domyslet ze stopy: zvuk, pach, chování zvířat, zapomenutý předmět, útržek hovoru. Polohu ale popiš přesně, vůči pojmenovanému místu ze seznamu, jeho název piš doslova.
 - Aspoň jedno hlášení ať nese detail, který se bude později hodit spojit s jiným (čas, barva, počet, kdo to řekl).
-- Nejvýš jedno hlášení je nespolehlivé ("reliable":false, položka "fama:…") a z textu se to dá poznat.
+- Nejvýš jedno hlášení je nespolehlivé ("reliable":false, položka "fama:…"). Zní stejně věrohodně jako ostatní, prozradí ho jen jedna drobná zvláštnost v chování vypravěče nebo v příběhu, které si všimne jen pozorný hráč. Nikdy ho neoznač: v "who" ani v "text" nesmí být zrádce, lhář, špeh, podvodník, podezřelý ani nespolehlivý.
 - Žádná čísla souřadnic, žádná jména nepřátel (kromě položky "jmeno"), žádné zbraně jmenovitě.
-- Svědci ať jsou různí a mluví různě. Nepoužívej znovu tyto nápady z minulých bitev: ${JSON.stringify(recent.slice(-12))}`;
+- Svědci ať jsou různí a mluví různě. Vyber je hlavně z těchto lidí: ${people.join(', ')}. Pořadí hlášení promíchej, nespolehlivé ani to o střelci nedávej vždy na stejné místo. Nepoužívej znovu tyto nápady z minulých bitev: ${JSON.stringify(recent.slice(-12))}`;
 }
 export function readScenario(json, sim, doctrine = null) {
   if (doctrine) json = { ...json, doctrine };
@@ -145,6 +150,13 @@ export function readScenario(json, sim, doctrine = null) {
   const ambush = json.ambush && items['lecka:' + json.ambush] ? json.ambush : null;
   const reports = (Array.isArray(json.reports) ? json.reports : []).filter(q => String(q?.text ?? '').trim().length > 14)
     .map(q => ({ who: String(q.who ?? 'Zvěd').trim(), text: String(q.text).trim(), items: (Array.isArray(q.items) ? q.items : [q.items]).filter(id => items[id]) })).filter(q => q.items.length).slice(0, 8);
+  const spare = WITNESS.filter(p => !['Hattori', 'Takeda'].includes(p) && !reports.some(q => q.who.includes(p)));
+  for (const q of reports) {
+    if (EXPOSED.test(q.who)) q.who = spare.splice(Math.floor(Math.random() * spare.length), 1)[0] ?? 'Poutník';
+    const kept = (q.text.match(/[^.!?]+[.!?]*["“”]?\s*/g) ?? []).filter(t => !EXPOSED.test(t)).join('').trim();
+    if (kept.length > 14) q.text = kept;
+  }
+  for (let i = reports.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [reports[i], reports[j]] = [reports[j], reports[i]]; } // pokaždé mluví v jiném pořadí
   if (reports.length < 4) throw new Error('Málo použitelných hlášení (potřeba aspoň 4 s platným "items").');
   if (!DOCTRINES[json.doctrine]) throw new Error(`Neznámá "doctrine": ${json.doctrine}`);
   const spied = reports.flatMap(q => q.items).filter(id => id.startsWith('lecka:'));
