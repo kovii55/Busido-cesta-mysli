@@ -4,7 +4,9 @@ import { NAMES } from './plan.js';
 import * as story from './story.js';
 import * as mini from './mini.js';
 import { createMini } from './miniui.js';
-import { newCode, cleanCode } from './net.js';
+import { createParty } from './party.js';
+import { createSocial } from './social.js';
+import { createPeople } from './peopleui.js';
 import { createCloud } from './cloud.js';
 import { createAccount } from './accountui.js';
 import { FIREBASE } from './firebase.js';
@@ -19,60 +21,53 @@ const SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 }; // míst
 
 export const campOf = theme => SCENES[theme] ?? 3;
 
-export function createMenu({ root, view, start, startStory, showSettings, scene, meet, startDuel, full }) {
-  let net = { state: 'idle' }, call = null, even = true; // hledání soupeře
-  let screen = null, size = store.lastMode(), tab = 'helmet', sure = false, note = '', buying = '';
+export function createMenu({ root, view, start, startStory, showSettings, scene, startDuel, full, version }) {
+  let screen = null, pick = store.lastPick(), tab = 'helmet', sure = false, note = '', buying = '';
   const earned = () => Object.entries(store.BADGES).filter(([k]) => store.hasBadge(k)).map(([, b]) => `${b[0]} ${b[1]}`);
   const games = createMini({ root, back: () => api.show('mini'), badges: earned, today: () => store.dayOf() });
   // Účet: postup se nahrává sám, v menu se po změně jen překreslí
   let was = '';
-  const cloud = createCloud({ config: FIREBASE, store: { data: store.packed, load: store.unpack, fresh: store.isFresh, reset: store.resetAll, brief: store.brief }, idle: () => api.open, changed: st => {
-    account.draw(); const now = [st.user?.email, !!st.choice, store.packed()].join('|'); if (now === was) return; was = now;
+  const cloud = createCloud({ config: FIREBASE, leaving: () => { party.leave(); return social.off(); }, wiping: () => social.wipe(), store: { data: store.packed, load: store.unpack, fresh: store.isFresh, reset: store.resetAll, brief: store.brief }, idle: () => api.open, changed: st => {
+    account.draw(); if (st.user) social.start(); else if (social.state.on) social.off(); people.refresh(); const now = [st.user?.email, !!st.choice, store.packed()].join('|'); if (now === was) return; was = now;
     if (!api.open) return; view.setLook(store.lookOf(store.profile())); if (['home', 'stats', 'data'].includes(screen)) draw();
   } });
   const account = createAccount({ cloud, redraw: () => api.open && draw() });
+  const party = createParty({ version, busy: () => !api.open, begin: startDuel, changed: what => { turn(what); people.party(what); }, me: () => { const c = store.card(); return { name: c.jmeno || 'Velitel', points: c.body, tag: social.state.tag, look: store.lookOf(store.profile()) }; } });
+  const social = createSocial({ kit: () => cloud.kit(), card: store.card, where: () => !api.open ? 'bitva' : party.state?.other ? 'party' : 'menu', changed: what => { people.social(what); const n = root.querySelector('#asks'); if (n) n.textContent = people.asks() || ''; } });
+  // V party nabízí HRÁT společnou bitvu, po jejím konci zase to, co bylo vybrané předtím
+  let solo = null;
+  function turn(what) { if (what === 'prisel' && !party.state?.quick && pick !== 'duel') { solo = pick; pick = 'duel'; if (screen === 'home') draw(); } else if (what === 'konec' && solo !== null) { if (pick === 'duel') pick = solo; solo = null; if (screen === 'home') draw(); } }
+  const go = box => box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { note = ''; account.leave(); people.leave(); api.show(b.dataset.go); });
+  const people = createPeople({ party, social, cloud, store, view, open: () => screen, pick: () => pick, show: s => api.show(s), redraw: go });
+  setInterval(() => party.tick(), 500); setInterval(() => people.refresh(), 5000);
+  addEventListener('pagehide', () => party.leave());
   const api = {
-    cloud,
+    cloud, party,
     get open() { return screen !== null; },
     get live() { return ['home', 'modes', 'editor'].includes(screen); }, // jen tady je za menu vidět 3D
     area() { const t = root.querySelector('.mtop'), b = root.querySelector('.mbot'); return { top: t?.getBoundingClientRect().bottom ?? 0, bottom: b?.getBoundingClientRect().top ?? innerHeight }; },
-    join(code) { api.show('duel'); seek('join', cleanCode(code)); },
+    join(code) { api.show('duel'); party.join(code); },
     show(s, say) {
-      if (s !== 'duel') hang(); else if (say !== undefined || net.state !== 'idle') { hang(); net.say = say; }
-      if (screen === null) { const keys = Object.keys(SCENES); scene(SCENES[keys[new Date().getDate() % keys.length]]); }
+      const back = screen === null;
+      if (back) { const keys = Object.keys(SCENES); scene(SCENES[keys[new Date().getDate() % keys.length]]); }
       if (buying) { buying = ''; view.setLook(store.lookOf(store.profile())); }
       games.stop(); screen = s; sure = false; document.body.classList.add('menu');
       view.cam.mode = s === 'editor' ? 'editor' : 'lobby'; view.cam.turn = s === 'editor' ? 0.35 : 0; view.cam.weapon = store.profile().weapon;
-      draw();
+      draw(); if (back) people.party('zpet'); if (say) people.tell(say);
     },
-    hide() { games.stop(); call = null; net = { state: 'idle' }; screen = null; root.innerHTML = ''; document.body.classList.remove('menu'); view.cam.weapon = null; view.cam.mode = 'follow'; },
+    hide() { games.stop(); screen = null; people.refresh(); social.poke(); root.innerHTML = ''; document.body.classList.remove('menu'); view.cam.weapon = null; view.cam.mode = 'follow'; },
   };
-  function hang() { call?.stop(); call = null; net = { state: 'idle' }; }
-  function seek(mode, code) {
-    hang(); net = { state: mode, code };
-    call = meet({ mode, code, size, say: what => { net.what = what; draw(); }, fail: t => { hang(); net.say = t; draw(); }, ready: link => { call = null; net = { state: 'met' }; draw(); startDuel(link, size, even); } });
-    draw();
-  }
-  const invite = () => `${location.origin}${location.pathname}#party=${net.code}`;
   const back = title => `<div class="mhead"><button data-go="home">‹ Zpět</button><h2>${title}</h2></div>`;
   const pct = v => v === null || v === undefined ? '–' : Math.round(v) + ' %';
 
-  const tale = () => { const s = story.load(), on = s && s.step !== 'done'; return `<button class="mode tale" data-go="story"><span class="ico">📜</span><span><b>${on ? 'Pokračovat v příběhu' : 'Začít příběh'}</b><small>${on ? story.heading(s) : 'Rozhodnutí, stopy a bitvy, které z nich plynou'}</small></span><em>▸</em></button>`; };
+  const mode = () => { // co spustí HRÁT
+    if (pick === 'duel') return ['Proti hráči', people.status(), '', '🤝'];
+    if (pick === 'story') { const s = story.load(); return ['Příběh', s && s.step !== 'done' ? esc(story.heading(s)) : 'Rozhodnutí, stopy a bitvy, které z nich plynou', '', '📜']; }
+    return MODES[pick];
+  };
   const pages = {
-    duel() {
-      const st = net.state, chips = `<div class="chips">${Object.entries(MODES).map(([k, m]) => `<button data-dsize="${k}" class="${+k === size ? 'on' : ''}">${m[1]}</button>`).join('')}</div>`;
-      const body = st === 'host' ? `<h3>Tvoje párty (${MODES[size][1]}, ${even ? 'souměrná' : 'různorodá'} mapa)</h3><p>${net.what === 'host' ? 'Pošli kamarádovi tenhle kód a nech hru otevřenou:' : 'Zakládám párty…'}</p>${net.what === 'host' ? `<p class="code">${net.code}</p><button class="shout" data-copy>📋 Zkopírovat odkaz s pozvánkou</button><p class="small" id="copied"></p>` : ''}<button class="shout" data-hang>Zrušit</button>`
-        : st === 'join' ? `<p>Připojuji se k párty <b>${esc(net.code)}</b>…</p><button class="shout" data-hang>Zrušit</button>`
-        : st === 'random' ? `<p>Hledám soupeře na ${MODES[size][1]}…</p><p class="small">Najdu jen toho, kdo má tohle hledání otevřené ve stejnou chvíli a stejně velkou bitvu. Nech hru otevřenou.</p><button class="shout" data-hang>Zrušit</button>`
-        : st === 'met' ? '<p>Soupeř nalezen, připravuji bojiště…</p>'
-        : `${net.say ? `<p class="hint">${esc(net.say)}</p>` : ''}${chips}<div class="chips"><button data-even="1" class="${even ? 'on' : ''}">⚖️ Souměrná mapa</button><button data-even="" class="${even ? '' : 'on'}">🏞 Různorodá mapa</button></div>
-          <p class="small">${even ? 'Obě strany mají přesně stejný terén, nikdo nemá výhodu.' : 'Každá strana má jiný terén a jiný počet úkrytů, někdy i tvrz. Jedna strana může mít trochu výhodu.'}</p><button class="seal" data-host>Založit párty</button>
-          <p class="small">Máš kód od kamaráda? Velikost bitvy i mapu určí on.</p><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-join>Připojit se</button></div>
-          <button class="seal" data-random>Náhodný soupeř</button>
-          <p class="small">Mapu určí ten, kdo začal hledat dřív.</p>
-          <p class="small">Hraje se přímo mezi oběma zařízeními, takže se dozvědí svoji IP adresu. Jméno ani zprávy se neposílají.</p>`;
-      return `<div class="page">${back('Proti hráči')}${body}</div>`;
-    },
+    duel() { return `<div class="page">${back('Party')}${people.slot()}</div>`; },
+    friends() { return `<div class="page">${back('Přátelé')}${people.slot()}</div>`; },
     story() {
       const s = story.load(), on = s && s.step !== 'done', f = s ?? story.fresh();
       return `<div class="page">${back('Příběh')}<h3>${on || s ? esc(story.heading(f)) : 'Tažení proti klanu Kurogane'}</h3>
@@ -83,18 +78,18 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
         ${f.log.length ? `<h3>Co se stalo</h3><ul class="small">${f.log.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}<button class="shout" data-restart>${sure ? 'Opravdu smazat rozehraný příběh?' : 'Začít příběh od začátku'}</button>` : ''}</div>`;
     },
     home() {
-      const p = store.profile(), r = store.rank(), [n, vs, , icon] = MODES[size];
+      const p = store.profile(), r = store.rank(), [n, vs, , icon] = mode();
       return `<div class="mtop"><button class="fullbtn" data-full title="Celá obrazovka">⛶</button><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
           <div class="who"><b>${esc(p.name || NAMES.velitel)}</b><span>${r.name} · ${r.points}</span></div>
           <div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${store.todayLine()}</p></div>
-        <div class="mbot">${cloud.state.choice ? '<button class="mode tale" data-go="data"><span class="ico">⚠️</span><span><b>Vyber postup</b><small>V účtu a v zařízení je jiný</small></span><em>▸</em></button>' : ''}${tale()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small>${vs}</small></span><em>změnit ▸</em></button>
+        <div class="mbot">${cloud.state.choice ? '<button class="mode tale" data-go="data"><span class="ico">⚠️</span><span><b>Vyber postup</b><small>V účtu a v zařízení je jiný</small></span><em>▸</em></button>' : ''}${people.slot()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small id="modeSub">${vs}</small></span><em>změnit ▸</em></button>
           <button class="seal play" data-play>HRÁT</button>
-          <div class="grid"><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
+          <div class="grid five"><button data-go="friends">👥<span>Přátelé</span><i class="dot" id="asks">${people.asks() || ''}</i></button><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
     },
     modes() {
-      return `<div class="sheet mbot">${back('Vyber režim')}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === size ? ' on' : ''}" data-size="${k}"><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join('')}
-        <button class="big-mode" data-go="duel"><span class="ico">🤝</span><span><b>Proti hráči</b><small>S kamarádem přes kód, nebo náhodný soupeř.</small></span></button>
-        <button class="big-mode" data-go="story"><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>
+      return `<div class="sheet mbot">${back('Vyber režim')}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === pick ? ' on' : ''}" data-size="${k}"><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join('')}
+        <button class="big-mode${pick === 'duel' ? ' on' : ''}" data-size="duel"><span class="ico">🤝</span><span><b>Proti hráči</b><small>Party s přítelem nebo přes kód, případně náhodný soupeř.</small></span></button>
+        <button class="big-mode${pick === 'story' ? ' on' : ''}" data-size="story"><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>
         <button class="big-mode" data-go="mini"><span class="ico">🧩</span><span><b>Minihry</b><small>Krátký trénink paměti, logiky a znalostí s odměnami.</small></span></button></div>`;
     },
     stats() {
@@ -148,11 +143,11 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     const box = root.querySelector('.opts, .page, .sheet'); if (box && root.dataset.last === screen) box.scrollTop = old;
     root.dataset.last = screen;
     const on = (q, fn) => root.querySelectorAll(q).forEach(b => b.onclick = () => fn(b));
-    on('[data-go]', b => { note = ''; account.leave(); api.show(b.dataset.go); });
+    go(root); people.draw();
     on('[data-mini]', b => games.start(b.dataset.mini));
-    on('[data-play]', () => start(size)); on('[data-story]', startStory);
+    on('[data-play]', () => ['duel', 'story'].includes(pick) ? api.show(pick) : start(pick)); on('[data-story]', startStory);
     on('[data-restart]', () => { if (!sure) { sure = true; return draw(); } sure = false; story.save(null); draw(); });
-    on('[data-size]', b => { size = +b.dataset.size; store.saveMode(size); api.show('home'); });
+    on('[data-size]', b => { const v = b.dataset.size; pick = +v || v; store.savePick(pick); api.show('home'); });
     on('[data-reset]', () => { if (!sure) { sure = true; return draw(); } sure = false; store.resetImprovement(); draw(); });
     on('[data-buy]', b => { // první ťuknutí ukáže na postavě, jak to vypadá, druhé koupí
       const k = b.dataset.buy, price = store.priceOf(store.PARTS[tab].of[k][2]);
@@ -165,12 +160,6 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     const acc = root.querySelector('#ucet'); if (acc) account.attach(acc);
     on('[data-wipe]', () => { if (!sure) { sure = true; return draw(); } sure = false; if (cloud.signed) return; store.resetAll(); note = 'Postup je smazaný, začínáš od nuly.'; view.setLook(store.lookOf(store.profile())); draw(); });
     on('[data-ai]', showSettings); on('[data-full]', full);
-    on('[data-dsize]', b => { size = +b.dataset.dsize; draw(); });
-    on('[data-even]', b => { even = !!b.dataset.even; draw(); });
-    on('[data-host]', () => seek('host', newCode())); on('[data-random]', () => seek('random'));
-    on('[data-hang]', () => { hang(); draw(); });
-    on('[data-join]', () => { const c = cleanCode(root.querySelector('#code').value); if (c.length === 6) seek('join', c); else { net.say = 'Kód má šest znaků.'; draw(); } });
-    on('[data-copy]', async () => { try { await navigator.clipboard.writeText(invite()); root.querySelector('#copied').textContent = 'Zkopírováno. Pošli odkaz kamarádovi.'; } catch { root.querySelector('#copied').textContent = invite(); } });
     on('[data-export]', () => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.exportData()], { type: 'application/json' })); a.download = `busido-zaloha-${store.dayOf()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       root.querySelector('#dataNote').textContent = 'Záloha uložena mezi stažené soubory.';

@@ -55,7 +55,7 @@ console.log('Konce', ends, 'okolnosti', twists, 'bitvy (výhra, prohra)', stats)
       if (S.clean(JSON.parse(JSON.stringify(q)))?.battle.recon !== kind) bad('recon-ulozeni', kind);
       if (kind === 'zvedove') { if (sim.intel.length < 3) bad('malo', sim.intel); continue; }
       if (sim.intel.some(t => old.test(t))) bad('vcera', kind, sim.intel); if (sim.intel.length < 2 || sim.intel.length > 5) bad('pocet-hlaseni', kind, sim.intel.length);
-      if (sim.intel.some(t => !sim.recon.who.some(p => t.startsWith(p + ' ')))) bad('kdo', sim.intel); if (kind === 'narychlo' && sim.units.some(u => u.lurk)) bad('ciha');
+      if (sim.intel.some(t => !sim.recon.who.some(p => t.startsWith(p + ': „') && t.endsWith('“')))) bad('kdo', sim.intel); if (kind === 'narychlo' && sim.units.some(u => u.lurk)) bad('ciha');
       // AI: včerejší hlášení se zahodí a cizí svědek se vymění
       const id = pool(sim).filter(i => !/^(fama|lecka)/.test(i.id)).map(i => i.id), rep = (who, text, i) => ({ who, text, items: [id[i % id.length]], reliable: true }), sc = readScenario({ title: 'x', briefing: 'y', doctrine: sim.doctrine, ambush: null, reports: [rep('Rybář', 'Včera v noci jsem se vrátil od řeky a slyšel je.', 0), rep('Mnich', 'Vidím nad nimi kouř z doutnáku.', 1), rep('Hattori', 'Jeden z nich napadá na nohu, vidíš to?', 2), rep('Takeda', 'Přešlapují a mají zbraně v rukou.', 3)] }, sim);
       if (sc.reports.length !== 3 || sc.reports.some(t => /Včera/.test(t.text) || t.who === 'Mnich')) bad('ai-prukum', sc.reports);

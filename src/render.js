@@ -115,6 +115,7 @@ export function createView(canvas, labelLayer) {
     labels[u.id] = el;
     views[u.id] = { ...f, weapon: null, type: null, cone: null, px: u.x, pz: u.z, x: u.x, z: u.z, face: u.face, walk: 0 };
   }
+  let guest = '';
   function setLook(look) { // překreslí Velitele hned, i uprostřed editoru
     heroLook = look;
     const v = views.velitel;
@@ -124,7 +125,15 @@ export function createView(canvas, labelLayer) {
     Object.assign(v, f, { weapon: null, type: null, cone: null });
   }
 
+  // Druhý hráč z party stojí v menu vedle mě místo mých mužů; null = zase moji muži
+  function setGuest(look) {
+    const key = look ? JSON.stringify(look) : '', v = views.hattori; if (key === guest || !v) return;
+    guest = key; v.root.traverse(o => o.geometry?.dispose()); v.root.removeFromParent();
+    const u = lastSim?.byId.hattori, f = makeFigure(look ?? lookFor(u ?? { id: 'hattori', team: 'ally' }, 1), { ink: true }); actors.add(f.root); Object.assign(v, f, { weapon: null, type: null, cone: null });
+  }
+
   function setWorld(sim) {
+    guest = '';
     const w = sim.world, r = rng(w.seed + 3);
     for (const g of [worldGroup, actors, overlay]) { g.traverse(o => o.geometry?.dispose()); g.clear(); }
     labelLayer.innerHTML = ''; views = {}; labels = {}; places = []; blockers = [];
@@ -357,8 +366,8 @@ export function createView(canvas, labelLayer) {
       v.root.visible = visible && !(first && u === who);
       if (lobby) { // sestava do menu
         if (act) { v.root.visible = false; labels[u.id].style.display = 'none'; continue; }
-        const i = Object.keys(LOBBY).indexOf(u.id), spot = LOBBY[u.id];
-        v.root.visible = i === 0 || (i > 0 && cam.mode === 'lobby');
+        const i = Object.keys(LOBBY).indexOf(u.id), duo = guest && cam.mode === 'lobby', spot = duo ? [i ? -0.72 : 0.72, 0] : LOBBY[u.id];
+        v.root.visible = i === 0 || (i > 0 && cam.mode === 'lobby' && !(duo && u.id !== 'hattori'));
         if (!v.root.visible) { labels[u.id].style.display = 'none'; continue; }
         v.root.scale.setScalar(1); v.body.rotation.x = 0;
         v.root.position.set(spot[0], h(spot[0], LOBBY_Z + spot[1]), LOBBY_Z + spot[1]);
@@ -398,7 +407,7 @@ export function createView(canvas, labelLayer) {
           html = enemy ? `<b>${markNo(sim, u.id)}</b>` : `<b>${NAMES[u.id][0]}${n >= 0 ? n + 1 : ''}</b>`;
         } else {
           const gun = u.weapon === 'teppo' && u.cooldown > 0 ? ` ⏳${u.cooldown.toFixed(0)}s` : '';
-          html = `<b>${enemy ? u.name.replace('Kurogane ', '') : NAMES[u.id]}</b> ${u.hidden ? '👁' : ''} ${Math.round(u.hp)}${sim.size > 3 && u !== who && cam.mode !== 'top' ? '' : `<i>${cam.mode === 'top' ? WEAPONS[u.weapon].name + gun : ''}${enemy ? '' : (cam.mode === 'top' ? ' · ' : '') + anon(sim, u.status)}</i>`}`;
+          html = `<b>${enemy ? u.name.split(' ').at(-1) : NAMES[u.id]}</b> ${u.hidden ? '👁' : ''} ${Math.round(u.hp)}${sim.size > 3 && u !== who && cam.mode !== 'top' ? '' : `<i>${cam.mode === 'top' ? WEAPONS[u.weapon].name + gun : ''}${enemy ? '' : (cam.mode === 'top' ? ' · ' : '') + anon(sim, u.status)}</i>`}`;
         }
         if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
       }
@@ -514,5 +523,5 @@ export function createView(canvas, labelLayer) {
     hemi.color.set(m.hemi[0]); hemi.intensity = m.hemi[1]; sun.color.set(m.sun[0]); sun.intensity = m.sun[1];
   }
   function endScene() { stage.clear(); }
-  return { cam, stage, sim: () => lastSim, playScene, endScene, setLook, setWorld, drawPlan, drawRoutes, pick, frame, zoom, set onTap(fn) { onTap = fn; }, reset: () => { cam.plan = { zoom: 1, x: 0, z: 0 }; cam.want = 9; cam.yaw = 0; cam.pitch = 0.35; cam.topWant = 38; cam.pan = { x: 0, z: 7 }; cam.free = false; } };
+  return { cam, stage, sim: () => lastSim, playScene, endScene, setLook, setGuest, setWorld, drawPlan, drawRoutes, pick, frame, zoom, set onTap(fn) { onTap = fn; }, reset: () => { cam.plan = { zoom: 1, x: 0, z: 0 }; cam.want = 9; cam.yaw = 0; cam.pitch = 0.35; cam.topWant = 38; cam.pan = { x: 0, z: 7 }; cam.free = false; } };
 }

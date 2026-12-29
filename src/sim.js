@@ -48,15 +48,18 @@ function deal(r, needGun, n = 3) {
   return pick.sort((a, b) => rank(b) - rank(a));
 }
 
-const ENEMIES = [['e_gun', 'Kurogane Džiró'], ['e_yari', 'Kurogane Saburó'], ['e_kat', 'Kurogane Rjú'], ['e_4', 'Kurogane Gen'], ['e_5', 'Kurogane Tecuo'], ['e_6', 'Kurogane Kaito'], ['e_7', 'Kurogane Goró'], ['e_8', 'Kurogane Isamu'], ['e_9', 'Kurogane Šin'], ['e_10', 'Kurogane Haruki']];
+const ENEMIES = [['e_gun', 'Džiró'], ['e_yari', 'Saburó'], ['e_kat', 'Rjú'], ['e_4', 'Gen'], ['e_5', 'Tecuo'], ['e_6', 'Kaito'], ['e_7', 'Goró'], ['e_8', 'Isamu'], ['e_9', 'Šin'], ['e_10', 'Haruki']]; // příjmení dostanou podle klanu
+// Klany obyčejných bitev. Nemají nic společného s příběhem, tam nepřátele přejmenuje story.js na Kurogane.
+const CLANS = ['Akagi', 'Kuroda', 'Šimazaki', 'Morikawa', 'Kanzaki', 'Išigami', 'Hajabusa', 'Tacumi'];
+export function setClan(sim, clan) { for (const u of sim.units) if (u.team === 'enemy') u.name = `${clan} ${u.name.split(' ').at(-1)}`; }
 export const DOCTRINES = {
   kryti_a_palba: { aggro: 6, hint: ['Vypadá to, že se drží zpátky a čekají.', 'Kopou se tam, jako by nechtěli nikam jít.'] },
-  obchvat: { aggro: 8, hint: ['Jeden z nich se prý rád toulá po křídle.', 'Někdo z nich se plížil stranou od ostatních.'] },
+  obchvat: { aggro: 8, hint: ['Jeden z nich se pořád toulá po křídle.', 'Někdo z nich se plížil stranou od ostatních.'] },
   prepad: { aggro: 5, hint: ['Domlouvali se šeptem a pak se jeden ztratil.', 'Jejich stopy končí v porostu.'] },
   drzeni_vysiny: { aggro: 7, hint: ['Hlídají si své místo a dál nejdou.', 'Mluvili o tom, že kdo má výhled, ten vyhrál.'] },
   vlny: { aggro: 9, hint: ['Křičeli, že půjdou jeden za druhým.', 'Rozdělili se na skupiny a dohadují se, kdo vyrazí první.'] },
   kleste: { aggro: 7, hint: ['Dívali se na obě krajní cesty, na střed ani jednou.', 'Ukazovali si oběma rukama, jako by svírali kleště.'] },
-  vypad: { aggro: 10, hint: ['Jsou netrpěliví, prý vyrazí hned zrána.', 'Už mají zbraně v rukou a přešlapují.'] },
+  vypad: { aggro: 10, hint: ['Jsou netrpěliví, chtějí vyrazit hned.', 'Už mají zbraně v rukou a přešlapují.'] },
 };
 
 export function makeSim(world, { fixed = false } = {}) {
@@ -80,17 +83,18 @@ export function makeSim(world, { fixed = false } = {}) {
   const cover = north.filter(f => f.type === 'boulder');
   const gunAt = cover[Math.floor(r() * cover.length)] ?? { x: 0, z: -10, radius: 1 };
   const nest = fixed ? null : world.forts?.find(f => f.z < -3); // je-li na jejich straně tvrz, obsadí ji střelec
-  units.push(mk('e_gun', 'Kurogane Džiró', 'enemy', theirs[0], nest ? nest.spots[0].x : gunAt.x + gunAt.radius + 0.9, nest ? nest.spots[0].z : gunAt.z - 0.3));
+  units.push(mk('e_gun', 'Džiró', 'enemy', theirs[0], nest ? nest.spots[0].x : gunAt.x + gunAt.radius + 0.9, nest ? nest.spots[0].z : gunAt.z - 0.3));
   const bush = north.find(f => f.type === 'bush');
   const second = doctrine === 'prepad' && bush ? bush : { x: -7, z: -11 };
-  units.push(mk('e_yari', 'Kurogane Saburó', 'enemy', theirs[1], second.x, second.z));
-  units.push(mk('e_kat', 'Kurogane Rjú', 'enemy', theirs[2], doctrine === 'obchvat' ? 12 : 6, -12));
+  units.push(mk('e_yari', 'Saburó', 'enemy', theirs[1], second.x, second.z));
+  units.push(mk('e_kat', 'Rjú', 'enemy', theirs[2], doctrine === 'obchvat' ? 12 : 6, -12));
   for (let i = 3; i < size; i++) { // další nepřátelé: střelci u krytů, ostatní ve skupinkách po celé šířce
     const rock = cover[(i * 2) % cover.length], gun = isGun({ weapon: theirs[i] });
     const x = gun && rock ? rock.x + (i % 2 ? 1.6 : -1.6) : [-13, -9, -3, 2, 9, 13, -6][i % 7] + (r() - 0.5) * 3, z = gun && rock ? rock.z - 1.6 : -9 - r() * 6;
     const p = nearestFree(grid, x, z), taken = units.some(o => dist(o, p) < 1.2);
     units.push(mk(ENEMIES[i][0], ENEMIES[i][1], 'enemy', theirs[i], taken ? p.x + 1.4 : p.x, taken ? p.z - 1.4 : p.z));
   }
+  setClan({ units }, CLANS[world.seed % CLANS.length]);
   const byId = Object.fromEntries(units.map(u => [u.id, u])), lineup = units.filter(u => u.team === 'ally').sort((a, b) => a.x - b.x || a.z - b.z).map(u => u.id); // jak stáli na začátku zleva doprava
   const sim = { dt: 0.05, size, lineup, tick: 0, squads: SQUADS.map(() => ({ ...EMPTY })), cur: 0, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], shotAt: {}, lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [], march: null, muster: null, away: null, clash: null, known: {}, seen: {}, events: [], seg: 0, alert: {}, marks: [], signals: {}, seq: 0, suspects: {} };
   if (world.duel) { // proti hráči: stejná výchozí místa z druhé strany, stejné životy, nikdo neví nic navíc
@@ -384,7 +388,7 @@ function followed(sim, who) {
 
 // Hráč nahlásil, že v porostu někdo je: všichni jsou ve střehu a střelec tam může vystřelit naslepo.
 // Hlášení je v bitvě jen pár, takže se nedá obejít paměť tím, že se nahlásí všechno.
-export const suspectLimit = sim => sim.size > 3 ? 3 : 2;
+export const suspectLimit = sim => ({ 3: 1, 5: 2, 10: 3 }[sim.size] ?? 1); // kolik porostů jde za celou bitvu nahlásit
 export const suspectsLeft = sim => suspectLimit(sim) - Object.keys(sim.suspects).length;
 export function suspect(sim, id) {
   const f = sim.world.features.find(q => q.id === id);

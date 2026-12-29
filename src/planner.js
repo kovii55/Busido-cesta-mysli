@@ -202,7 +202,7 @@ export function standing(sim, id, whole = false) {
 function mark(sim, d, id, only = false) {
   if (d.marks.includes(id)) { if (!only) { d.marks = d.marks.filter(x => x !== id); d.msg = 'Hlášení zrušeno.'; } return; }
   if (sim.suspects[id]) { d.msg = 'Tohle místo už je nahlášené.'; return; }
-  if (suspectsLeft(sim) - d.marks.length <= 0) { d.msg = `V jedné bitvě jdou nahlásit jen ${suspectLimit(sim)} místa.`; return; }
+  if (suspectsLeft(sim) - d.marks.length <= 0) { d.msg = `V téhle bitvě ${suspectLimit(sim) === 1 ? 'jde nahlásit jen jeden keř' : `jdou nahlásit nejvýš ${suspectLimit(sim) === 2 ? 'dva' : 'tři'} keře`}.`; return; }
   d.marks.push(id); d.msg = `Nahlášeno: v místě „${featureName(sim, id)}“ je nepřítel. Zbývá ${suspectsLeft(sim) - d.marks.length}.`;
 }
 const bare = s => !['formation_follow', 'detach_from_formation'].includes(s.type);

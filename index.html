@@ -2,9 +2,9 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FZunZj3ZK0ezgBLz3dYdilNn1mun7fcf7jlbglX3Vvk=' 'sha256-zHawbCbI5gKkY3EoHbhmrcouPwpRuvmQqnJi04gnDzM=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-o+d0qNvCCz1+wD6ggtfsm1wbnDSUa4Wy79Cd4AIM8hE=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js":"sha384-nc8BN5hY6lhg2k8N1lcOmLAbe6tYGZR8bUkg7GmHD0BLE2h9f0ft4k+/WQapSnhz"}}</script>
+<script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#3a2e25">
@@ -65,6 +65,11 @@ input[type=range]{padding:0;accent-color:#b8292f}
 .scene #card{max-width:560px}.say b{color:#e0b45a}.say p{font-size:17px;margin:2px 0 8px;min-height:3.2em}.say.tale p{font-style:italic;color:#e8d8b4}.opt{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 11px;border-color:#e0b45a}.two:empty{display:none}.up{color:#a9d18a}.down{color:#ffb4a8}.tale.mode{border-color:#e0b45a}
 .say-box{position:relative}.say-box textarea{padding-right:50px}#mic{position:absolute;right:6px;bottom:10px;width:40px;height:40px;border-radius:50%;font-size:18px;padding:0;background:#3a2e25}#mic.live{background:#b8292f;border-color:#ffd58a;animation:tep 1.2s infinite}@keyframes tep{50%{box-shadow:0 0 0 7px #b8292f55}}#micNote i{opacity:.65}
 #ucet .key{font-size:16px;letter-spacing:1px;overflow-wrap:anywhere}#ucet a{color:#e0b45a}
+#lide .duo{align-items:center}.duo,.pair{display:flex;gap:8px;align-items:stretch}.pair>button{flex:1;margin-top:6px}.duo{align-items:center;margin:6px 0}.duo .man{flex:1;background:#2f251d;border:1px solid #8a7050;border-radius:10px;padding:8px;text-align:center}.man small,.friend small{display:block;opacity:.85;font-size:12.5px}.mids{justify-content:center}
+.friend{display:flex;gap:6px;align-items:center;background:#2f251d;border:1px solid #6e573e;border-radius:9px;padding:6px 9px;margin:5px 0}.friend>div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.friend button{font-size:13px}.friend button:disabled{opacity:.6}
+.talk{background:#241b15;border:1px solid #6e573e;border-radius:10px;padding:6px 8px;margin:6px 0}.talk .lines{max-height:30vh;min-height:64px;overflow:auto;font-size:14px}.home .talk .lines{max-height:18vh;min-height:44px}.talk p{margin:3px 0;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.talk .mine b{color:#e0b45a}.talk .sys{opacity:.7;font-style:italic;font-size:12.5px}.write{display:flex;gap:6px;margin-top:5px}.write input{flex:1;min-width:0;font-size:16px}
+.dot{display:inline-block;background:#b8292f;color:#fff;border-radius:9px;min-width:18px;padding:0 5px;font-size:11.5px;font-style:normal;text-align:center}.dot:empty{display:none}.party{margin-bottom:8px}.party .mode{margin-bottom:0}.party .pair>button{font-size:13px;margin-bottom:0}.tag{letter-spacing:1px;color:#f0d9a0;user-select:text;-webkit-user-select:text}.tiny{padding:2px 7px}.rank td{padding:6px 4px;font-size:14px}.rank .me{background:#5a1f25aa}.leave{margin-top:14px}
+#zprava{position:fixed;z-index:30;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));max-width:500px;margin:auto;background:#3a2e25;border:1px solid #e0b45a;border-radius:12px;padding:9px 11px;box-shadow:0 6px 24px #000a;display:none}#zprava.on{display:block}
 /* minihry */
 .big-mode small{display:block}.ask svg{width:34px;height:42px;vertical-align:middle;background:#d9c698;border-radius:6px;margin-left:6px}
 a{color:#f0d9a0}#dlgBody details{border:1px solid #6e573e;border-radius:8px;padding:6px 9px}#dlgBody details details{border:0;padding:0}
@@ -89,10 +94,10 @@ h1{font-size:34px;letter-spacing:.22em;margin-right:-.22em;color:#f0d9a0;font-we
 .mode b,.big-mode b{display:block;font-size:17px;color:#f0d9a0}.mode small,.big-mode small{font-size:12.5px;opacity:.85}.mode em,.big-mode em{margin-left:auto;font-size:12px;white-space:nowrap;color:#e0b45a;font-style:normal}.ico{font-size:26px}
 .big-mode{border:1px solid #8a7050}.big-mode.on{border-color:#e87a96;background:#5a1f25ee}.big-mode:disabled,.big-mode.soon{opacity:.6;cursor:default}
 .play{font-size:23px;letter-spacing:.2em;padding:13px;margin:0 0 9px;border-radius:12px;box-shadow:0 3px 0 #6d141b}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.grid button{padding:8px 2px;font-size:20px;background:#3a2e25ee}.grid span{display:block;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.grid button{padding:8px 2px;font-size:20px;background:#3a2e25ee}.grid span{display:block;font-size:12px}.grid.five{grid-template-columns:repeat(5,1fr);gap:5px}.grid.five button{position:relative;padding:8px 0}.grid.five .dot{position:absolute;top:3px;right:4px}
 .sheet{margin-top:auto!important;max-height:78vh;overflow:auto;background:#3a2e25f5;border-top:1px solid #8a7050;border-radius:16px 16px 0 0;padding-top:12px}.editor .sheet{max-height:50vh}
 .page{height:100%;overflow:auto;background:#3a2e25;padding:calc(10px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}
-#menu.story,#menu.stats,#menu.mini,#menu.data{background:#3a2e25}
+#menu.duel,#menu.friends,#menu.story,#menu.stats,#menu.mini,#menu.data{background:#3a2e25}
 .mhead{display:flex;align-items:center;gap:12px;margin-bottom:8px;text-align:left}h2{font-size:20px;color:#f0d9a0;font-weight:normal}h3{margin:16px 0 4px;color:#e0b45a;font-size:16px}
 .stat{background:#2f251d;border:1px solid #6e573e;border-radius:10px;padding:8px 10px;margin:6px 0}.num{font-size:21px;color:#f0d9a0;margin:0 4px}.stat svg{width:100%;display:block}
 .gl{stroke:#6e573e;stroke-width:.6}.ax{fill:#cbb68c;font-size:9px}.ln{fill:none;stroke:#e87a96;stroke-width:2}.pt{fill:#e87a96}.day{fill:#8a6a48}.now{fill:#b8292f}
@@ -1738,15 +1743,19 @@ function deal(r, needGun, n = 3) {
   const rank2 = (k) => gun(k) ? 2 : WEAPONS[k].ranged ? 1 : 0;
   return pick2.sort((a, b) => rank2(b) - rank2(a));
 }
-var ENEMIES = [["e_gun", "Kurogane Džiró"], ["e_yari", "Kurogane Saburó"], ["e_kat", "Kurogane Rjú"], ["e_4", "Kurogane Gen"], ["e_5", "Kurogane Tecuo"], ["e_6", "Kurogane Kaito"], ["e_7", "Kurogane Goró"], ["e_8", "Kurogane Isamu"], ["e_9", "Kurogane Šin"], ["e_10", "Kurogane Haruki"]];
+var ENEMIES = [["e_gun", "Džiró"], ["e_yari", "Saburó"], ["e_kat", "Rjú"], ["e_4", "Gen"], ["e_5", "Tecuo"], ["e_6", "Kaito"], ["e_7", "Goró"], ["e_8", "Isamu"], ["e_9", "Šin"], ["e_10", "Haruki"]];
+var CLANS = ["Akagi", "Kuroda", "Šimazaki", "Morikawa", "Kanzaki", "Išigami", "Hajabusa", "Tacumi"];
+function setClan(sim2, clan) {
+  for (const u of sim2.units) if (u.team === "enemy") u.name = `${clan} ${u.name.split(" ").at(-1)}`;
+}
 var DOCTRINES = {
   kryti_a_palba: { aggro: 6, hint: ["Vypadá to, že se drží zpátky a čekají.", "Kopou se tam, jako by nechtěli nikam jít."] },
-  obchvat: { aggro: 8, hint: ["Jeden z nich se prý rád toulá po křídle.", "Někdo z nich se plížil stranou od ostatních."] },
+  obchvat: { aggro: 8, hint: ["Jeden z nich se pořád toulá po křídle.", "Někdo z nich se plížil stranou od ostatních."] },
   prepad: { aggro: 5, hint: ["Domlouvali se šeptem a pak se jeden ztratil.", "Jejich stopy končí v porostu."] },
   drzeni_vysiny: { aggro: 7, hint: ["Hlídají si své místo a dál nejdou.", "Mluvili o tom, že kdo má výhled, ten vyhrál."] },
   vlny: { aggro: 9, hint: ["Křičeli, že půjdou jeden za druhým.", "Rozdělili se na skupiny a dohadují se, kdo vyrazí první."] },
   kleste: { aggro: 7, hint: ["Dívali se na obě krajní cesty, na střed ani jednou.", "Ukazovali si oběma rukama, jako by svírali kleště."] },
-  vypad: { aggro: 10, hint: ["Jsou netrpěliví, prý vyrazí hned zrána.", "Už mají zbraně v rukou a přešlapují."] }
+  vypad: { aggro: 10, hint: ["Jsou netrpěliví, chtějí vyrazit hned.", "Už mají zbraně v rukou a přešlapují."] }
 };
 function makeSim(world, { fixed = false } = {}) {
   const size2 = world.size ?? 3;
@@ -1804,17 +1813,18 @@ function makeSim(world, { fixed = false } = {}) {
   const cover = north.filter((f) => f.type === "boulder");
   const gunAt = cover[Math.floor(r() * cover.length)] ?? { x: 0, z: -10, radius: 1 };
   const nest = fixed ? null : world.forts?.find((f) => f.z < -3);
-  units.push(mk("e_gun", "Kurogane Džiró", "enemy", theirs[0], nest ? nest.spots[0].x : gunAt.x + gunAt.radius + 0.9, nest ? nest.spots[0].z : gunAt.z - 0.3));
+  units.push(mk("e_gun", "Džiró", "enemy", theirs[0], nest ? nest.spots[0].x : gunAt.x + gunAt.radius + 0.9, nest ? nest.spots[0].z : gunAt.z - 0.3));
   const bush = north.find((f) => f.type === "bush");
   const second = doctrine === "prepad" && bush ? bush : { x: -7, z: -11 };
-  units.push(mk("e_yari", "Kurogane Saburó", "enemy", theirs[1], second.x, second.z));
-  units.push(mk("e_kat", "Kurogane Rjú", "enemy", theirs[2], doctrine === "obchvat" ? 12 : 6, -12));
+  units.push(mk("e_yari", "Saburó", "enemy", theirs[1], second.x, second.z));
+  units.push(mk("e_kat", "Rjú", "enemy", theirs[2], doctrine === "obchvat" ? 12 : 6, -12));
   for (let i = 3; i < size2; i++) {
     const rock2 = cover[i * 2 % cover.length], gun = isGun({ weapon: theirs[i] });
     const x = gun && rock2 ? rock2.x + (i % 2 ? 1.6 : -1.6) : [-13, -9, -3, 2, 9, 13, -6][i % 7] + (r() - 0.5) * 3, z = gun && rock2 ? rock2.z - 1.6 : -9 - r() * 6;
     const p = nearestFree(grid, x, z), taken = units.some((o2) => dist(o2, p) < 1.2);
     units.push(mk(ENEMIES[i][0], ENEMIES[i][1], "enemy", theirs[i], taken ? p.x + 1.4 : p.x, taken ? p.z - 1.4 : p.z));
   }
+  setClan({ units }, CLANS[world.seed % CLANS.length]);
   const byId = Object.fromEntries(units.map((u) => [u.id, u])), lineup2 = units.filter((u) => u.team === "ally").sort((a, b) => a.x - b.x || a.z - b.z).map((u) => u.id);
   const sim2 = { dt: 0.05, size: size2, lineup: lineup2, tick: 0, squads: SQUADS.map(() => ({ ...EMPTY })), cur: 0, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], shotAt: {}, lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [], march: null, muster: null, away: null, clash: null, known: {}, seen: {}, events: [], seg: 0, alert: {}, marks: [], signals: {}, seq: 0, suspects: {} };
   if (world.duel) {
@@ -2138,7 +2148,7 @@ function followed(sim2, who2) {
   const f = formationIn(sim2, who2.squad), ids = (f?.order ?? membersOf(sim2, who2.squad)).filter((id) => sim2.byId[id].hp > 0);
   return ids.length ? { lead: sim2.byId[ids[0]], depth: f ? Math.max(0, ...layout(f, ids).map((p) => p.back)) * f.spacing : 0 } : null;
 }
-var suspectLimit = (sim2) => sim2.size > 3 ? 3 : 2;
+var suspectLimit = (sim2) => ({ 3: 1, 5: 2, 10: 3 })[sim2.size] ?? 1;
 var suspectsLeft = (sim2) => suspectLimit(sim2) - Object.keys(sim2.suspects).length;
 function suspect(sim2, id) {
   const f = sim2.world.features.find((q) => q.id === id);
@@ -4029,16 +4039,23 @@ var SIGNS = [
   ["se srnka v půli kroku otočila a utekla", /srn/]
 ];
 var LIES = [
-  ["Páchlo z něj saké", /sak|pach|pil|opil/],
-  ["Bylo to prý za noci bez měsíce", /noc|mesic|\btm/],
-  ["Dvakrát se spletl, který je den", /\bden\b|splet|plet/],
-  ["Cestou k nám prý potkal i draka", /drak/],
-  ["Celou dobu natahoval ruku pro minci", /minc|\bruk|peniz|penez|zaplat/],
-  ["Prý u toho seděl otočený zády", /zad|otoc/],
-  ["Kapuci si nesundal, ani když ho o to stráž požádala", /kapuc|tvar/],
-  ["Když to měl zopakovat, vyprávěl to trochu jinak", /jinak|zopak|zmen/],
-  ["Pořád se přitom ohlížel k severu", /ohliz|sever/]
+  ["Předtím jsem si dal{a} trochu saké, to přiznávám", /sak|pil|opil/],
+  ["Byla zrovna noc bez měsíce, ale tohle jsem viděl{a} dobře", /noc|mesic|\btm/],
+  ["Bylo to včera. Nebo předevčírem? Dny se mi pletou", /\bden\b|\bdny\b|vcer|splet|plet/],
+  ["Cestou jsem mimochodem potkal{a} i draka", /drak/],
+  ["Za minci si vzpomenu i na víc", /minc|peniz|penez|zaplat/],
+  ["Byl{a} jsem k tomu přitom zády", /zad|otoc/],
+  ["A kapuci si radši nesundám", /kapuc|tvar/],
+  ["Prve jsem vám to možná říkal{a} trochu jinak", /jinak|zopak|zmen|prve/],
+  ["Jen se mě neptejte, kdo mě posílá", /posil|nept|kdo/]
 ];
+var SHE = /vesničanka|žena|služebná|babička|bylinkářka|mniška|dcera|Oharu/i;
+function speak(by, text) {
+  let t = String(text).trim().replace(/\{a\}/g, SHE.test(by) ? "a" : "");
+  if (/^[„“”"»‚'][^„“”"]*[“”"«‘']$/.test(t)) t = t.slice(1, -1).trim();
+  const inside = t.replace(/[„“”"]([^„“”"]+)[“”"]/g, "‚$1‘").replace(/[„“”"]/g, "").trim();
+  return `${String(by).trim().replace(/[:„“"]+$/, "")}: „${inside}“`;
+}
 function pool(sim2) {
   const w = sim2.world, foes = sim2.units.filter((u) => u.team === "enemy"), guns = foes.filter(isGun), gun = guns[0], out = [];
   const put = (id, truth, more) => out.push({ id, truth, value: 1, ...more });
@@ -4047,18 +4064,18 @@ function pool(sim2) {
     enemy: gun.id,
     tag: "střelec",
     value: 2,
-    say: bow ? [`slyšel drnčet tětivu. Prý to bylo ${from}.`, `našel u cesty zlomený šíp a ${from} zahlédl toulec.`, `viděl ${from} terč s hustě zapíchanými šípy.`] : [`slyšel praskat doutnák. Prý to bylo ${from}.`, `cítil střelný prach, vítr ho nesl ${from.replace("od nás ", "z místa od nás ")}.`, `viděl ${from} stoupat tenký modrý kouřek od doutnáku.`],
+    say: bow ? [`Slyšel{a} jsem drnčet tětivu. Bylo to ${from}.`, `Našel{a} jsem u cesty zlomený šíp a ${from} se mi mihl toulec.`, `Viděl{a} jsem ${from} terč s hustě zapíchanými šípy.`] : [`Slyšel{a} jsem praskat doutnák. Bylo to ${from}.`, `Cítil{a} jsem střelný prach, vítr ho nesl ${from.replace("od nás ", "z místa od nás ")}.`, `Viděl{a} jsem ${from} stoupat tenký modrý kouřek od doutnáku.`],
     q: "Jakou zbraň má podle stop nepřátelský střelec a na které straně je?",
     points: [{ label: "zbraň", yes: bow ? /jumi|\bluk|teti|drnc|\bsip|toul/ : /tepp|musk|doutn|prask|prach/, no: [bow ? /tepp|musk|doutn/ : /jumi|\bluk|teti/] }, sidePoint("strana", lateral(gun.x))]
   });
-  if (guns.length > 1) put("strelci", `Střelců s lukem nebo mušketou mají ${guns.length}.`, { tag: "střelec", value: 2, say: [`napočítal ${guns.length} toulce a rohy na prach dohromady.`, `viděl, jak si ${guns.length} z nich zkoušejí mířit přes řeku.`], q: "Kolik mají nepřátelé střelců?", points: [{ label: `${guns.length}`, yes: numberRe(guns.length) }] });
+  if (guns.length > 1) put("strelci", `Střelců s lukem nebo mušketou mají ${guns.length}.`, { tag: "střelec", value: 2, say: [`Napočítal{a} jsem jejich toulce a rohy na prach: dohromady ${guns.length}.`, `Viděl{a} jsem, jak si ${guns.length} z nich zkoušejí mířit přes řeku.`], q: "Kolik mají nepřátelé střelců?", points: [{ label: `${guns.length}`, yes: numberRe(guns.length) }] });
   for (const id of sim2.glimpsed) {
     const e = sim2.byId[id], p = nearestPlace(sim2, e, 9);
     put("videt:" + id, `Zahlédnutý nepřítel stojí ${lateral(e.x)}${p ? `, poblíž místa ${quote(p)}` : ""}; jeho zbraň nikdo nerozeznal.`, {
       enemy: id,
       tag: "zahlédnutý",
       value: 2,
-      say: [`zahlédl postavu ${lateral(e.x)}${p ? `, poblíž místa ${quote(p)}` : ""}. Zbraň nerozeznal.`, `ukazuje ${lateral(e.x)}: ${p ? `u místa ${quote(p)} ` : ""}někdo stojí a dívá se sem. Co má v ruce, nevidí.`],
+      say: [`Zahlédl{a} jsem postavu ${lateral(e.x)}${p ? `, poblíž místa ${quote(p)}` : ""}. Zbraň jsem nerozeznal{a}.`, `Podívejte, ${lateral(e.x)}: ${p ? `u místa ${quote(p)} ` : ""}někdo stojí a dívá se sem. Co má v ruce, nevidím.`],
       q: "Kde přesně stála zahlédnutá postava?",
       points: [sidePoint("strana", lateral(e.x)), ...p ? [{ label: `u místa ${quote(p)}`, yes: stem(p) }] : []]
     });
@@ -4070,7 +4087,7 @@ function pool(sim2) {
   const n = 1 + Math.floor(rng(w.seed + 5)() * foes.length), heavy = foes.find((u) => HEAVY.includes(u.weapon));
   put("pocet", `Nepřátel je aspoň ${n}. Přesný počet nikdo neví.`, {
     tag: "stopy",
-    say: [`našel v blátě stopy ${n === 1 ? "aspoň jednoho člověka" : `aspoň ${n} lidí`}.`, `napočítal u vyhaslého ohně ${n} ${n === 1 ? "misku" : n < 5 ? "misky" : "misek"} od rýže.`],
+    say: [`Našel{a} jsem v blátě stopy ${n === 1 ? "aspoň jednoho člověka" : `aspoň ${n} lidí`}.`, `Napočítal{a} jsem u vyhaslého ohně ${n} ${n === 1 ? "misku" : n < 5 ? "misky" : "misek"} od rýže.`],
     q: "Kolik nepřátel se dalo odhadnout ze stop?",
     points: [{ label: `aspoň ${n}`, yes: numberRe(n) }]
   });
@@ -4078,21 +4095,22 @@ function pool(sim2) {
     enemy: heavy.id,
     tag: "výzbroj",
     value: 2,
-    say: heavy.weapon === "tate" ? ["viděl, jak někdo tlouče hřebíky do velkého dřevěného štítu.", "slyšel dřevo narážet o dřevo, jako když se nosí vrata."] : ["našel jedny stopy mnohem hlubší než ostatní, jako by ten člověk nesl kládu.", "viděl, jak jeden z nich dýchá ztěžka a zbraň táhne po zemi."],
+    say: heavy.weapon === "tate" ? ["Viděl{a} jsem, jak někdo tlouče hřebíky do velkého dřevěného štítu.", "Slyšel{a} jsem dřevo narážet o dřevo, jako když se nosí vrata."] : ["Našel{a} jsem jedny stopy mnohem hlubší než ostatní, jako by ten člověk nesl kládu.", "Viděl{a} jsem, jak jeden z nich dýchá ztěžka a zbraň táhne po zemi."],
     q: "Podle čeho se poznalo, že jeden nepřítel nese něco těžkého, a co to asi je?",
     points: [{ label: "těžká zbraň nebo štít", yes: heavy.weapon === "tate" ? /stit|dre?v|tate/ : /hlub|tezk|kyj|velk/ }]
   });
   const spears = foes.filter((u) => ["jari", "nagae", "naginata"].includes(u.weapon)).length;
-  if (spears) put("kopi", `Nepřátelé mají ${spears} dlouhých dřevcových zbraní (kopí, píky, naginaty).`, { tag: "výzbroj", value: 1, say: [`viděl nad porostem vyčnívat ${spears === 1 ? "jednu" : spears} ${spears === 1 ? "dlouhou žerď" : spears < 5 ? "dlouhé žerdi" : "dlouhých žerdí"}.`], q: "Kolik dlouhých žerdí vyčnívalo nad porostem?", points: [{ label: `${spears}`, yes: numberRe(spears) }] });
-  if (sim2.limping) put("kulha", "Jeden nepřítel je už zraněný a vydrží míň než ostatní.", { enemy: sim2.limping, tag: "zraněný", value: 2, say: ["našel na kameni zakrvácený obvaz.", "viděl, že jeden z nich při chůzi napadá na nohu."], q: "Podle čeho jsme poznali, že je jeden nepřítel zraněný?", points: [{ label: "stopa zranění", yes: /obvaz|krv|kulh|napad|noh/ }] });
-  put("plan", `Plán nepřátel: ${PLAN[sim2.doctrine]}.`, { tag: "záměr", value: 2, plan: true, say: DOCTRINES[sim2.doctrine].hint.map((t) => `říká: ${t}`), q: "Co se dalo z hlášení usoudit o záměru nepřátel?", points: [{ label: PLAN[sim2.doctrine], yes: PLAN_RE[sim2.doctrine] }] });
-  put("jmeno", `Střelec se jmenuje ${gun.name.split(" ")[1]}.`, { enemy: gun.id, tag: "jméno", minor: true, rare: true, say: [`zaslechl, že jejich střelci říkají ${gun.name.split(" ")[1]}.`], q: "Jak se jmenuje nepřátelský střelec?", points: [{ label: "jméno", yes: new RegExp(plain(gun.name.split(" ")[1]).slice(0, 4)) }] });
+  if (spears) put("kopi", `Nepřátelé mají ${spears} dlouhých dřevcových zbraní (kopí, píky, naginaty).`, { tag: "výzbroj", value: 1, say: [`Viděl{a} jsem nad porostem vyčnívat ${spears === 1 ? "jednu" : spears} ${spears === 1 ? "dlouhou žerď" : spears < 5 ? "dlouhé žerdi" : "dlouhých žerdí"}.`], q: "Kolik dlouhých žerdí vyčnívalo nad porostem?", points: [{ label: `${spears}`, yes: numberRe(spears) }] });
+  if (sim2.limping) put("kulha", "Jeden nepřítel je už zraněný a vydrží míň než ostatní.", { enemy: sim2.limping, tag: "zraněný", value: 2, say: ["Našel{a} jsem na kameni zakrvácený obvaz.", "Jeden z nich při chůzi napadá na nohu, viděl{a} jsem to."], q: "Podle čeho jsme poznali, že je jeden nepřítel zraněný?", points: [{ label: "stopa zranění", yes: /obvaz|krv|kulh|napad|noh/ }] });
+  put("plan", `Plán nepřátel: ${PLAN[sim2.doctrine]}.`, { tag: "záměr", value: 2, plan: true, say: DOCTRINES[sim2.doctrine].hint, q: "Co se dalo z hlášení usoudit o záměru nepřátel?", points: [{ label: PLAN[sim2.doctrine], yes: PLAN_RE[sim2.doctrine] }] });
+  put("jmeno", `Střelec se jmenuje ${gun.name.split(" ")[1]}.`, { enemy: gun.id, tag: "jméno", minor: true, rare: true, say: [`Zaslechl{a} jsem, že jejich střelci říkají ${gun.name.split(" ")[1]}.`], q: "Jak se jmenuje nepřátelský střelec?", points: [{ label: "jméno", yes: new RegExp(plain(gun.name.split(" ")[1]).slice(0, 4)) }] });
   return out;
 }
 var PLAN = { kryti_a_palba: "držet se v krytu a střílet", obchvat: "poslat někoho po křídle do našeho boku", prepad: "číhat v porostu a přepadnout nás", drzeni_vysiny: "držet svá místa a nechat nás přijít", vlny: "útočit postupně po skupinách", kleste: "sevřít nás z obou stran", vypad: "zaútočit hned na začátku" };
 var PLAN_RE = { kryti_a_palba: /ceka|kryt|drz|zpat/, obchvat: /kridl|bok|stran|obch/, prepad: /ciha|prepad|lecc|leck|porost|skry/, drzeni_vysiny: /drz|hlid|ceka|vyhled|zustan/, vlny: /postupn|vln|skupin|jeden po|jeden za/, kleste: /obou|klest|obe|oba|stran/, vypad: /hned|rychl|zacat|rano|netrpe/ };
 var NUM = ["zadn|nula", "jed(en|na|no|nu|noho)", "dv(a|e|ou|oj)", "tri|troj|trem", "ctyr", "\\bpet|\\bpat", "sest", "sedm", "osm", "devet|devit", "deset|deviti|desit"];
 var numberRe = (n) => new RegExp(`\\b${n}\\b|\\b(${NUM[n] ?? "xx"})`);
+var TALE = /kurogane|genz[oó]|\boharu|\brin(a|ovi|em|ův)?\b|džinpači|\bkiso|rj[oó]kai|s[oó]bei|mizuno|pomst|msta|mst[ií]t|odplat|vypálil|n[aá](š|s) (starý|dávný) nepřítel|jejich (vůdc|v[uů]dce|velitel|pán|pan)/i;
 var WITNESS = ["Zvěd", "Rybář", "Dřevorubec", "Mnich", "Uhlíř", "Převozník", "Pastevec", "Hattori", "Takeda", "Poslíček", "Lovec", "Poutník", "Kramář", "Podomní zpěvák", "Kovář", "Bylinkář", "Ponocný", "Sběrač hub", "Mlynář", "Starý lučištník", "Rákosník", "Kuchař"];
 var RECON = { zvedove: "byl čas vyslat zvědy a vyptat se místních", cestou: "na výzvědy čas nebyl, naši lidé si jen cestou před chvílí něčeho všimli", narychlo: "bitva narychlo tváří v tvář: nikdo se nestihl schovat ani nic vyzvídat, naši lidé hlásí jen to, co právě teď vidí a slyší" };
 var LOCALS = { vesnice: ["Rolník", "Mlynář", "Ponocný", "Pastevec"], vypalena: ["Rolník", "Uhlíř", "Pastevec", "Stará vesničanka"], tabor: ["Zvěd", "Poslíček", "Kuchař z tábora", "Podkoní"], hrad: ["Uhlíř", "Dřevorubec", "Kameník", "Nosič vody"], klaster: ["Mnich", "Zvoník", "Poutník", "Bylinkář"], les: ["Dřevorubec", "Lovec", "Sběrač hub", "Uhlíř"], trh: ["Kramář", "Nosič", "Hostinský", "Podomní zpěvák"], reka: ["Rybář", "Převozník", "Rákosník", "Vorař"], hrbitov: ["Hrobník", "Mnich", "Poutník", "Ponocný"], pole: ["Rolník", "Pastevec", "Mlynář", "Hlídač polí"], skaly: ["Kameník", "Lovec", "Pastevec koz", "Poutník"], sin: ["Sluha", "Písař", "Kuchař", "Podkoní"] };
@@ -4103,18 +4121,18 @@ function reconFor(sim2, kind2, backdrop, guests = []) {
 var NOW = {
   strelec: (it, sim2) => {
     const g = sim2.byId[it.enemy], from = `${g.x < -4 || g.x > 4 ? "od nás " : ""}${lateral(g.x)}`;
-    return g.weapon === "jumi" ? [`vidí ${from} toulec plný šípů.`, `slyší ${from} zadrnčet tětivu, někdo ji zkouší.`] : [`vidí ${from} stoupat tenký kouřek z doutnáku.`, `cítí střelný prach${lateral(g.x) === "uprostřed" ? " přímo zepředu" : `, vítr ho nese z ${lateral(g.x) === "vlevo" ? "levé" : "pravé"} strany`}.`];
+    return g.weapon === "jumi" ? [`Vidím ${from} toulec plný šípů.`, `Slyším ${from} zadrnčet tětivu, někdo ji zkouší.`] : [`Vidím ${from} stoupat tenký kouřek z doutnáku.`, `Cítím střelný prach${lateral(g.x) === "uprostřed" ? " přímo zepředu" : `, vítr ho nese z ${lateral(g.x) === "vlevo" ? "levé" : "pravé"} strany`}.`];
   },
   // počet se hlásí, jen když je jich víc
-  strelci: (it, sim2) => [`počítá toulce a rohy na prach: dohromady ${sim2.units.filter((u) => u.team === "enemy" && isGun(u)).length}.`],
-  pocet: (it) => [`odhaduje, že jich proti nám stojí aspoň ${it.truth.match(/\d+/)[0]}. Zbytek zakrývá terén.`],
-  tezky: (it, sim2) => sim2.byId[it.enemy].weapon === "tate" ? ["vidí, jak jeden z nich staví před sebe velký dřevěný štít."] : ["si všiml, že jeden z nich drží těžkou zbraň oběma rukama a ztěžka dýchá."],
+  strelci: (it, sim2) => [`Počítám toulce a rohy na prach: dohromady ${sim2.units.filter((u) => u.team === "enemy" && isGun(u)).length}.`],
+  pocet: (it) => [`Odhaduji, že jich proti nám stojí aspoň ${it.truth.match(/\d+/)[0]}. Zbytek zakrývá terén.`],
+  tezky: (it, sim2) => sim2.byId[it.enemy].weapon === "tate" ? ["Vidím, jak jeden z nich staví před sebe velký dřevěný štít."] : ["Jeden z nich drží těžkou zbraň oběma rukama a ztěžka dýchá."],
   kopi: (it) => {
     const n = +it.truth.match(/\d+/)[0];
-    return [`vidí nad jejich hlavami trčet ${n === 1 ? "jednu dlouhou žerď" : n < 5 ? `${n} dlouhé žerdi` : `${n} dlouhých žerdí`}.`];
+    return [`Vidím nad jejich hlavami trčet ${n === 1 ? "jednu dlouhou žerď" : n < 5 ? `${n} dlouhé žerdi` : `${n} dlouhých žerdí`}.`];
   },
-  kulha: () => ["si všiml, že jeden z nich napadá na nohu."],
-  plan: (it, sim2) => [{ kryti_a_palba: "vidí, že couvají ke krytům a čekají.", obchvat: "si všiml, že jeden z nich pořád pokukuje po křídle.", prepad: "si všiml, že jeden z nich pořád pokukuje po porostu.", drzeni_vysiny: "vidí, že stojí na svých místech a hlídají si je. Dopředu se nehrnou.", vlny: "vidí, jak se rozdělují do skupin a dohadují se, kdo vyrazí první.", kleste: "si všiml, že ukazují na obě krajní cesty, na střed ani jednou.", vypad: sim2.units.some((u) => u.team === "enemy" && u.stun > 0) ? "vidí, že o nás nevědí, ale zbraně nepouštějí z ruky a jsou samý neklid." : "vidí, že už mají zbraně v rukou a netrpělivě přešlapují." }[sim2.doctrine]]
+  kulha: () => ["Jeden z nich napadá na nohu, vidím to dobře."],
+  plan: (it, sim2) => [{ kryti_a_palba: "Couvají ke krytům a čekají.", obchvat: "Jeden z nich pořád pokukuje po křídle.", prepad: "Jeden z nich pořád pokukuje po porostu.", drzeni_vysiny: "Stojí na svých místech a hlídají si je. Dopředu se nehrnou.", vlny: "Rozdělují se do skupin a dohadují se, kdo vyrazí první.", kleste: "Ukazují na obě krajní cesty, na střed ani jednou.", vypad: sim2.units.some((u) => u.team === "enemy" && u.stun > 0) ? "Nevědí o nás, ale zbraně nepouštějí z ruky a jsou samý neklid." : "Už mají zbraně v rukou a netrpělivě přešlapují." }[sim2.doctrine]]
 };
 var LATE = /v[cč]era|p[rř]edev[cč][ií]rem|v noci|t[eé] noci|minul(ou|[eé]ho|ý)|za [uú]svitu|dnes r[aá]no|nad r[aá]nem|vypl[ií][zž]il|propl[ií][zž]il|p[rř]ipl[ií][zž]il|vr[aá]til (jsem|se)|vyhasl/i;
 var EXPOSED = /zr[aá]d|lh[aá][rř]|l[zž]iv|podvod|nespolehliv|fale[sš]n|vyzv[eě]da|[sš]peh|[sš]pion|pochybn|ned[uů]v[eě]ryhodn|podez[rř]el/i;
@@ -4123,7 +4141,7 @@ function scout(sim2) {
   const rc = sim2.recon, hasty = rc && rc.kind !== "zvedove";
   const items = pool(sim2), people = shuffle2(rc?.who ?? WITNESS), spy = sim2.units.find((u) => u.lurk), facts2 = [], reports = [];
   const add = (it, by, text, truth = it.truth, extra = {}) => {
-    const heard = `${by} ${text}`;
+    const heard = speak(by, text);
     reports.push(heard);
     facts2.push({ cat: "hlášení", when: "před bojem", heard, text: `${heard} Pravda: ${truth}`, enemy: it.enemy, tag: it.tag, value: it.value, minor: it.minor, q: it.q, points: it.points, ...extra });
   };
@@ -4132,20 +4150,20 @@ function scout(sim2) {
     const it = items.find((i) => i.id.startsWith("lecka:")), by = people.pop(), [sign2, re] = pick2(SIGNS), c = it.clue, b = sim2.world.features.find((f) => f.id === it.bush);
     const points2 = [{ label: `u místa ${quote(c.mark)} (${quote(b)})`, yes: anyOf(stem(c.mark), stem(b)) }];
     if (/vlevo|vpravo/.test(c.dir)) points2.push(sidePoint("na které straně od něj", c.dir.split(" ")[0]));
-    add(it, by, `si všiml, že ${c.text} ${sign2}.`, it.truth, { enemy: spy.id, q: `Kde podle hlášení (${by}) může číhat léčka a co ji prozradilo?`, points: [...points2, { label: "co ji prozradilo", yes: re }] });
+    add(it, by, `Všiml{a} jsem si, že ${c.text} ${sign2}.`, it.truth, { enemy: spy.id, q: `Kde podle hlášení (${by}) může číhat léčka a co ji prozradilo?`, points: [...points2, { label: "co ji prozradilo", yes: re }] });
   }
   if (!hasty && r() < 0.6) {
     const spyBush = spy && items.find((i) => i.id.startsWith("lecka:")).bush, it = pick2(items.filter((i) => i.id.startsWith("fama:") && i.bush !== spyBush));
     if (it) {
       const [why, re] = pick2(LIES), by = people.splice(people.findIndex((p) => !["Hattori", "Takeda", ...rc?.friends ?? []].includes(p)), 1)[0], [sign2] = pick2(SIGNS.filter((q) => !reports.some((t) => t.includes(q[0]))));
-      add(it, by, `si všiml, že ${it.clue.text} ${sign2}. ${why}.`, `hlášení bylo nespolehlivé, nikdo tam není.`, { q: "Které hlášení bylo nespolehlivé, proč a na jaké místo ukazovalo?", points: [{ label: by, yes: new RegExp(plain(by).slice(0, 6)) }, { label: "proč", yes: re }, { label: `místo ${quote(it.clue.mark)}`, yes: stem(it.clue.mark) }] });
+      add(it, by, `Všiml{a} jsem si, že ${it.clue.text} ${sign2}. ${why}.`, `hlášení bylo nespolehlivé, nikdo tam není.`, { q: "Které hlášení bylo nespolehlivé, proč a na jaké místo ukazovalo?", points: [{ label: by, yes: new RegExp(plain(by).slice(0, 6)) }, { label: "proč", yes: re }, { label: `místo ${quote(it.clue.mark)}`, yes: stem(it.clue.mark) }] });
     }
   }
   const rest2 = shuffle2(items.filter((i) => i.say && !i.id.startsWith("videt:") && (!i.rare || r() < 0.2)));
   rest2.sort((a, b) => (b.id === "strelec" && r() < 0.75) - (a.id === "strelec" && r() < 0.75));
   if (hasty) {
     const see = [...chosen, ...rest2].filter((i) => (i.id.startsWith("videt:") || NOW[i.id]) && !(i.id === "pocet" && / 1\./.test(i.truth))).slice(0, Math.min(3 + (r() < 0.5), people.length));
-    for (const it of see) add(it, people.pop(), pick2(NOW[it.id]?.(it, sim2) ?? it.say.filter((t) => /ukazuje/.test(t))));
+    for (const it of see) add(it, people.pop(), pick2(NOW[it.id]?.(it, sim2) ?? it.say.filter((t) => /^Podívejte/.test(t))));
   } else {
     chosen.push(...rest2.slice(0, Math.max(4 - reports.length - chosen.length, 3 + Math.floor(r() * 2))));
     for (const it of chosen) add(it, people.pop() ?? "Zvěd", pick2(it.say));
@@ -4159,23 +4177,25 @@ function scenarioPrompt(sim2, recent = [], story = null) {
   const rc = sim2.recon, hasty = rc && rc.kind !== "zvedove", face = rc?.kind === "narychlo";
   const items = pool(sim2).filter((i) => !(hasty && i.id.startsWith("fama:")) && !(face && i.id.startsWith("lecka:")) && !(hasty && i.id === "jmeno")), people = (rc?.who ?? WITNESS).map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, 10).map((x) => x[1]);
   return `Jsi autor bitev ve hře o samurajích, která trénuje paměť a logiku. Připrav pozorování před bojem, pokaždé jiné a zapamatovatelné. Odpověz POUZE jedním JSON objektem.
-FORMÁT: {"title":"název bitvy","briefing":"2 až 3 věty: proč se tu bojuje a co je na místě zvláštního","doctrine":"klíč","ambush":"id úkrytu nebo null","reports":[{"who":"kdo to hlásí","text":"co přesně viděl, slyšel, cítil nebo našel, 1 až 2 věty","items":["id položky"],"reliable":true}]}
+FORMÁT: {"title":"název bitvy","briefing":"2 až 3 věty: proč se tu bojuje a co je na místě zvláštního","doctrine":"klíč","ambush":"id úkrytu nebo null","reports":[{"who":"kdo to hlásí","text":"jeho vlastní slova v první osobě, 1 až 2 věty: co viděl, slyšel, cítil nebo našel","items":["id položky"],"reliable":true}]}
 BITVA: ${sim2.world.biome}, ${sim2.size} na ${sim2.size}
 ${story ? `PŘÍBĚH (bitva z něj přímo plyne; title a briefing na něj musí navázat, doctrine musí být "${sim2.doctrine}"): ${JSON.stringify(story)}
-` : ""}ZÁMĚRY NEPŘÍTELE (doctrine): ${JSON.stringify(PLAN)}
+` : `DRUH: obyčejná samostatná bitva bez příběhu. V title, briefing ani reports nesmí být žádný vůdce nepřátel, pomsta, zrada, dřívější bitvy, vesnice k záchraně ani jména lidí nebo klanů. Briefing popisuje jen místo, počasí a to, že proti sobě stojí dva oddíly.
+`}ZÁMĚRY NEPŘÍTELE (doctrine): ${JSON.stringify(PLAN)}
 MÍSTA PRO LÉČKU (ambush): ${JSON.stringify(items.filter((i) => i.id.startsWith("lecka:")).map((i) => ({ id: i.bush, misto: i.truth.match(/„[^“]+“/)[0], poloha: i.clue.text })))}
 POLOŽKY (vše je pravda, jen "fama" je lež): ${JSON.stringify(items.filter((i) => i.id !== "plan").map((i) => ({ id: i.id, pravda: i.truth })))}
 PRAVIDLA
 ${rc ? `- SITUACE: ${RECON[rc.kind]}. ${hasty ? "Hlášení jsou v přítomném čase nebo o tom, co se stalo před malou chvílí. NESMÍ v nich být včerejšek, noc, vracející se zvěd ani to, že se k nim někdo připlížil. Mluví jen naši muži, kteří tu stojí s námi." : "Svědci patří k tomuhle místu a době."}
 ` : ""}${sim2.units.some((u) => u.team === "enemy" && u.stun > 0) ? "- PŘEKVAPENÍ: nepřítel o nás ještě neví. Nikdo v hlášeních nesmí tvrdit, že na nás čeká, chystá se na nás nebo o nás mluví. Jeho záměr ukaž na tom, jak se chová, když si myslí, že je sám.\n" : ""}- ${face ? "3 až 4" : hasty ? "4 až 5" : "5 až 7"} hlášení, každé stojí na jedné až dvou položkách; dej jejich id do "items". O záměru nepřítele použij id "plan" a piš podle doctrine, kterou sis vybral.
 - Vyber-li ambush, musí na něj ukazovat právě jedno hlášení s položkou "lecka:<id>". Bez léčky (null) žádnou takovou položku nepoužij.
+- "text" je vždy přímá řeč toho, kdo mluví: první osoba, bez uvozovek okolo a bez jeho jména. Nikdy ne vyprávění o něm (špatně: „Kramář prý viděl…“, dobře: „Viděl jsem…“).
 - Nic neprozrazuj přímo. Hráč to musí domyslet ze stopy: zvuk, pach, chování zvířat, zapomenutý předmět, útržek hovoru. Polohu ale popiš přesně, vůči pojmenovanému místu ze seznamu, jeho název piš doslova.
 - Aspoň jedno hlášení ať nese detail, který se bude později hodit spojit s jiným (čas, barva, počet, kdo to řekl).
-${hasty ? "- Všechna hlášení jsou spolehlivá." : `- Nejvýš jedno hlášení je nespolehlivé ("reliable":false, položka "fama:…"). Zní stejně věrohodně jako ostatní, prozradí ho jen jedna drobná zvláštnost v chování vypravěče nebo v příběhu, které si všimne jen pozorný hráč. Nikdy ho neoznač: v "who" ani v "text" nesmí být zrádce, lhář, špeh, podvodník, podezřelý ani nespolehlivý.`}
+${hasty ? "- Všechna hlášení jsou spolehlivá." : `- Nejvýš jedno hlášení je nespolehlivé ("reliable":false, položka "fama:…"). Zní stejně věrohodně jako ostatní, prozradí ho jen jedna drobná zvláštnost v tom, co sám o sobě řekne, které si všimne jen pozorný hráč. Nikdy ho neoznač: v "who" ani v "text" nesmí být zrádce, lhář, špeh, podvodník, podezřelý ani nespolehlivý.`}
 - Žádná čísla souřadnic, žádná jména nepřátel (kromě položky "jmeno"), žádné zbraně jmenovitě.
 - Svědci ať jsou různí a mluví různě. ${hasty ? "Vyber je JEN z těchto lidí" : "Vyber je hlavně z těchto lidí"}: ${people.join(", ")}. Pořadí hlášení promíchej, nespolehlivé ani to o střelci nedávej vždy na stejné místo. Nepoužívej znovu tyto nápady z minulých bitev: ${JSON.stringify(recent.slice(-12))}`;
 }
-function readScenario(json, sim2, doctrine = null) {
+function readScenario(json, sim2, doctrine = null, story = !!doctrine) {
   if (doctrine) json = { ...json, doctrine };
   const items = Object.fromEntries(pool(sim2).map((i) => [i.id, i]));
   const ambush = json.ambush && items["lecka:" + json.ambush] ? json.ambush : null;
@@ -4194,7 +4214,12 @@ function readScenario(json, sim2, doctrine = null) {
     [reports[i], reports[j]] = [reports[j], reports[i]];
   }
   const least = rc?.kind === "narychlo" ? 2 : hasty ? 3 : 4;
-  if (reports.length < least) throw new Error(`Málo použitelných hlášení (potřeba aspoň ${least} s platným "items"${hasty ? " a bez zmínek o včerejšku, noci nebo zvědech, kteří se vrátili" : ""}).`);
+  if (!story) {
+    for (let i = reports.length - 1; i >= 0; i--) if (TALE.test(reports[i].text)) reports.splice(i, 1);
+    if (TALE.test(json.title ?? "")) json = { ...json, title: "" };
+    json = { ...json, briefing: (String(json.briefing ?? "").match(/[^.!?]+[.!?]*\s*/g) ?? []).filter((t) => !TALE.test(t)).join("").trim() };
+  }
+  if (reports.length < least) throw new Error(`Málo použitelných hlášení (potřeba aspoň ${least} s platným "items"${hasty ? " a bez zmínek o včerejšku, noci nebo zvědech, kteří se vrátili" : ""}${story ? "" : " a bez vůdců, pomsty a jmen"}).`);
   if (!DOCTRINES[json.doctrine]) throw new Error(`Neznámá "doctrine": ${json.doctrine}`);
   const spied = reports.flatMap((q) => q.items).filter((id) => id.startsWith("lecka:"));
   if (ambush && !spied.includes("lecka:" + ambush)) throw new Error('Na léčku neukazuje žádné hlášení (položka "lecka:' + ambush + '").');
@@ -4215,7 +4240,7 @@ function applyScenario(sim2, sc) {
   const items = Object.fromEntries(pool(sim2).map((i) => [i.id, i])), hidden = sim2.units.find((u) => u.lurk);
   sim2.title = sc.title;
   sim2.briefing = sc.briefing;
-  sim2.intel = sc.reports.map((q) => `${q.who}: ${q.text}`);
+  sim2.intel = sc.reports.map((q) => speak(q.who, q.text));
   sim2.startFacts = sc.reports.map((q, i) => {
     const its = q.items.map((id) => items[id]).filter(Boolean).sort((a, b) => b.value - a.value), top = its[0];
     if (!top) return null;
@@ -4828,7 +4853,7 @@ function parseFormation(t, living2, spear) {
   const words = shapeGiven || /serad|srovnejte|formac|za mnou|nasledujte|drzte se za|jdete za/.test(t) || living2.some((id) => new RegExp("\\bza " + STEMS[id]).test(t));
   if (!words) return spacing ? { order: null, spacing } : null;
   const shape = shapeGiven ?? (/utoc|napad|vyraz/.test(t) ? "wedge" : "column");
-  const NAME = [["velitel", /^(velitel\w*|ja|me|mnou|budu|pujdu|jdu|jsem)$/], ...living2.filter((id) => id !== "velitel").map((id) => [id, new RegExp("^" + STEMS[id])])];
+  const NAME2 = [["velitel", /^(velitel\w*|ja|me|mnou|budu|pujdu|jdu|jsem)$/], ...living2.filter((id) => id !== "velitel").map((id) => [id, new RegExp("^" + STEMS[id])])];
   const RANK = [[1, /^(prvni\w*|vpredu|cele|vede|povede|povedes|dopredu)$/], [2, /^druh(y|a|e|em|ym)$/], [3, /^tret(i|im|imu)$/], [4, /^ctvrt(y|a|ym)$/], [5, /^pat(y|a|ym)$/], [6, /^sest(y|a|ym)$/], [7, /^sedm(y|a|ym)$/], [8, /^osm(y|a|ym)$/], [9, /^devat(y|a|ym)$/], [99, /^(posledni\w*|vzadu|dozadu|nakonec)$/]];
   const text = spear ? t.replace(/ten s kopim|ta s kopim|kopinik\w*/g, spear) : t;
   const rank2 = {}, chain = {}, mention = [];
@@ -4836,7 +4861,7 @@ function parseFormation(t, living2, spear) {
   for (const part2 of text.split(/[,.;!?–—]| a | potom | pak /)) {
     const tokens = part2.split(/\s+/).filter(Boolean), names = [], ranks = [];
     tokens.forEach((w, i) => {
-      const n = NAME.find(([, re]) => re.test(w)), r = RANK.find(([, re]) => re.test(w));
+      const n = NAME2.find(([, re]) => re.test(w)), r = RANK.find(([, re]) => re.test(w));
       if (n && living2.includes(n[0])) names.push({ id: n[0], i, after: tokens[i - 1] === "za" });
       if (r) ranks.push({ v: r[0], i });
     });
@@ -5482,7 +5507,7 @@ function mark(sim2, d, id, only = false) {
     return;
   }
   if (suspectsLeft(sim2) - d.marks.length <= 0) {
-    d.msg = `V jedné bitvě jdou nahlásit jen ${suspectLimit(sim2)} místa.`;
+    d.msg = `V téhle bitvě ${suspectLimit(sim2) === 1 ? "jde nahlásit jen jeden keř" : `jdou nahlásit nejvýš ${suspectLimit(sim2) === 2 ? "dva" : "tři"} keře`}.`;
     return;
   }
   d.marks.push(id);
@@ -8188,6 +8213,7 @@ function createView(canvas, labelLayer) {
     labels[u.id] = el;
     views[u.id] = { ...f, weapon: null, type: null, cone: null, px: u.x, pz: u.z, x: u.x, z: u.z, face: u.face, walk: 0 };
   }
+  let guest = "";
   function setLook(look) {
     heroLook = look;
     const v = views.velitel;
@@ -8198,7 +8224,18 @@ function createView(canvas, labelLayer) {
     actors.add(f.root);
     Object.assign(v, f, { weapon: null, type: null, cone: null });
   }
+  function setGuest(look) {
+    const key = look ? JSON.stringify(look) : "", v = views.hattori;
+    if (key === guest || !v) return;
+    guest = key;
+    v.root.traverse((o2) => o2.geometry?.dispose());
+    v.root.removeFromParent();
+    const u = lastSim?.byId.hattori, f = makeFigure(look ?? lookFor(u ?? { id: "hattori", team: "ally" }, 1), { ink: true });
+    actors.add(f.root);
+    Object.assign(v, f, { weapon: null, type: null, cone: null });
+  }
   function setWorld(sim2) {
+    guest = "";
     const w = sim2.world, r = rng(w.seed + 3);
     for (const g of [worldGroup, actors, overlay]) {
       g.traverse((o2) => o2.geometry?.dispose());
@@ -8510,8 +8547,8 @@ function createView(canvas, labelLayer) {
           labels[u.id].style.display = "none";
           continue;
         }
-        const i = Object.keys(LOBBY).indexOf(u.id), spot = LOBBY[u.id];
-        v.root.visible = i === 0 || i > 0 && cam.mode === "lobby";
+        const i = Object.keys(LOBBY).indexOf(u.id), duo = guest && cam.mode === "lobby", spot = duo ? [i ? -0.72 : 0.72, 0] : LOBBY[u.id];
+        v.root.visible = i === 0 || i > 0 && cam.mode === "lobby" && !(duo && u.id !== "hattori");
         if (!v.root.visible) {
           labels[u.id].style.display = "none";
           continue;
@@ -8560,7 +8597,7 @@ function createView(canvas, labelLayer) {
           html = enemy ? `<b>${markNo(sim2, u.id)}</b>` : `<b>${NAMES[u.id][0]}${n >= 0 ? n + 1 : ""}</b>`;
         } else {
           const gun = u.weapon === "teppo" && u.cooldown > 0 ? ` ⏳${u.cooldown.toFixed(0)}s` : "";
-          html = `<b>${enemy ? u.name.replace("Kurogane ", "") : NAMES[u.id]}</b> ${u.hidden ? "👁" : ""} ${Math.round(u.hp)}${sim2.size > 3 && u !== who2 && cam.mode !== "top" ? "" : `<i>${cam.mode === "top" ? WEAPONS[u.weapon].name + gun : ""}${enemy ? "" : (cam.mode === "top" ? " · " : "") + anon(sim2, u.status)}</i>`}`;
+          html = `<b>${enemy ? u.name.split(" ").at(-1) : NAMES[u.id]}</b> ${u.hidden ? "👁" : ""} ${Math.round(u.hp)}${sim2.size > 3 && u !== who2 && cam.mode !== "top" ? "" : `<i>${cam.mode === "top" ? WEAPONS[u.weapon].name + gun : ""}${enemy ? "" : (cam.mode === "top" ? " · " : "") + anon(sim2, u.status)}</i>`}`;
         }
         if (el.dataset.h !== html) {
           el.innerHTML = html;
@@ -8721,7 +8758,7 @@ function createView(canvas, labelLayer) {
   function endScene() {
     stage.clear();
   }
-  return { cam, stage, sim: () => lastSim, playScene, endScene, setLook, setWorld, drawPlan, drawRoutes, pick: pick2, frame, zoom, set onTap(fn) {
+  return { cam, stage, sim: () => lastSim, playScene, endScene, setLook, setGuest, setWorld, drawPlan, drawRoutes, pick: pick2, frame, zoom, set onTap(fn) {
     onTap = fn;
   }, reset: () => {
     cam.plan = { zoom: 1, x: 0, z: 0 };
@@ -8937,6 +8974,52 @@ function openFormation(sim2, d, body, done) {
   }
   draw();
 }
+
+// src/profile.js
+var profile_exports = {};
+__export(profile_exports, {
+  BADGES: () => BADGES,
+  CATS: () => CATS,
+  LACES: () => LACES,
+  PALETTE: () => PALETTE,
+  PARTS: () => PARTS,
+  RANKS: () => RANKS,
+  battles: () => battles,
+  brief: () => brief2,
+  card: () => card,
+  dayOf: () => dayOf,
+  exportData: () => exportData,
+  goods: () => goods,
+  hasBadge: () => hasBadge,
+  honorFor: () => honorFor,
+  importData: () => importData,
+  improvement: () => improvement,
+  isFresh: () => isFresh,
+  lastMode: () => lastMode,
+  lastPick: () => lastPick,
+  lockOf: () => lockOf,
+  lookOf: () => lookOf,
+  packed: () => packed,
+  points: () => points,
+  priceOf: () => priceOf,
+  profile: () => profile,
+  progress: () => progress,
+  rank: () => rank,
+  rankName: () => rankName,
+  recentBattles: () => recentBattles,
+  recentIdeas: () => recentIdeas,
+  resetAll: () => resetAll,
+  resetImprovement: () => resetImprovement,
+  safeLook: () => safeLook,
+  saveBattle: () => saveBattle,
+  saveIdeas: () => saveIdeas,
+  saveMode: () => saveMode,
+  savePick: () => savePick,
+  saveProfile: () => saveProfile,
+  streak: () => streak,
+  todayLine: () => todayLine,
+  unpack: () => unpack
+});
 
 // src/direct.js
 var HEROES = ["velitel", "hattori", "takeda"];
@@ -9488,7 +9571,7 @@ var styleOf = (s) => {
   const [k, n] = Object.entries(s.style).sort((a, b) => b[1] - a[1])[0] ?? [];
   return n ? STYLES[k] : "zatím neznámý";
 };
-var meets = (cond, s) => !cond || cond.split(" ").every((c) => c === "win" || c === "loss" ? s.last === c : c.startsWith("!flag:") ? !s.flags.includes(c.slice(6)) : c.startsWith("flag:") && s.flags.includes(c.slice(5)));
+var meets = (cond2, s) => !cond2 || cond2.split(" ").every((c) => c === "win" || c === "loss" ? s.last === c : c.startsWith("!flag:") ? !s.flags.includes(c.slice(6)) : c.startsWith("flag:") && s.flags.includes(c.slice(5)));
 function localScene(s) {
   const final = isFinal(s), n = final ? ENDINGS.find((e) => e.when(s)) : CAMPAIGN[s.node], theme = final ? "sakura" : OUTLINE[s.node].theme, npcs = n.npcs.filter((p) => meets(p.cond, s));
   return {
@@ -9500,7 +9583,7 @@ function localScene(s) {
     npcs: npcs.map(({ id, name, role, where, state: state2 }) => ({ id, name, role, ...where ? { where } : {}, ...state2 ? { state: state2 } : {} })),
     lines: n.lines.filter((l) => meets(l[2], s) && (!/^n\d/.test(l[0]) || npcs.some((p) => p.id === l[0]))).map(([who2, text]) => ({ who: who2, text })),
     clues: (n.clues ?? []).filter((c) => meets(c.cond, s)).slice(0, 3).map(({ name, text, gives }) => ({ name, text, gives })),
-    decision: final ? null : { question: n.question, options: n.options.filter((o2) => meets(o2.cond, s)).slice(0, 3).map(({ cond, ...o2 }) => ({ ...o2, battle: { theme: OUTLINE[s.node].theme, ...o2.battle.twist === "pripraveni" ? { delay: "hodiny" } : {}, ...o2.battle } })) },
+    decision: final ? null : { question: n.question, options: n.options.filter((o2) => meets(o2.cond, s)).slice(0, 3).map(({ cond: cond2, ...o2 }) => ({ ...o2, battle: { theme: OUTLINE[s.node].theme, ...o2.battle.twist === "pripraveni" ? { delay: "hodiny" } : {}, ...o2.battle } })) },
     ending: final ? n.id : void 0,
     local: true
   };
@@ -9610,6 +9693,7 @@ function applyStory(sim2, s) {
     u.hp = u.hp0 = Math.max(40, u.hp + n);
   };
   const near = (s.scene?.npcs ?? []).filter((n) => !["nepritel", "velitel_nepritele", "zajatec", "rolnice", "zena_bojovnice"].includes(n.role) && (s.scene.dir?.actors?.[n.id]?.where ?? "u_nas") === "u_nas").map((n) => n.name);
+  setClan(sim2, "Kurogane");
   sim2.recon = reconFor(sim2, b.recon, b.backdrop, near);
   if (b.recon === "narychlo") {
     for (const u of sim2.units) if (u.lurk) Object.assign(u, { lurk: false, crouch: false });
@@ -9648,12 +9732,12 @@ function carryIntel(sim2, s) {
     if (!it && c.gives !== "lecka") continue;
     const spy = sim2.units.find((u) => u.lurk);
     if (c.gives === "lecka" && !spy) {
-      const heard2 = `Tvoje stopa (${c.name}): ${s.battle.fair ? "muž z úkrytu vyšel ven a stojí v řadě s ostatními." : "v porostu se tentokrát nikdo neskrývá."}`;
+      const heard2 = speak(`Tvoje stopa (${c.name})`, s.battle.fair ? "Muž z úkrytu vyšel ven a stojí v řadě s ostatními." : "V porostu se tentokrát nikdo neskrývá.");
       sim2.intel.push(heard2);
       sim2.startFacts.push({ cat: "stopa z příběhu", when: "před bojem", heard: heard2, text: `${heard2} ${c.text}`, tag: "stopy", value: 2, q: null });
       continue;
     }
-    const say = { lecka: () => `někdo se skrývá ${it.clue.text}`, strelec: () => it.truth.replace(/^Nepřátelský střelec/, "nepřátelský střelec").replace(/\.$/, ""), zraneny: () => "jeden z nepřátel je zraněný a vydrží míň", plan: () => `nepřítel chce ${PLAN[sim2.doctrine]}` }[c.gives](), heard = `Tvoje stopa (${c.name}): ${say}.`;
+    const say = { lecka: () => `někdo se skrývá ${it.clue.text}`, strelec: () => it.truth.replace(/^Nepřátelský střelec/, "nepřátelský střelec").replace(/\.$/, ""), zraneny: () => "jeden z nepřátel je zraněný a vydrží míň", plan: () => `nepřítel chce ${PLAN[sim2.doctrine]}` }[c.gives](), heard = speak(`Tvoje stopa (${c.name})`, say[0].toUpperCase() + say.slice(1) + ".");
     sim2.intel.push(heard);
     sim2.startFacts.push({ cat: "stopa z příběhu", when: "před bojem", heard, text: `${heard} ${c.text}`, enemy: c.gives === "lecka" ? spy.id : it.enemy, tag: it.tag, value: 3, ...c.gives === "zraneny" ? { q: "Co jsme z nalezené stopy věděli o jednom z nepřátel?", points: [{ label: "je zraněný", yes: /zran|kulh|krv|obvaz|slab/ }] } : { q: it.q, points: it.points } });
   }
@@ -9954,7 +10038,7 @@ function learned(s, t, ok) {
 }
 
 // src/profile.js
-var K = { look: "busido.velitel", battles: "busido.bitvy", reset: "busido.zlepseni.od", mode: "busido.rezim", old: "busido.pamet", ideas: "busido.napady", story: "busido.pribeh" };
+var K = { look: "busido.velitel", battles: "busido.bitvy", reset: "busido.zlepseni.od", mode: "busido.rezim", pick: "busido.volba", old: "busido.pamet", ideas: "busido.napady2", story: "busido.pribeh" };
 var read = (k, d) => {
   try {
     return JSON.parse(localStorage.getItem(k)) ?? d;
@@ -9967,7 +10051,7 @@ var write = (k, v) => {
     localStorage.setItem(k, JSON.stringify(v));
   } catch {
   }
-  if (k !== K.ideas && k !== K.mode) saved();
+  if (k !== K.ideas && k !== K.mode && k !== K.pick) saved();
 };
 var dayOf = (t = /* @__PURE__ */ new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 function battles() {
@@ -10104,10 +10188,31 @@ function profile() {
 }
 var saveProfile = (p) => write(K.look, p);
 var lookOf = (p) => ({ helmet: p.helmet, crest: p.crest, armor: PALETTE[p.armor][1], lace: LACES[p.lace][1], back: p.back, mon: p.mon, monColor: LACES[p.monColor][1] });
+function safeLook(l) {
+  const c = (v) => /^#[0-9a-f]{6}$/i.test(v ?? "") ? v : null, has = (p, v) => typeof v === "string" && Object.hasOwn(PARTS[p].of, v);
+  return l && has("helmet", l.helmet) && has("crest", l.crest) && has("back", l.back) && has("mon", l.mon) && c(l.armor) && c(l.lace) && c(l.monColor) ? { helmet: l.helmet, crest: l.crest, armor: l.armor, lace: l.lace, back: l.back, mon: l.mon, monColor: l.monColor } : lookOf({ ...DEFAULT });
+}
+var card = () => {
+  const l = battles(), p = profile();
+  return { jmeno: p.name, body: rank(l).points, vyhry: l.filter((b) => b.win).length, bitvy: l.length };
+};
+var rankName = (p) => RANKS[at(p)][1];
+var lastPick = () => {
+  const v = read(K.pick, null);
+  return ["duel", "story"].includes(v) ? v : lastMode();
+};
+var savePick = (v) => {
+  write(K.pick, v);
+  if ([3, 5, 10].includes(v)) saveMode(v);
+};
 var lastMode = () => [3, 5, 10].includes(read(K.mode, 3)) ? read(K.mode, 3) : 3;
 var saveMode = (m) => write(K.mode, m);
-var recentIdeas = () => read(K.ideas, []);
-var saveIdeas = (l) => write(K.ideas, [...recentIdeas(), ...l].slice(-24));
+var ideas = (tale2) => {
+  const v = read(K.ideas, null);
+  return (v && !Array.isArray(v) ? v : {})[tale2 ? "pribeh" : "bitvy"] ?? [];
+};
+var recentIdeas = (tale2 = false) => ideas(tale2);
+var saveIdeas = (l, tale2 = false) => write(K.ideas, { pribeh: ideas(true), bitvy: ideas(false), [tale2 ? "pribeh" : "bitvy"]: [...ideas(tale2), ...l].slice(-24) });
 function resetAll() {
   for (const k of [...Object.values(K), "busido.minihry"]) try {
     localStorage.removeItem(k);
@@ -14428,15 +14533,103 @@ var $416260bce337df90$export$ecd1fc136c422448 = class _$416260bce337df90$export$
     this._api.listAllPeers().then((peers) => cb(peers)).catch((error) => this._abort((0, $78455e22dea96b8c$export$9547aaa2e39030ff).ServerError, error));
   }
 };
+var $dd0187d7f28e386f$export$2e2bcd8739ae039 = (0, $416260bce337df90$export$ecd1fc136c422448);
 
 // src/net.js
-var Peer = globalThis.BusidoPeer ?? $416260bce337df90$export$ecd1fc136c422448;
+var Peer = globalThis.BusidoPeer ?? $416260bce337df90$export$ecd1fc136c422448 ?? $dd0187d7f28e386f$export$2e2bcd8739ae039?.Peer;
 var PRE = "busido-cesta-mysli-v1-";
 var LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 var newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => LETTERS[b % LETTERS.length]).join("");
 var cleanCode = (t) => String(t).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
 var OPTS = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }], sdpSemantics: "unified-plan" } };
-var WHY = { network: "Nejde se připojit k seznamovacímu serveru. Zkontroluj internet.", "server-error": "Seznamovací server teď neodpovídá. Zkus to za chvíli.", "browser-incompatible": "Tenhle prohlížeč přímé spojení neumí.", "unavailable-id": "Tenhle kód už někdo používá, založ párty znovu.", webrtc: "Zařízení se nedokázala přímo spojit. Zkuste jinou síť." };
+var WHY = { network: "Nejde se připojit k seznamovacímu serveru. Zkontroluj internet.", "server-error": "Seznamovací server teď neodpovídá. Zkus to za chvíli.", "browser-incompatible": "Tenhle prohlížeč přímé spojení neumí.", "unavailable-id": "Tenhle kód už někdo používá, založ party znovu.", webrtc: "Zařízení se nedokázala přímo spojit. Zkuste jinou síť." };
+function makeLink(conn, host, quit2) {
+  let closed = false;
+  const link = {
+    host,
+    open: true,
+    on: () => {
+    },
+    gone: () => {
+    },
+    send(m) {
+      if (link.open && conn.open) try {
+        conn.send(m);
+      } catch {
+      }
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      link.open = false;
+      setTimeout(() => {
+        try {
+          conn.close();
+        } catch {
+        }
+        quit2();
+      }, 300);
+    }
+  };
+  const end = () => {
+    if (closed) return;
+    closed = true;
+    link.open = false;
+    quit2(true);
+    link.gone();
+  };
+  conn.on("data", (m) => {
+    if (m && typeof m === "object") link.on(m);
+  });
+  conn.on("close", end);
+  conn.on("error", end);
+  return link;
+}
+function openRoom({ code, say, guest, fail }) {
+  let peer = null, over = false, busy2 = false, ready2 = false, timer = 0;
+  const stop = () => {
+    over = true;
+    clearInterval(timer);
+    setTimeout(() => {
+      try {
+        peer?.destroy();
+      } catch {
+      }
+    }, 350);
+  };
+  peer = new Peer(PRE + code, OPTS);
+  peer.on("open", () => {
+    ready2 = true;
+    if (!over) say();
+  });
+  peer.on("connection", (c) => c.on("open", () => {
+    if (over) return c.close();
+    if (busy2) {
+      try {
+        c.send({ k: "full" });
+      } catch {
+      }
+      setTimeout(() => c.close(), 1500);
+      return;
+    }
+    busy2 = true;
+    guest(makeLink(c, true, () => {
+      busy2 = false;
+    }));
+  }));
+  peer.on("error", (e) => {
+    if (over || e.type === "peer-unavailable" || ready2) return;
+    stop();
+    fail(e.type === "unavailable-id" ? null : WHY[e.type] ?? "Party se nepovedlo založit.");
+  });
+  timer = setInterval(() => {
+    if (ready2 && !over && peer.disconnected && !peer.destroyed) try {
+      peer.reconnect();
+    } catch {
+    }
+  }, 4e3);
+  return { stop };
+}
 function meet({ mode: mode2, code, size: size2, say, ready: ready2, fail }) {
   let peer = null, over = false, timer = 0, tries = 0;
   const stop = () => {
@@ -14465,48 +14658,16 @@ function meet({ mode: mode2, code, size: size2, say, ready: ready2, fail }) {
     over = true;
     clearTimeout(timer);
     const p = peer;
-    let closed = false;
     try {
       p.disconnect();
     } catch {
     }
-    const link = {
-      host: host2,
-      open: true,
-      on: () => {
-      },
-      gone: () => {
-      },
-      send(m) {
-        if (link.open && conn.open) try {
-          conn.send(m);
-        } catch {
-        }
-      },
-      close() {
-        closed = true;
-        link.open = false;
-        setTimeout(() => {
-          try {
-            conn.close();
-            p.destroy();
-          } catch {
-          }
-        }, 300);
+    ready2(makeLink(conn, host2, () => {
+      try {
+        p.destroy();
+      } catch {
       }
-    };
-    const end = () => {
-      if (closed) return;
-      closed = true;
-      link.open = false;
-      link.gone();
-    };
-    conn.on("data", (m) => {
-      if (m && typeof m === "object") link.on(m);
-    });
-    conn.on("close", end);
-    conn.on("error", end);
-    ready2(link);
+    }));
   }
   function host(id) {
     const p = fresh3(id);
@@ -14546,7 +14707,7 @@ function meet({ mode: mode2, code, size: size2, say, ready: ready2, fail }) {
     if (over) return;
     const p = fresh3();
     say("join");
-    const miss = () => mode2 === "random" ? host(id) : lose("Párty s tímhle kódem jsem nenašel. Zkontroluj kód a jestli ji kamarád má otevřenou.");
+    const miss = () => mode2 === "random" ? host(id) : lose("Party s tímhle kódem jsem nenašel. Zkontroluj kód a jestli má kamarád hru otevřenou.");
     p.on("open", () => {
       if (over || p !== peer) return;
       const c = p.connect(id, { reliable: true, serialization: "json" });
@@ -14564,9 +14725,727 @@ function meet({ mode: mode2, code, size: size2, say, ready: ready2, fail }) {
     });
   }
   const lobby = () => `${PRE}nahodny-${size2}`;
-  if (mode2 === "host") host(PRE + code);
-  else join2(mode2 === "join" ? PRE + code : lobby());
+  join2(mode2 === "join" ? PRE + code : lobby());
   return { stop };
+}
+
+// src/duel.js
+var two = (v) => Math.round(v * 100) / 100;
+var num2 = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0;
+var team = (sim2, t) => sim2.units.filter((u) => u.team === t);
+var KINDS3 = ["hi", "start", "bye", "ready", "s", "tep", "again", "leave", "full", "msg", "pen", "offer", "yes", "no", "off"];
+var short = (v) => typeof v === "string" ? v.length <= 240 : v === null || typeof v !== "object" || Object.keys(v).length <= 12 && Object.values(v).every((q) => typeof q === "string" && q.length < 40);
+function createGuard() {
+  let tokens = 120, last2 = null, bad = 0;
+  return function check(m, now = Date.now()) {
+    tokens = Math.min(120, tokens + (last2 === null ? 0 : (now - last2) / 1e3 * 40));
+    last2 = now;
+    if (--tokens < 0) return "cut";
+    const ok = m && typeof m === "object" && !Array.isArray(m) && KINDS3.includes(m.k) && Object.keys(m).length <= 8 && Object.entries(m).every(([k, v]) => ["u", "e", "w"].includes(k) || short(v)) && (m.u === void 0 || Array.isArray(m.u) && m.u.length <= 10 && m.u.every((q) => Array.isArray(q) && q.length <= 8)) && (m.e === void 0 || Array.isArray(m.e) && m.e.length <= 200 && m.e.every((q) => Array.isArray(q) && q.length <= 5)) && (m.w === void 0 || m.w === 0 || m.w === 1 || Array.isArray(m.w) && m.w.length <= 10) && (m.v === void 0 || typeof m.v === "string" && m.v.length < 12);
+    if (ok) return "ok";
+    return ++bad > 5 ? "cut" : "drop";
+  };
+}
+var LIMIT = 12;
+function foul(sim2, n, why) {
+  const N2 = sim2.net;
+  N2.fouls = (N2.fouls ?? 0) + n;
+  N2.why = why;
+  if (N2.fouls >= LIMIT) N2.cheat = true;
+}
+var weaponsOf = (sim2) => team(sim2, "ally").map((u) => u.weapon);
+function takeWeapons(sim2, list2) {
+  team(sim2, "enemy").forEach((u, i) => {
+    if (Array.isArray(list2) && Object.hasOwn(WEAPONS, list2[i])) setWeapon(sim2, u.id, list2[i]);
+  });
+}
+function pack(sim2) {
+  const e = sim2.net.out.splice(0), owed = sim2.net.owed ??= {};
+  for (const q of e) if (q[0] === "h") (owed[q[2]] ??= { n: 0, t: sim2.t }).n++;
+  return { k: "s", t: two(sim2.t), e, u: team(sim2, "ally").map((u) => [two(-u.x), two(-u.z), two(u.face + Math.PI), Math.round(u.hp), u.crouch ? 1 : 0, two(Math.min(9, sim2.t - u.atk)), two(u.aim), two(u.cooldown)]) };
+}
+function unpack2(sim2, m) {
+  const foes = team(sim2, "enemy"), ours = team(sim2, "ally"), N2 = sim2.net, owed = N2.owed ??= {}, t = num2(m.t, 0, 1e5), gap = Math.max(0, t - (N2.t ?? t));
+  N2.t = Math.max(N2.t ?? 0, t);
+  if (Array.isArray(m.u)) foes.forEach((f, i) => {
+    const q = m.u[i];
+    if (!Array.isArray(q)) return;
+    const to = { x: num2(q[0], -20, 20), z: num2(q[1], -20, 20) };
+    if (f.to && Math.hypot(to.x - f.to.x, to.z - f.to.z) > 3.5 + gap * 8) foul(sim2, 2, "skok");
+    f.to = to;
+    f.face = num2(q[2], -99, 99);
+    f.crouch = !!q[4];
+    f.atk = sim2.t - num2(q[5], 0, 9);
+    f.aim = num2(q[6], 0, 2);
+    f.cooldown = num2(q[7], 0, 30);
+    const hp = Math.min(f.hp, num2(q[3], 0, 200));
+    if (hp < f.hp) {
+      const by = sim2.byId[sim2.net.last[f.id]], dmg = f.hp - hp;
+      f.hp = hp;
+      f.hitT = sim2.t;
+      delete owed[i];
+      if (by) {
+        sim2.log.push({ t: sim2.t, text: `${by.name} zasáhl: ${f.name} (−${dmg})${hp ? "" : ", padl"}` });
+        sim2.events.push({ type: "hit", t: sim2.t, seg: sim2.seg, src: by.id, tgt: f.id, srcName: by.name, tgtName: "nepřítel", weapon: by.weapon, dmg, dead: !hp });
+      }
+    }
+  });
+  for (const i in owed) {
+    if (foes[i]?.hp <= 0) delete owed[i];
+    else if (owed[i].n >= 6 && t - owed[i].t > 4) {
+      foul(sim2, 6, "nezranitelný");
+      delete owed[i];
+    }
+  }
+  if (sim2.over === "loss" && foes.every((f) => f.hp <= 0)) sim2.draw = true;
+  if (Array.isArray(m.e)) for (const e of m.e.slice(0, 60)) {
+    if (!Array.isArray(e)) continue;
+    const src = Number.isInteger(e[1]) ? foes[e[1]] : null, tgt = Number.isInteger(e[2]) ? ours[e[2]] : null;
+    if (!src) continue;
+    if (e[0] === "h" && tgt && tgt.hp > 0) {
+      const w = WEAPONS[src.weapon], at2 = src.to ?? src, far = Math.hypot(at2.x - tgt.x, at2.z - tgt.z), hits = N2.hits ??= {}, credit = hits[src.id] ??= { n: 2.5, t };
+      credit.n = Math.min(2.5, credit.n + (t - credit.t) / w.cd);
+      credit.t = t;
+      if (far > w.range * 1.15 + 3.5) {
+        foul(sim2, 1, "dosah");
+        continue;
+      }
+      if (credit.n < 1) {
+        foul(sim2, 1, "tempo");
+        continue;
+      }
+      credit.n--;
+      remoteHit(sim2, src, tgt, !!e[3]);
+    }
+    if (e[0] === "s") remoteShot(sim2, src, tgt ?? { x: num2(e[3], -20, 20), z: num2(e[4], -20, 20) }, !tgt);
+  }
+}
+
+// src/party.js
+var TIMES = { 60: "rychlé", 90: "běžné", 180: "klidné" };
+var SIZES = [3, 5, 10];
+var IDLE = 6e4;
+var SILENT = 45e3;
+var cond = (m = {}) => ({ size: SIZES.includes(m.size) ? m.size : 3, even: m.even !== false, time: TIMES[m.time] ? +m.time : 90 });
+var tidyText = (t) => String(t ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+function createParty({ version, me, busy: busy2, begin, changed, net = { openRoom, meet, newCode }, now = () => Date.now() }) {
+  let P2 = null, note2 = "", seq = 0, lastSaid = 0, search = null;
+  const tell = (what = "") => changed(what), blank = (o2) => ({ code: "", host: false, link: null, other: null, chat: [], unread: 0, pen: null, penT: 0, cond: cond(), offer: null, agreed: null, game: null, quick: false, state: "opening", heard: now(), tries: 0, ...o2 });
+  const send = (m) => P2?.link?.send(m), hello = () => {
+    const m = me();
+    send({ k: "hi", v: version, n: String(m.name).slice(0, 18), p: Math.round(m.points) || 0, t: m.tag || void 0, l: m.look, w: busy2() ? 1 : 0 });
+  };
+  const clear = () => Object.assign(P2, { pen: null, offer: null, agreed: null });
+  function end(why = "") {
+    const p = P2;
+    if (!p) return;
+    P2 = null;
+    search?.stop();
+    search = null;
+    note2 = why;
+    p.game?.gone();
+    p.link?.close();
+    p.room?.stop();
+    tell("konec");
+  }
+  function parted(text) {
+    const g = P2.game;
+    P2.game = null;
+    P2.link = null;
+    const who2 = P2.other && `Hráč ${P2.other.name}`;
+    P2.other = null;
+    clear();
+    g?.gone();
+    if (!P2) return;
+    if (P2.host && !P2.quick) {
+      P2.state = "wait";
+      note2 = who2 ? `${who2} ${text}` : "";
+      if (who2) P2.chat.push({ sys: `${who2} ${text}` });
+      tell("odesel");
+    } else end(who2 ? `${who2} ${text}` : "Party skončila.");
+  }
+  function attach(link) {
+    const mine = P2, guard = createGuard();
+    mine.link = link;
+    mine.state = "hello";
+    mine.heard = now();
+    clear();
+    mine.tries = 0;
+    link.on = (m) => {
+      if (P2 !== mine || mine.link !== link) return;
+      const g = guard(m);
+      if (g === "cut") {
+        link.close();
+        return parted("byl odpojen, jeho hra posílala nesmyslná data.");
+      }
+      if (g !== "ok") return;
+      mine.heard = now();
+      read2(m);
+    };
+    link.gone = () => {
+      if (P2 !== mine || mine.link !== link) return;
+      if (mine.host || mine.quick) return parted("ztratil spojení.");
+      retry();
+    };
+    hello();
+    tell();
+  }
+  function retry() {
+    const g = P2.game;
+    P2.game = null;
+    P2.link = null;
+    P2.other = null;
+    clear();
+    g?.gone();
+    if (!P2) return;
+    if (++P2.tries > 3) return end("Spojení s party vypadlo.");
+    P2.state = "back";
+    tell();
+    const mine = P2;
+    setTimeout(() => {
+      if (P2 === mine && mine.state === "back") connect();
+    }, 1500 * P2.tries);
+  }
+  function connect() {
+    const mine = P2;
+    search = net.meet({ mode: "join", code: mine.code, say() {
+    }, fail: (t) => {
+      if (P2 !== mine) return;
+      if (mine.state === "back") retry();
+      else end(t);
+    }, ready: (link) => {
+      search = null;
+      if (P2 !== mine) return link.close();
+      attach(link);
+    } });
+  }
+  function channel() {
+    const mine = P2, ch = { host: mine.link.host, on: () => {
+    }, gone: () => {
+    }, send: (m) => {
+      if (P2 === mine && mine.game === ch) send(m);
+    }, close() {
+      if (P2 !== mine || mine.game !== ch) return;
+      mine.game = null;
+      if (mine.quick) end();
+      else {
+        hello();
+        tell();
+      }
+    } };
+    return mine.game = ch;
+  }
+  function deal3() {
+    const c = P2.agreed;
+    if (!c || !P2.link?.host) return;
+    const seed2 = Math.floor(Math.random() * 1e9);
+    send({ k: "start", ...c, seed: seed2 });
+    go(c, seed2);
+  }
+  function go(c, seed2) {
+    clear();
+    P2.cond = c;
+    begin(channel(), c, seed2);
+    tell();
+  }
+  function read2(m) {
+    const o2 = P2.other, k = m.k;
+    if (k === "full") {
+      const l = P2.link;
+      P2.link = null;
+      l.close();
+      return end("Party je plná, hrají v ní už dva.");
+    }
+    if (k === "hi") {
+      if (m.v !== version) {
+        const l = P2.link;
+        if (o2 === null) hello();
+        P2.link = null;
+        l.close();
+        const t = "Každý máte jinou verzi hry. Obnovte oba stránku.";
+        if (P2.host && !P2.quick) {
+          P2.state = "wait";
+          note2 = t;
+          return tell();
+        }
+        return end(t);
+      }
+      const first = !o2;
+      P2.other = { name: tidyText(m.n).slice(0, 18) || "Velitel", points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? "") ? m.t : "", look: m.l && typeof m.l === "object" ? m.l : null, busy: m.w === 1 };
+      if (first) {
+        hello();
+        P2.state = "on";
+        note2 = "";
+        if (!P2.quick) P2.chat.push({ sys: `Hráč ${P2.other.name} je v party.` });
+        if (P2.quick && P2.link.host) {
+          P2.agreed = P2.cond;
+          deal3();
+        }
+        tell("prisel");
+      } else tell();
+      return;
+    }
+    if (!o2) return;
+    if (k === "leave") {
+      const l = P2.link;
+      P2.link = null;
+      l.close();
+      return parted("odešel z party.");
+    }
+    if (k === "tep") {
+      const b = m.w === 1;
+      if (b !== o2.busy) {
+        o2.busy = b;
+        tell();
+      }
+      return;
+    }
+    if (k === "msg") {
+      const x = tidyText(m.x);
+      if (!x || P2.quick) return;
+      P2.chat.push({ from: o2.name, x });
+      P2.chat = P2.chat.slice(-60);
+      P2.unread++;
+      return tell("chat");
+    }
+    if (k === "start") {
+      const c = cond(m);
+      if (P2.game) return P2.game.on(m);
+      if (P2.link.host || !Number.isSafeInteger(m.seed) || !P2.quick && (!P2.agreed || JSON.stringify(P2.agreed) !== JSON.stringify(c))) return;
+      return go(c, m.seed);
+    }
+    if (["pen", "offer", "yes", "no", "off"].includes(k)) {
+      if (P2.quick) return;
+      if (k === "pen") {
+        if (!m.on) {
+          if (P2.pen === "other") {
+            P2.pen = null;
+            tell();
+          }
+          return;
+        }
+        if (P2.pen === "me" && P2.link.host && now() - P2.penT < IDLE) return;
+        if (P2.offer) return;
+        P2.pen = "other";
+        P2.penT = now();
+        P2.cond = cond(m);
+        return tell();
+      }
+      if (k === "offer") {
+        if (!Number.isInteger(m.id)) return;
+        if (P2.offer?.mine && P2.link.host) return;
+        if (P2.agreed) return;
+        P2.pen = null;
+        P2.offer = { mine: false, id: m.id, cond: cond(m) };
+        return tell("nabidka");
+      }
+      if (!P2.offer || P2.offer.id !== m.id) return;
+      if (k === "off") {
+        if (!P2.offer.mine) {
+          P2.offer = null;
+          tell();
+        }
+        return;
+      }
+      if (!P2.offer.mine) return;
+      if (k === "no") {
+        P2.offer = null;
+        P2.chat.push({ sys: `Hráč ${o2.name} návrh odmítl.` });
+        return tell("odmitl");
+      }
+      P2.agreed = P2.offer.cond;
+      P2.offer = null;
+      if (P2.link.host) deal3();
+      else tell();
+      return;
+    }
+    P2.game?.on(m);
+  }
+  const api = {
+    get state() {
+      return P2;
+    },
+    get note() {
+      return note2;
+    },
+    clearNote() {
+      note2 = "";
+    },
+    create(done) {
+      if (P2) return done?.(P2.code);
+      note2 = "";
+      P2 = blank({ host: true, code: net.newCode() });
+      const mine = P2;
+      let tries = 0;
+      const open = () => {
+        mine.room = net.openRoom({ code: mine.code, say: () => {
+          if (P2 !== mine) return;
+          if (mine.state === "opening") {
+            mine.state = "wait";
+            done?.(mine.code);
+            tell();
+          }
+        }, guest: (l) => P2 === mine ? attach(l) : l.close(), fail: (t) => {
+          if (P2 !== mine) return;
+          if (t === null && ++tries < 4) {
+            mine.code = net.newCode();
+            return open();
+          }
+          end(t ?? "Party se nepovedlo založit, zkus to znovu.");
+        } });
+      };
+      open();
+      tell();
+    },
+    join(code) {
+      code = cleanCode(code);
+      if (code.length !== 6) {
+        note2 = "Kód má šest znaků.";
+        return tell();
+      }
+      if (P2?.code === code) return;
+      if (P2) api.leave();
+      note2 = "";
+      P2 = blank({ code, state: "joining" });
+      tell();
+      connect();
+    },
+    random(c) {
+      if (P2) api.leave();
+      note2 = "";
+      P2 = blank({ quick: true, state: "search", cond: cond(c) });
+      const mine = P2;
+      tell();
+      search = net.meet({ mode: "random", size: mine.cond.size, say() {
+      }, fail: (t) => P2 === mine && end(t), ready: (link) => {
+        search = null;
+        if (P2 !== mine) return link.close();
+        attach(link);
+      } });
+    },
+    leave() {
+      if (!P2) return;
+      send({ k: "leave" });
+      end();
+    },
+    say(text) {
+      const x = tidyText(text);
+      if (!x || !P2?.other || P2.quick || now() - lastSaid < 300) return false;
+      lastSaid = now();
+      send({ k: "msg", x });
+      P2.chat.push({ me: true, x });
+      P2.chat = P2.chat.slice(-60);
+      tell("chat");
+      return true;
+    },
+    seen() {
+      if (P2?.unread) {
+        P2.unread = 0;
+      }
+    },
+    // výběr podmínek
+    canTake: () => !!P2?.other && P2.state === "on" && !P2.offer && !P2.agreed && !P2.game && !P2.other.busy && (P2.pen === null || P2.pen === "other" && now() - P2.penT > IDLE),
+    take() {
+      if (!api.canTake()) return;
+      P2.pen = "me";
+      P2.penT = now();
+      send({ k: "pen", on: true, ...P2.cond });
+      tell();
+    },
+    set(c) {
+      if (P2?.pen !== "me") return;
+      P2.cond = cond({ ...P2.cond, ...c });
+      P2.penT = now();
+      send({ k: "pen", on: true, ...P2.cond });
+      tell();
+    },
+    drop() {
+      if (P2?.pen !== "me") return;
+      P2.pen = null;
+      send({ k: "pen", on: false });
+      tell();
+    },
+    propose() {
+      if (P2?.pen !== "me" || P2.other?.busy) return;
+      P2.pen = null;
+      P2.offer = { mine: true, id: ++seq * 2 + (P2.link.host ? 1 : 0), cond: P2.cond };
+      send({ k: "offer", id: P2.offer.id, ...P2.cond });
+      tell();
+    },
+    recall() {
+      if (!P2?.offer?.mine) return;
+      send({ k: "off", id: P2.offer.id });
+      P2.offer = null;
+      tell();
+    },
+    answer(yes) {
+      const f = P2?.offer;
+      if (!f || f.mine) return;
+      send({ k: yes ? "yes" : "no", id: f.id });
+      P2.offer = null;
+      if (yes) {
+        P2.agreed = f.cond;
+        if (P2.link.host) return deal3();
+      } else P2.chat.push({ sys: "Návrh jsi odmítl." });
+      tell();
+    },
+    // soupeřova hra v bitvě podvádí: s takovým hráčem party nepokračuje
+    expel(why) {
+      send({ k: "leave" });
+      end(why);
+    },
+    tick() {
+      if (!P2?.link) return;
+      if (now() - P2.heard > SILENT) {
+        const l = P2.link;
+        P2.link = null;
+        l.close();
+        return P2.host || P2.quick ? parted("se odmlčel.") : retry();
+      }
+      if (P2.other) send({ k: "tep", w: busy2() ? 1 : 0 });
+      else hello();
+    }
+  };
+  return api;
+}
+
+// src/social.js
+var LETTERS2 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+var BEAT = 12e4;
+var FRESH = 21e4;
+var CALL = 18e4;
+var MAX = 60;
+var newTag = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => LETTERS2[b % LETTERS2.length]).join("");
+var cleanTag = (t) => String(t).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+var showTag = (t) => t ? `#${t.slice(0, 4)} ${t.slice(4)}` : "";
+var pairOf = (a, b) => a < b ? `${a}_${b}` : `${b}_${a}`;
+function createSocial({ kit, card: card2, where, changed = () => {
+}, now = () => Date.now(), beat = BEAT }) {
+  let K2 = null, uid = "", stops = [], cards = {}, pairs = {}, calls = {}, skew = 0, last2 = "", lastAt = 0, timer = 0, soon = 0, ask2 = null, gone = false;
+  const st = { on: false, tag: "", error: "", invited: null };
+  const F = () => K2.S.db, at2 = (c, id) => F().doc(K2.db, c, id), tell = (what) => changed(what);
+  const failed = (e) => {
+    st.error = e?.code === "permission-denied" ? "Přátelé ještě nejsou v úložišti hry povolení (chybí nová pravidla)." : /unavailable|offline|network/i.test(`${e?.code} ${e?.message}`) ? "Přátelé teď nejsou dostupní. Zkontroluj internet." : e?.code === "resource-exhausted" ? "Úložiště je pro dnešek plné, přátelé se vrátí zítra." : `Nepovedlo se: ${e?.message ?? e}`;
+    tell();
+  };
+  async function publish(state2 = where(), force = false) {
+    if (!K2 || !st.tag) return;
+    const c = card2(), body = { jmeno: String(c.jmeno || "Velitel").slice(0, 18), kod: st.tag, body: c.body | 0, vyhry: Math.min(c.vyhry, c.bitvy) | 0, bitvy: c.bitvy | 0, stav: state2 }, text = JSON.stringify(body);
+    if (!force && text === last2 && now() - lastAt < beat * 0.9) return;
+    last2 = text;
+    lastAt = now();
+    await F().setDoc(at2("vizitky", uid), { ...body, at: F().serverTimestamp() });
+  }
+  function watch(other) {
+    if (cards[other] || Object.keys(cards).length >= MAX) return;
+    const c = cards[other] = { data: null, stop: () => {
+    } };
+    c.stop = F().onSnapshot(at2("vizitky", other), (s) => {
+      c.data = s.exists() ? s.data({ serverTimestamps: "estimate" }) : null;
+      tell();
+    }, () => {
+      delete cards[other];
+    });
+  }
+  async function start() {
+    const k = kit();
+    if (!k || K2) return;
+    K2 = k;
+    uid = k.uid;
+    gone = false;
+    const mine = K2, alive2 = () => K2 === mine;
+    st.on = true;
+    st.error = "";
+    tell();
+    try {
+      const own = await F().getDoc(at2("vizitky", uid));
+      if (!alive2()) return;
+      st.tag = own.exists() ? own.data().kod : "";
+      for (let i = 0; !st.tag && i < 4; i++) {
+        const t2 = newTag();
+        try {
+          await F().setDoc(at2("kody", t2), { uid });
+          st.tag = t2;
+        } catch (e) {
+          if (i === 3) throw e;
+        }
+      }
+      if (!alive2()) return;
+      const sent = now();
+      await publish(where(), true);
+      const back = await F().getDoc(at2("vizitky", uid));
+      if (!alive2()) return;
+      const t = back.data()?.at?.toMillis?.();
+      if (t) skew = t - sent;
+      stops.push(F().onSnapshot(F().query(F().collection(K2.db, "pratele"), F().where("kdo", "array-contains", uid)), (s) => {
+        pairs = {};
+        s.forEach((d) => {
+          const v = d.data(), other = v.kdo.find((x) => x !== uid);
+          pairs[other] = { from: v.od, ok: v.stav === "ano" };
+        });
+        for (const o2 in cards) if (!pairs[o2]) {
+          cards[o2].stop();
+          delete cards[o2];
+        }
+        Object.keys(pairs).forEach(watch);
+        tell("pratele");
+      }, failed));
+      stops.push(F().onSnapshot(F().query(F().collection(K2.db, "pozvanky"), F().where("komu", "==", uid)), (s) => {
+        calls = {};
+        s.forEach((d) => {
+          const v = d.data({ serverTimestamps: "estimate" });
+          calls[v.od] = { code: v.parta, no: v.ne, at: v.at?.toMillis?.() ?? now() + skew };
+        });
+        tell("pozvanka");
+      }, failed));
+      timer = setInterval(() => {
+        if (globalThis.document?.visibilityState !== "hidden") publish().catch(failed);
+        tell();
+      }, beat / 4);
+      tell();
+    } catch (e) {
+      if (alive2()) {
+        stop();
+        failed(e);
+      }
+    }
+  }
+  function stop() {
+    stops.forEach((f) => f());
+    stops = [];
+    for (const o2 in cards) cards[o2].stop();
+    ask2?.stop();
+    ask2 = null;
+    cards = {};
+    pairs = {};
+    calls = {};
+    clearInterval(timer);
+    clearTimeout(soon);
+    K2 = null;
+    uid = "";
+    last2 = "";
+    Object.assign(st, { on: false, tag: "", invited: null });
+  }
+  const poke = () => {
+    clearTimeout(soon);
+    soon = setTimeout(() => publish().catch(failed), 1500);
+  };
+  onSaved(() => {
+    if (K2) poke();
+  });
+  globalThis.document?.addEventListener("visibilitychange", () => {
+    if (!K2) return;
+    publish(document.visibilityState === "hidden" ? "pryc" : where()).catch(() => {
+    });
+  });
+  const man2 = (o2) => {
+    const c = cards[o2]?.data, p = pairs[o2];
+    return { uid: o2, name: c?.jmeno || "Neznámý hráč", tag: c?.kod ?? "", points: c?.body ?? 0, wins: c?.vyhry ?? 0, battles: c?.bitvy ?? 0, known: !!c, from: p.from, ok: p.ok, state: c && c.stav !== "pryc" && now() + skew - (c.at?.toMillis?.() ?? 0) < FRESH ? c.stav : "pryc" };
+  };
+  const all = () => Object.keys(pairs).map(man2), need = () => {
+    if (!K2) throw new Error("Nejdřív se přihlas k účtu.");
+  };
+  const api = {
+    get state() {
+      return st;
+    },
+    start,
+    poke,
+    // odhlášení: ostatní hned uvidí, že jsem pryč
+    async off() {
+      if (!K2) return;
+      const p = st.tag ? publish("pryc", true).catch(() => {
+      }) : null;
+      await Promise.race([p, new Promise((r) => setTimeout(r, 1500))]);
+      stop();
+      tell();
+    },
+    // spolu s účtem zmizí i vizitka, kód, přátelství a pozvánky
+    async wipe() {
+      if (!K2) return;
+      const { deleteDoc } = F(), l = [...Object.keys(pairs).map((o2) => at2("pratele", pairOf(uid, o2))), ...Object.keys(calls).map((o2) => at2("pozvanky", `${uid}_${o2}`)), at2("vizitky", uid), ...st.tag ? [at2("kody", st.tag)] : []];
+      for (const f of stops) f();
+      stops = [];
+      await Promise.all(l.map((d) => deleteDoc(d).catch(() => {
+      })));
+      stop();
+      tell();
+    },
+    friends: () => all().filter((f) => f.ok).sort((a, b) => (b.state !== "pryc") - (a.state !== "pryc") || a.name.localeCompare(b.name, "cs")),
+    asks: () => all().filter((f) => !f.ok && f.from !== uid),
+    sent: () => all().filter((f) => !f.ok && f.from === uid),
+    ranking: () => {
+      const c = card2();
+      return [...K2 ? all().filter((f) => f.ok && f.known) : [], { me: true, uid, name: c.jmeno || "Velitel", points: c.body, wins: c.vyhry, battles: c.bitvy }].sort((a, b) => b.points - a.points || b.wins - a.wins);
+    },
+    knows: (tag) => tag === st.tag || all().some((f) => f.tag === tag),
+    async add(tag) {
+      need();
+      tag = cleanTag(tag);
+      if (tag.length !== 8) throw new Error("Kód hráče má osm znaků.");
+      if (tag === st.tag) throw new Error("To je tvůj vlastní kód.");
+      const d = await F().getDoc(at2("kody", tag));
+      if (!d.exists()) throw new Error("Hráče s tímhle kódem jsem nenašel.");
+      const o2 = d.data().uid, p = pairs[o2];
+      if (p?.ok) throw new Error(`${man2(o2).name} už je tvůj přítel.`);
+      if (p?.from === uid) throw new Error("Žádost už jsi poslal, čeká na přijetí.");
+      if (p) {
+        await api.accept(o2);
+        return "Jste přátelé.";
+      }
+      if (Object.keys(pairs).length >= MAX) throw new Error(`Přátel může být nejvýš ${MAX}.`);
+      await F().setDoc(at2("pratele", pairOf(uid, o2)), { kdo: [uid, o2].sort((a, b) => a < b ? -1 : 1), od: uid, stav: "ceka", at: F().serverTimestamp() });
+      return "Žádost je odeslaná.";
+    },
+    async accept(o2) {
+      need();
+      await F().updateDoc(at2("pratele", pairOf(uid, o2)), { stav: "ano" });
+    },
+    async remove(o2) {
+      need();
+      await F().deleteDoc(at2("pratele", pairOf(uid, o2)));
+    },
+    async invite(o2, code) {
+      need();
+      api.uninvite();
+      const ref = at2("pozvanky", `${o2}_${uid}`), mine = st.invited = { uid: o2, name: man2(o2).name, no: false, at: now() };
+      await F().setDoc(ref, { komu: o2, od: uid, parta: code, ne: false, at: F().serverTimestamp() });
+      if (st.invited !== mine) return;
+      const drop = F().onSnapshot(ref, (s) => {
+        if (st.invited === mine && s.exists() && s.data().ne) {
+          mine.no = true;
+          ask2?.stop();
+          ask2 = null;
+          F().deleteDoc(ref).catch(() => {
+          });
+          tell("odmitl");
+        }
+      }, () => {
+      });
+      ask2 = { ref, stop: drop };
+      tell();
+    },
+    uninvite() {
+      if (ask2) {
+        ask2.stop();
+        F().deleteDoc(ask2.ref).catch(() => {
+        });
+        ask2 = null;
+      }
+      st.invited = null;
+    },
+    // přišel, nebo už ho nezvu
+    calls: () => Object.entries(calls).filter(([o2, c]) => !c.no && pairs[o2]?.ok && now() + skew - c.at < CALL).map(([o2, c]) => ({ ...man2(o2), code: c.code })),
+    async reply(o2, yes) {
+      need();
+      const ref = at2("pozvanky", `${uid}_${o2}`);
+      delete calls[o2];
+      tell();
+      if (yes) await F().deleteDoc(ref);
+      else await F().updateDoc(ref, { ne: true });
+    }
+  };
+  return api;
 }
 
 // src/cloud.js
@@ -14575,7 +15454,7 @@ var CDN = `https://www.gstatic.com/firebasejs/${VER}/firebase-`;
 var META = "busido.ucet";
 var MAIL = "busido.ucet.email";
 var loadSdk = async () => {
-  const [app, auth, db] = await Promise.all(["app", "auth", "firestore-lite"].map((m) => import(
+  const [app, auth, db] = await Promise.all(["app", "auth", "firestore"].map((m) => import(
     /* @vite-ignore */
     `${CDN}${m}.js`
   )));
@@ -14619,7 +15498,9 @@ function weak(pass, email = "") {
   return null;
 }
 function createCloud({ config, store, changed = () => {
-}, sdk = loadSdk, page = () => location.origin + location.pathname, emulate = null, delay = 4e3, idle: idle2 = () => true }) {
+}, sdk = loadSdk, page = () => location.origin + location.pathname, emulate = null, delay = 4e3, idle: idle2 = () => true, leaving = async () => {
+}, wiping = async () => {
+} }) {
   let S2 = null, auth = null, db = null, timer = 0, busy2 = false, again = false, link = null;
   const st = { on: !!config, ready: false, user: null, sync: "", choice: null, second: null, google: true, note: "" };
   const meta = () => {
@@ -14936,6 +15817,7 @@ function createCloud({ config, store, changed = () => {
       }
       clearTimeout(timer);
       timer = 0;
+      await leaving();
       await S2.auth.signOut(auth);
       if (own) {
         setMeta(null);
@@ -14950,6 +15832,7 @@ function createCloud({ config, store, changed = () => {
       await enter2(() => again2(pass), async () => {
         clearTimeout(timer);
         timer = 0;
+        await wiping();
         await S2.db.deleteDoc(ref());
         await S2.auth.deleteUser(user());
         setMeta(null);
@@ -14970,6 +15853,8 @@ function createCloud({ config, store, changed = () => {
       return !!config && !!(meta().uid || st.user);
     },
     // postup v zařízení patří účtu (i bez internetu)
+    kit: () => auth?.currentUser && st.user ? { S: S2, db, uid: auth.currentUser.uid } : null,
+    // pro přátele
     dismiss() {
       st.note = "";
     }
@@ -14977,18 +15862,311 @@ function createCloud({ config, store, changed = () => {
   return api;
 }
 
-// src/accountui.js
+// src/peopleui.js
 var esc2 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+var NAME = { 3: "Šarvátka 3 na 3", 5: "Střet 5 na 5", 10: "Velká bitva 10 na 10" };
+var describe2 = (c) => `${NAME[c.size]}, ${c.even ? "souměrná" : "různorodá"} mapa, ${TIMES[c.time]} tempo (${c.time} s na rozkaz)`;
+var STATE = { menu: "🟢 v menu", bitva: "⚔️ v bitvě", party: "👥 v party", pryc: "⚪ není ve hře" };
+function createPeople({ party: party2, social, cloud, store, open, show, redraw, view: view2, pick: pick2 }) {
+  let say = "", tab = "pratele", sure2 = "", chat = false, quick = { size: 3, even: true }, text = "", busy2 = false;
+  const me = () => {
+    const c = store.card();
+    return { name: c.jmeno || "Velitel", points: c.body };
+  };
+  const invite = () => `${location.origin}${location.pathname}#party=${party2.state.code}`;
+  const who2 = (p) => `<div class="man"><b>${esc2(p.name)}</b><small>${store.rankName(p.points)} · ${p.points}</small></div>`;
+  const chips = (key, l, now) => `<div class="chips">${l.map(([v, n]) => `<button data-set="${key}:${v}" class="${String(now) === String(v) ? "on" : ""}">${n}</button>`).join("")}</div>`;
+  const signed = () => social.state.on, home2 = () => {
+    const p = party2.state;
+    return !p || p.host && !p.other && !p.quick;
+  };
+  function talk() {
+    const p = party2.state;
+    if (!p || p.quick || !p.other && !p.chat.length) return "";
+    return '<div class="talk"><div class="lines"></div><div class="write"><input id="chatText" maxlength="200" placeholder="Napiš zprávu…" autocomplete="off" enterkeyhint="send"><button data-pp="say" title="Odeslat">➤</button></div></div>';
+  }
+  function lines(box3) {
+    const el = box3?.querySelector(".lines"), p = party2.state;
+    if (!el || !p) return;
+    const h = p.chat.map((m) => m.sys ? `<p class="sys">${esc2(m.sys)}</p>` : `<p class="${m.me ? "mine" : ""}"><b>${m.me ? "Ty" : esc2(m.from)}:</b> ${esc2(m.x)}</p>`).join("") || '<p class="sys">Napiš něco do chatu.</p>';
+    if (el.dataset.h === h) return;
+    el.dataset.h = h;
+    el.innerHTML = h;
+    el.scrollTop = 1e6;
+  }
+  function terms() {
+    const p = party2.state, o2 = p.other, n = esc2(o2.name);
+    if (p.offer) return p.offer.mine ? `<p><b>Tvůj návrh:</b> ${describe2(p.offer.cond)}.</p><p class="small">Čekám, jestli ho ${n} přijme…</p><button class="shout" data-pp="recall">Vzít návrh zpět</button>` : `<p><b>${n} navrhuje:</b> ${describe2(p.offer.cond)}.</p><div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>`;
+    if (p.agreed) return "<p>Domluveno, bitva začíná…</p>";
+    if (p.pen === "me") return `${chips("size", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], p.cond.size)}${chips("even", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], p.cond.even ? 1 : "")}${chips("time", Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), p.cond.time)}
+      <p class="small">${p.cond.even ? "Obě strany mají stejný terén." : "Každá strana má jiný terén a jiný počet úkrytů."} Čas platí na rozkaz v každé pauze.</p><button class="seal" data-pp="propose" ${o2.busy ? "disabled" : ""}>Navrhnout bitvu</button><button class="shout" data-pp="drop">Nechat výběr na druhém</button>`;
+    const other = p.pen === "other" && !party2.canTake() ? `<p>${n} vybírá bitvu: ${describe2(p.cond)}…</p>` : "";
+    return o2.busy ? `<p class="small">${n} je teď v bitvě. Až se vrátí do menu, můžete se domluvit.</p>` : other || `<button class="seal" data-pp="take">Vybrat bitvu</button><p class="small">Kdo začne první, ten vybírá podmínky. Druhý je přijme, nebo odmítne.</p>`;
+  }
+  const codeBox = (p) => p.code ? `<p class="code">${p.code}</p><div class="chips mids"><button data-pp="copy">📋 Zkopírovat pozvánku</button></div><p class="small" id="copied"></p>` : "";
+  function friendRows(l, full = false) {
+    return l.map((f) => `<div class="friend"><div><b>${esc2(f.name)}</b><small>${store.rankName(f.points)} · ${f.points} · ${STATE[f.state]}</small></div>${f.state !== "pryc" && home2() ? social.state.invited?.uid === f.uid && !social.state.invited.no ? "<button disabled>Pozváno</button>" : `<button data-call="${f.uid}">Pozvat</button>` : ""}${full ? `<button data-del="${f.uid}" title="Odebrat z přátel">${sure2 === f.uid ? "Opravdu?" : "✕"}</button>` : ""}</div>`).join("");
+  }
+  function partyPage() {
+    const p = party2.state, news2 = party2.note || say, top = news2 ? `<p class="hint">${esc2(news2)}</p>` : "";
+    if (!p) return `${top}<button class="seal" data-pp="create">Založit party</button><p class="small">Dostaneš kód, který pošleš kamarádovi, nebo pozveš někoho z přátel.</p>
+      <h3>Mám kód</h3><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-pp="join">Připojit se</button></div>
+      <h3>Přátelé</h3>${signed() ? friendRows(social.friends().filter((f) => f.state !== "pryc").slice(0, 6)) || '<p class="small">Nikdo z přátel teď není ve hře.</p>' : ""}<button class="shout" data-go="friends">👥 Přátelé a žebříček</button>
+      <h3>Náhodný soupeř</h3>${chips("qsize", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], quick.size)}${chips("qeven", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], quick.even ? 1 : "")}<button class="shout" data-pp="random">Najít soupeře</button><p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
+      <p class="small">Hraje se přímo mezi oběma zařízeními, takže se dozvědí svoji IP adresu.</p>`;
+    if (p.quick) return `${top}<p>${p.state === "search" ? `Hledám soupeře na ${p.cond.size} na ${p.cond.size}…` : "Soupeř nalezen, připravuji bojiště…"}</p><p class="small">Najdu jen toho, kdo hledá ve stejnou chvíli stejně velkou bitvu. Nech hru otevřenou.</p><button class="shout" data-pp="leave">Zrušit</button>`;
+    const wait = { opening: "Zakládám party…", joining: "Připojuji se k party…", hello: "Spojuji se…", back: "Spojení vypadlo, zkouším to znovu…", wait: "" }[p.state];
+    const leave = '<button class="shout leave" data-pp="leave">🚪 Odejít z party</button>';
+    if (!p.other) return `${top}${wait ? `<p>${wait}</p>` : `<p>Pošli kamarádovi kód a nech hru otevřenou:</p>${codeBox(p)}${signed() ? `<h3>Pozvat přítele</h3>${friendRows(social.friends().filter((f) => f.state !== "pryc")) || '<p class="small">Nikdo z přátel teď není ve hře.</p>'}` : ""}${talk()}`}${leave}`;
+    const add = p.other.tag && signed() && !social.knows(p.other.tag) ? '<button class="shout" data-pp="befriend">➕ Přidat do přátel</button>' : "";
+    return `${top}<div class="duo">${who2(me())}<span>⚔️</span>${who2(p.other)}</div><div class="stat">${terms()}</div><h3>Chat</h3>${talk()}<p class="small">Kód party: <b>${p.code}</b></p>${add}${leave}`;
+  }
+  function friendsPage() {
+    const s = social.state, tabs = `<div class="chips"><button data-ftab="pratele" class="${tab === "pratele" ? "on" : ""}">Přátelé</button><button data-ftab="zebricek" class="${tab === "zebricek" ? "on" : ""}">🏆 Žebříček</button></div>`, top = `${say ? `<p class="hint">${esc2(say)}</p>` : ""}${s.error ? `<p class="hint">${esc2(s.error)}</p>` : ""}`;
+    const out = !cloud.state.on ? '<p class="small">Účty se připravují.</p>' : cloud.signed && !cloud.state.ready ? '<p class="small">Připojuji se k účtu…</p>' : '<p>Přátelé patří k účtu. Založ si ho, nebo se přihlas.</p><button class="seal" data-go="data">Otevřít účet</button><p class="small">Bez účtu můžeš hrát s kamarádem přes kód party.</p>';
+    if (tab === "zebricek") {
+      const l2 = social.ranking();
+      return `${tabs}${top}<table class="rank">${l2.map((f, i) => `<tr class="${f.me ? "me" : ""}"><td>${["🥇", "🥈", "🥉"][i] ?? i + 1 + "."}</td><td><b>${esc2(f.name)}</b><br><small>${store.rankName(f.points)}</small></td><td><b>${f.points}</b><br><small>cti</small></td><td>${f.wins}/${f.battles}<br><small>výhry</small></td></tr>`).join("")}</table>${l2.length < 2 ? s.on ? '<p class="small">Až přidáš přátele, uvidíš tu, kdo je výš.</p>' : out : '<p class="small">Řadí se podle bodů cti.</p>'}`;
+    }
+    if (!s.on) return tabs + top + (s.error ? '<button class="shout" data-pp="retry">Zkusit znovu</button>' : out);
+    const asks = social.asks(), sent = social.sent(), l = social.friends();
+    return `${tabs}${top}<p>Tvůj kód hráče: <b class="tag">${showTag(s.tag) || "…"}</b> <button data-pp="copyTag" class="tiny">📋</button></p><p class="small" id="copied"></p>
+      <div class="chips"><input id="tag" maxlength="12" placeholder="#KÓD HRÁČE" autocomplete="off" autocapitalize="characters"><button data-pp="add" ${busy2 ? "disabled" : ""}>Přidat</button></div>
+      ${asks.length ? `<h3>Žádosti</h3>${asks.map((f) => `<div class="friend"><div><b>${esc2(f.name)}</b><small>${showTag(f.tag)}</small></div><button data-yes="${f.uid}">Přijmout</button><button data-del="${f.uid}" data-now="1">✕</button></div>`).join("")}` : ""}
+      <h3>Přátelé${l.length ? ` (${l.length})` : ""}</h3>${friendRows(l, true) || '<p class="small">Zatím nikdo. Vyměňte si s kamarádem kódy hráče.</p>'}
+      ${sent.length ? `<h3>Čeká na přijetí</h3>${sent.map((f) => `<div class="friend"><div><b>${esc2(f.name)}</b><small>${showTag(f.tag)}</small></div><button data-del="${f.uid}" data-now="1">Zrušit</button></div>`).join("")}` : ""}`;
+  }
+  function status() {
+    const p = party2.state, o2 = p?.other;
+    if (!p || p.quick) return "S přítelem, přes kód, nebo náhodný soupeř";
+    return !o2 ? p.state === "wait" ? `Kód ${p.code}, čeká se na druhého` : "Spojuji se…" : `${esc2(o2.name)}: ${p.offer ? p.offer.mine ? "čeká se na odpověď na tvůj návrh" : "má pro tebe návrh bitvy" : p.pen === "other" ? "vybírá bitvu…" : o2.busy ? "je v bitvě" : "domluvte si bitvu"}`;
+  }
+  function bar() {
+    const p = party2.state;
+    if (!p || p.quick) return party2.note ? `<p class="hint mid">${esc2(party2.note)}</p>` : "";
+    const o2 = p.other;
+    return `<div class="party">${pick2() === "duel" ? "" : `<button class="mode tale" data-go="duel"><span class="ico">👥</span><span><b>Party${o2 ? `: ${esc2(o2.name)}` : ""}</b><small>${status()}</small></span><em>▸</em></button>`}${chat ? talk() : ""}<div class="pair">${o2 || p.chat.length ? `<button data-pp="chat" class="${chat ? "on" : ""}">💬 Chat${p.unread && !chat ? ` <i class="dot">${p.unread}</i>` : ""}</button>` : ""}${p.code ? `<button data-pp="copy" title="Zkopírovat pozvánku">📋 ${p.code}</button>` : ""}<button data-pp="leave">🚪 Odejít</button></div><p class="small mid" id="copied"></p></div>`;
+  }
+  const news = document.createElement("div");
+  news.id = "zprava";
+  document.body.append(news);
+  function banner() {
+    const p = party2.state, f = p?.offer && !p.offer.mine && open() !== "duel" ? p.offer : null, c = !f && signed() ? social.calls()[0] : null;
+    const html2 = open() === null ? "" : f ? `<p><b>${esc2(p.other.name)}</b> navrhuje: ${describe2(f.cond)}.</p><div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>` : c ? `<p><b>${esc2(c.name)}</b> tě zve do party.</p><div class="pair"><button class="seal" data-come="${c.uid}">Přidat se</button><button class="shout" data-nope="${c.uid}">Odmítnout</button></div>` : "";
+    if (news.dataset.h !== html2) {
+      news.dataset.h = html2;
+      news.innerHTML = html2;
+      news.classList.toggle("on", !!html2);
+      wire(news);
+    }
+  }
+  async function run(fn) {
+    say = "";
+    busy2 = true;
+    try {
+      const t = await fn();
+      if (typeof t === "string") say = t;
+    } catch (e) {
+      say = explain(e);
+    }
+    busy2 = false;
+    refresh();
+  }
+  const val = (box3, id) => box3.querySelector("#" + id)?.value ?? "";
+  async function copy(box3, t) {
+    const el = box3.querySelector("#copied");
+    try {
+      await navigator.clipboard.writeText(t);
+      if (el) el.textContent = "Zkopírováno.";
+    } catch {
+      if (el) el.textContent = t;
+    }
+  }
+  function wire(box3) {
+    const on2 = (q, fn) => box3.querySelectorAll(q).forEach((b) => b.onclick = () => fn(b)), acts = {
+      create: () => {
+        say = "";
+        party2.create();
+      },
+      join: () => {
+        say = "";
+        party2.join(val(box3, "code"));
+      },
+      random: () => party2.random(quick),
+      leave: () => {
+        social.uninvite();
+        say = "";
+        chat = false;
+        party2.leave();
+      },
+      copy: () => copy(box3, invite()),
+      copyTag: () => copy(box3, showTag(social.state.tag)),
+      take: () => party2.take(),
+      propose: () => party2.propose(),
+      drop: () => party2.drop(),
+      recall: () => party2.recall(),
+      yes: () => party2.answer(true),
+      no: () => party2.answer(false),
+      retry: () => social.start(),
+      say: () => {
+        const i2 = box3.querySelector("#chatText");
+        if (party2.say(i2.value)) {
+          text = "";
+          const n = root2()?.querySelector("#chatText");
+          if (n) {
+            n.value = "";
+            n.focus();
+          }
+          lines(root2());
+        }
+      },
+      chat: () => {
+        chat = !chat;
+        if (chat) party2.seen();
+        refresh();
+      },
+      befriend: () => run(() => social.add(party2.state.other.tag)),
+      add: () => {
+        const i2 = box3.querySelector("#tag");
+        run(async () => {
+          const t2 = await social.add(i2.value);
+          const n = root2()?.querySelector("#tag");
+          if (n) n.value = "";
+          return t2;
+        });
+      }
+    };
+    on2("[data-pp]", (b) => acts[b.dataset.pp]());
+    on2("[data-set]", (b) => {
+      const i2 = b.dataset.set.indexOf(":"), k = b.dataset.set.slice(0, i2), v = b.dataset.set.slice(i2 + 1);
+      if (k[0] === "q") {
+        quick = k === "qsize" ? { ...quick, size: +v } : { ...quick, even: !!v };
+        refresh();
+      } else party2.set({ [k]: k === "even" ? !!v : +v });
+    });
+    on2("[data-ftab]", (b) => {
+      tab = b.dataset.ftab;
+      say = "";
+      refresh();
+    });
+    on2("[data-yes]", (b) => run(() => social.accept(b.dataset.yes)));
+    on2("[data-del]", (b) => {
+      const u = b.dataset.del;
+      if (!b.dataset.now && sure2 !== u) {
+        sure2 = u;
+        return refresh();
+      }
+      sure2 = "";
+      run(() => social.remove(u));
+    });
+    on2("[data-call]", (b) => {
+      party2.clearNote();
+      party2.create((code) => run(() => social.invite(b.dataset.call, code)));
+      if (open() === "friends") show("duel");
+    });
+    on2("[data-come]", (b) => {
+      const c2 = social.calls().find((q) => q.uid === b.dataset.come);
+      if (!c2) return banner();
+      social.reply(c2.uid, true).catch(() => {
+      });
+      say = "";
+      party2.join(c2.code);
+      show("duel");
+    });
+    on2("[data-nope]", (b) => {
+      social.reply(b.dataset.nope, false).catch(() => {
+      });
+      banner();
+    });
+    const i = box3.querySelector("#chatText");
+    if (i) {
+      i.value = text;
+      i.oninput = () => text = i.value;
+      i.onfocus = () => setTimeout(() => i.scrollIntoView({ block: "nearest" }), 350);
+      i.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          acts.say();
+        }
+      };
+    }
+    const c = box3.querySelector("#code");
+    if (c) c.onkeydown = (e) => {
+      if (e.key === "Enter") acts.join();
+    };
+    const t = box3.querySelector("#tag");
+    if (t) t.onkeydown = (e) => {
+      if (e.key === "Enter") acts.add();
+    };
+  }
+  const root2 = () => document.getElementById("lide"), html = { duel: partyPage, friends: friendsPage, home: bar };
+  function refresh() {
+    const sub = document.getElementById("modeSub");
+    if (sub && pick2() === "duel") sub.innerHTML = status();
+    banner();
+    const box3 = root2(), make = html[open()];
+    if (!box3 || !make) return;
+    if (open() === "duel" || chat && open() === "home") party2.seen();
+    const next = make();
+    if (box3.dataset.h === next && box3.firstChild) return lines(box3);
+    box3.dataset.h = next;
+    const old = Object.fromEntries([...box3.querySelectorAll("input")].map((i) => [i.id, i.value])), at2 = document.activeElement?.id;
+    box3.innerHTML = next;
+    wire(box3);
+    redraw(box3);
+    lines(box3);
+    for (const i of box3.querySelectorAll("input")) if (i.id !== "chatText" && old[i.id]) i.value = old[i.id];
+    if (at2 && old[at2] !== void 0) box3.querySelector("#" + at2)?.focus();
+  }
+  return {
+    tell(t) {
+      say = t;
+      refresh();
+    },
+    status,
+    slot: () => '<div id="lide"></div>',
+    refresh,
+    draw() {
+      const b = root2();
+      if (b) delete b.dataset.h;
+      refresh();
+    },
+    leave() {
+      say = "";
+      sure2 = "";
+      party2.clearNote();
+    },
+    party(what) {
+      if (what === "prisel") {
+        social.uninvite();
+        chat = true;
+      }
+      if (what === "konec" || what === "odesel") chat = chat && !!party2.state;
+      if (open() !== null) view2.setGuest(party2.state?.other && !party2.state.quick ? store.safeLook(party2.state.other.look) : null);
+      social.poke();
+      refresh();
+    },
+    social(what) {
+      if (what === "odmitl") say = `Hráč ${social.state.invited?.name ?? ""} pozvánku odmítl.`;
+      refresh();
+    },
+    asks: () => signed() ? social.asks().length : 0,
+    cleanCode
+  };
+}
+
+// src/accountui.js
+var esc3 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function createAccount({ cloud, redraw }) {
   let pane = "login", say = "", busy2 = false, sure2 = "", box3 = null;
   const field = (id, name, type, auto, more = "") => `<label>${name}<input id="${id}" type="${type}" autocomplete="${auto}" ${more}></label>`;
   const code = '<label>Kód z aplikace<input id="aCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>';
   const btn = (act, text, cls = "shout") => `<button class="${cls}" data-acc="${act}" ${busy2 ? "disabled" : ""}>${text}</button>`;
-  const line = (t) => t ? `<p class="small">${esc2(t)}</p>` : "";
+  const line = (t) => t ? `<p class="small">${esc3(t)}</p>` : "";
   function html() {
     const s = cloud.state;
     if (!s.on) return '<p class="small">Účty se připravují. Zatím se postup ukládá jen v tomhle prohlížeči.</p>';
-    const top = `${say ? `<p class="hint">${esc2(say)}</p>` : ""}${s.note ? `<p class="hint">${esc2(s.note)}</p>` : ""}`;
+    const top = `${say ? `<p class="hint">${esc3(say)}</p>` : ""}${s.note ? `<p class="hint">${esc3(s.note)}</p>` : ""}`;
     if (!s.ready) return top + (s.sync ? line(s.sync) + btn("open", "Zkusit znovu") : '<p class="small">Připojuji se k účtu…</p>');
     if (s.second) return `${top}<p>Účet má dvoufázové ověření. Opiš šestimístný kód z aplikace.</p>${code}${btn("second", "Potvrdit", "seal")}${btn("secondNo", "Zpět")}`;
     if (!s.user) {
@@ -14998,11 +16176,11 @@ function createAccount({ cloud, redraw }) {
       return top + tabs + (pane === "new" ? `<p class="small">S účtem máš postup na všech zařízeních. Dosavadní postup se do něj přenese. Heslo ať má aspoň 10 znaků a nikde jinde ho nepoužívej.</p>${field("aMail", "E-mail", "email", "username")}${field("aNew", "Heslo", "password", "new-password")}${field("aNew2", "Heslo znovu", "password", "new-password")}${btn("register", "Založit účet", "seal")}` : `${field("aMail", "E-mail", "email", "username")}${field("aPass", "Heslo", "password", "current-password")}${btn("login", "Přihlásit", "seal")}${btn("link", "Poslat odkaz k přihlášení na e-mail")}${btn("forgot", "Zapomenuté heslo")}`) + btn("google", "Pokračovat přes Google") + lost2;
     }
     const u = s.user, c = s.choice;
-    if (c) return `${top}<p>V účtu i v tomhle zařízení je jiný postup. Který si chceš nechat? Druhý zmizí.</p><button class="mode" data-acc="there"><span><b>Z účtu</b><small>${esc2(c.there)}</small></span></button><button class="mode" data-acc="here"><span><b>${sure2 === "here" ? "Opravdu přepsat účet?" : "Z tohohle zařízení"}</b><small>${esc2(c.here)}</small></span></button>`;
-    if (s.secret) return `${top}<p>V aplikaci s kódy (třeba Google Authenticator) přidej účet a opiš tenhle klíč:</p><p class="code key">${esc2(s.secret.key.replace(/(.{4})/g, "$1 "))}</p><p class="small"><a href="${esc2(s.secret.url)}">Na telefonu ji otevři rovnou tady.</a> Klíč si schovej na bezpečné místo: bez něj a bez telefonu se do účtu nedostaneš.</p>${code}${btn("secondOn", "Zapnout", "seal")}${btn("secretNo", "Zpět")}`;
+    if (c) return `${top}<p>V účtu i v tomhle zařízení je jiný postup. Který si chceš nechat? Druhý zmizí.</p><button class="mode" data-acc="there"><span><b>Z účtu</b><small>${esc3(c.there)}</small></span></button><button class="mode" data-acc="here"><span><b>${sure2 === "here" ? "Opravdu přepsat účet?" : "Z tohohle zařízení"}</b><small>${esc3(c.here)}</small></span></button>`;
+    if (s.secret) return `${top}<p>V aplikaci s kódy (třeba Google Authenticator) přidej účet a opiš tenhle klíč:</p><p class="code key">${esc3(s.secret.key.replace(/(.{4})/g, "$1 "))}</p><p class="small"><a href="${esc3(s.secret.url)}">Na telefonu ji otevři rovnou tady.</a> Klíč si schovej na bezpečné místo: bez něj a bez telefonu se do účtu nedostaneš.</p>${code}${btn("secondOn", "Zapnout", "seal")}${btn("secretNo", "Zpět")}`;
     if (pane === "pass") return `${top}${u.password ? field("aPass", "Dosavadní heslo", "password", "current-password") : ""}${field("aNew", "Nové heslo", "password", "new-password")}${field("aNew2", "Nové heslo znovu", "password", "new-password")}${btn("password", "Uložit heslo", "seal")}${btn("back", "Zpět")}`;
     if (["two", "twoOff", "remove"].includes(pane)) return `${top}<p>${pane === "remove" ? "Smaže se účet i postup v něm. Nejde to vrátit. V tomhle zařízení postup zůstane." : pane === "two" ? "Při přihlášení se pak hra zeptá i na kód z telefonu." : "K přihlášení pak bude stačit heslo."}</p>${u.password ? field("aPass", "Heslo", "password", "current-password") : ""}${btn(pane, pane === "remove" ? sure2 === "remove" ? "Opravdu smazat účet?" : "Smazat účet" : pane === "two" ? "Pokračovat" : "Vypnout ověření", "seal")}${btn("back", "Zpět")}`;
-    return `${top}<p><b>${esc2(u.email)}</b></p><p class="small">${esc2(s.sync)}</p>
+    return `${top}<p><b>${esc3(u.email)}</b></p><p class="small">${esc3(s.sync)}</p>
       ${u.verified ? "" : `<p class="small">E-mail ještě není potvrzený. Bez toho nejde obnovit účet spolehlivě ani zapnout dvoufázové ověření.</p>${btn("verify", "Poslat potvrzení znovu")}${btn("check", "Už jsem ho potvrdil")}`}
       <div class="stat"><p><b>Jak se jde přihlásit</b></p><p class="small">${u.password ? "✅ e-mail a heslo" : "▫️ heslo není nastavené"}<br>✅ odkaz poslaný na e-mail<br>${u.google && s.google ? "✅ Google" : "▫️ Google"}<br>${u.second ? "✅ druhý krok: kód z aplikace" : "▫️ druhý krok není zapnutý"}</p></div>
       ${btn("pass", u.password ? "Změnit heslo" : "Nastavit heslo")}${u.google ? btn("googleSet", s.google ? "Vypnout přihlášení přes Google" : "Zapnout přihlášení přes Google") : btn("googleAdd", "Připojit Google")}
@@ -15117,10 +16295,17 @@ function createAccount({ cloud, redraw }) {
 }
 
 // src/firebase.js
-var FIREBASE = null;
+var FIREBASE = {
+  apiKey: "AIzaSyCsewP87RCLAyA3qkG_9TM_pHcsdlj0vZI",
+  authDomain: "busido-eb6c2.firebaseapp.com",
+  projectId: "busido-eb6c2",
+  storageBucket: "busido-eb6c2.firebasestorage.app",
+  messagingSenderId: "209424958365",
+  appId: "1:209424958365:web:572d067d211d0e9692e574"
+};
 
 // src/menu.js
-var esc3 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+var esc4 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var MODES = {
   3: ["Šarvátka", "3 na 3", "Rychlá bitva tří samurajů. Každá zbraň jen jednou.", "⚔️"],
   5: ["Střet", "5 na 5", "Nové formace, oddíly a víc krytů.", "🏹"],
@@ -15128,14 +16313,19 @@ var MODES = {
 };
 var SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 };
 var campOf = (theme) => SCENES[theme] ?? 3;
-function createMenu({ root: root2, view: view2, start, startStory, showSettings: showSettings2, scene, meet: meet2, startDuel: startDuel2, full }) {
-  let net = { state: "idle" }, call = null, even = true;
-  let screen = null, size2 = lastMode(), tab = "helmet", sure2 = false, note2 = "", buying = "";
+function createMenu({ root: root2, view: view2, start, startStory, showSettings: showSettings2, scene, startDuel: startDuel2, full, version }) {
+  let screen = null, pick2 = lastPick(), tab = "helmet", sure2 = false, note2 = "", buying = "";
   const earned = () => Object.entries(BADGES).filter(([k]) => hasBadge(k)).map(([, b]) => `${b[0]} ${b[1]}`);
   const games = createMini({ root: root2, back: () => api.show("mini"), badges: earned, today: () => dayOf() });
   let was = "";
-  const cloud = createCloud({ config: FIREBASE, store: { data: packed, load: unpack, fresh: isFresh, reset: resetAll, brief: brief2 }, idle: () => api.open, changed: (st) => {
+  const cloud = createCloud({ config: FIREBASE, leaving: () => {
+    party2.leave();
+    return social.off();
+  }, wiping: () => social.wipe(), store: { data: packed, load: unpack, fresh: isFresh, reset: resetAll, brief: brief2 }, idle: () => api.open, changed: (st) => {
     account.draw();
+    if (st.user) social.start();
+    else if (social.state.on) social.off();
+    people.refresh();
     const now = [st.user?.email, !!st.choice, packed()].join("|");
     if (now === was) return;
     was = now;
@@ -15144,8 +16334,43 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
     if (["home", "stats", "data"].includes(screen)) draw();
   } });
   const account = createAccount({ cloud, redraw: () => api.open && draw() });
+  const party2 = createParty({ version, busy: () => !api.open, begin: startDuel2, changed: (what) => {
+    turn2(what);
+    people.party(what);
+  }, me: () => {
+    const c = card();
+    return { name: c.jmeno || "Velitel", points: c.body, tag: social.state.tag, look: lookOf(profile()) };
+  } });
+  const social = createSocial({ kit: () => cloud.kit(), card, where: () => !api.open ? "bitva" : party2.state?.other ? "party" : "menu", changed: (what) => {
+    people.social(what);
+    const n = root2.querySelector("#asks");
+    if (n) n.textContent = people.asks() || "";
+  } });
+  let solo2 = null;
+  function turn2(what) {
+    if (what === "prisel" && !party2.state?.quick && pick2 !== "duel") {
+      solo2 = pick2;
+      pick2 = "duel";
+      if (screen === "home") draw();
+    } else if (what === "konec" && solo2 !== null) {
+      if (pick2 === "duel") pick2 = solo2;
+      solo2 = null;
+      if (screen === "home") draw();
+    }
+  }
+  const go = (box3) => box3.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => {
+    note2 = "";
+    account.leave();
+    people.leave();
+    api.show(b.dataset.go);
+  });
+  const people = createPeople({ party: party2, social, cloud, store: profile_exports, view: view2, open: () => screen, pick: () => pick2, show: (s) => api.show(s), redraw: go });
+  setInterval(() => party2.tick(), 500);
+  setInterval(() => people.refresh(), 5e3);
+  addEventListener("pagehide", () => party2.leave());
   const api = {
     cloud,
+    party: party2,
     get open() {
       return screen !== null;
     },
@@ -15159,15 +16384,11 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
     },
     join(code) {
       api.show("duel");
-      seek("join", cleanCode(code));
+      party2.join(code);
     },
     show(s, say) {
-      if (s !== "duel") hang();
-      else if (say !== void 0 || net.state !== "idle") {
-        hang();
-        net.say = say;
-      }
-      if (screen === null) {
+      const back2 = screen === null;
+      if (back2) {
         const keys = Object.keys(SCENES);
         scene(SCENES[keys[(/* @__PURE__ */ new Date()).getDate() % keys.length]]);
       }
@@ -15183,81 +16404,59 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
       view2.cam.turn = s === "editor" ? 0.35 : 0;
       view2.cam.weapon = profile().weapon;
       draw();
+      if (back2) people.party("zpet");
+      if (say) people.tell(say);
     },
     hide() {
       games.stop();
-      call = null;
-      net = { state: "idle" };
       screen = null;
+      people.refresh();
+      social.poke();
       root2.innerHTML = "";
       document.body.classList.remove("menu");
       view2.cam.weapon = null;
       view2.cam.mode = "follow";
     }
   };
-  function hang() {
-    call?.stop();
-    call = null;
-    net = { state: "idle" };
-  }
-  function seek(mode2, code) {
-    hang();
-    net = { state: mode2, code };
-    call = meet2({ mode: mode2, code, size: size2, say: (what) => {
-      net.what = what;
-      draw();
-    }, fail: (t) => {
-      hang();
-      net.say = t;
-      draw();
-    }, ready: (link) => {
-      call = null;
-      net = { state: "met" };
-      draw();
-      startDuel2(link, size2, even);
-    } });
-    draw();
-  }
-  const invite = () => `${location.origin}${location.pathname}#party=${net.code}`;
   const back = (title2) => `<div class="mhead"><button data-go="home">‹ Zpět</button><h2>${title2}</h2></div>`;
   const pct = (v) => v === null || v === void 0 ? "–" : Math.round(v) + " %";
-  const tale2 = () => {
-    const s = load(), on2 = s && s.step !== "done";
-    return `<button class="mode tale" data-go="story"><span class="ico">📜</span><span><b>${on2 ? "Pokračovat v příběhu" : "Začít příběh"}</b><small>${on2 ? heading(s) : "Rozhodnutí, stopy a bitvy, které z nich plynou"}</small></span><em>▸</em></button>`;
+  const mode2 = () => {
+    if (pick2 === "duel") return ["Proti hráči", people.status(), "", "🤝"];
+    if (pick2 === "story") {
+      const s = load();
+      return ["Příběh", s && s.step !== "done" ? esc4(heading(s)) : "Rozhodnutí, stopy a bitvy, které z nich plynou", "", "📜"];
+    }
+    return MODES[pick2];
   };
   const pages = {
     duel() {
-      const st = net.state, chips = `<div class="chips">${Object.entries(MODES).map(([k, m]) => `<button data-dsize="${k}" class="${+k === size2 ? "on" : ""}">${m[1]}</button>`).join("")}</div>`;
-      const body = st === "host" ? `<h3>Tvoje párty (${MODES[size2][1]}, ${even ? "souměrná" : "různorodá"} mapa)</h3><p>${net.what === "host" ? "Pošli kamarádovi tenhle kód a nech hru otevřenou:" : "Zakládám párty…"}</p>${net.what === "host" ? `<p class="code">${net.code}</p><button class="shout" data-copy>📋 Zkopírovat odkaz s pozvánkou</button><p class="small" id="copied"></p>` : ""}<button class="shout" data-hang>Zrušit</button>` : st === "join" ? `<p>Připojuji se k párty <b>${esc3(net.code)}</b>…</p><button class="shout" data-hang>Zrušit</button>` : st === "random" ? `<p>Hledám soupeře na ${MODES[size2][1]}…</p><p class="small">Najdu jen toho, kdo má tohle hledání otevřené ve stejnou chvíli a stejně velkou bitvu. Nech hru otevřenou.</p><button class="shout" data-hang>Zrušit</button>` : st === "met" ? "<p>Soupeř nalezen, připravuji bojiště…</p>" : `${net.say ? `<p class="hint">${esc3(net.say)}</p>` : ""}${chips}<div class="chips"><button data-even="1" class="${even ? "on" : ""}">⚖️ Souměrná mapa</button><button data-even="" class="${even ? "" : "on"}">🏞 Různorodá mapa</button></div>
-          <p class="small">${even ? "Obě strany mají přesně stejný terén, nikdo nemá výhodu." : "Každá strana má jiný terén a jiný počet úkrytů, někdy i tvrz. Jedna strana může mít trochu výhodu."}</p><button class="seal" data-host>Založit párty</button>
-          <p class="small">Máš kód od kamaráda? Velikost bitvy i mapu určí on.</p><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-join>Připojit se</button></div>
-          <button class="seal" data-random>Náhodný soupeř</button>
-          <p class="small">Mapu určí ten, kdo začal hledat dřív.</p>
-          <p class="small">Hraje se přímo mezi oběma zařízeními, takže se dozvědí svoji IP adresu. Jméno ani zprávy se neposílají.</p>`;
-      return `<div class="page">${back("Proti hráči")}${body}</div>`;
+      return `<div class="page">${back("Party")}${people.slot()}</div>`;
+    },
+    friends() {
+      return `<div class="page">${back("Přátelé")}${people.slot()}</div>`;
     },
     story() {
       const s = load(), on2 = s && s.step !== "done", f = s ?? fresh();
-      return `<div class="page">${back("Příběh")}<h3>${on2 || s ? esc3(heading(f)) : "Tažení proti klanu Kurogane"}</h3>
-        <p class="small">${on2 ? f.step === "battle" ? `Čeká tě bitva „${esc3(f.battle.title)}“ (${f.battle.size} na ${f.battle.size}).` : "Čeká tě další scénka." : "Šest scének, šest bitev a tři různé konce. Porážkou příběh nekončí, jen se změní."}</p>
+      return `<div class="page">${back("Příběh")}<h3>${on2 || s ? esc4(heading(f)) : "Tažení proti klanu Kurogane"}</h3>
+        <p class="small">${on2 ? f.step === "battle" ? `Čeká tě bitva „${esc4(f.battle.title)}“ (${f.battle.size} na ${f.battle.size}).` : "Čeká tě další scénka." : "Šest scének, šest bitev a tři různé konce. Porážkou příběh nekončí, jen se změní."}</p>
         <button class="seal play" data-story>${on2 ? "POKRAČOVAT" : "ZAČÍT"}</button>
         ${s ? `<div class="stat"><p><b>Čest</b> ${Math.round(f.honor)} – ${honorWord(f.honor)}</p><div class="bar"><i style="width:${f.honor}%"></i></div><p class="small">Pověst: ${styleOf(f)} · výhry ${f.wins}, prohry ${f.losses}</p></div>
         <div class="stat">${["hattori", "takeda"].map((id) => `<p><b>${NAMES[id]}</b> <span class="small">${trustWord(f.allies[id].trust)}${f.allies[id].hurt ? ", raněný (−10 životů)" : ""}</span></p><div class="bar"><i style="width:${f.allies[id].trust}%"></i></div>`).join("")}</div>
-        ${f.log.length ? `<h3>Co se stalo</h3><ul class="small">${f.log.map((t) => `<li>${esc3(t)}</li>`).join("")}</ul>` : ""}<button class="shout" data-restart>${sure2 ? "Opravdu smazat rozehraný příběh?" : "Začít příběh od začátku"}</button>` : ""}</div>`;
+        ${f.log.length ? `<h3>Co se stalo</h3><ul class="small">${f.log.map((t) => `<li>${esc4(t)}</li>`).join("")}</ul>` : ""}<button class="shout" data-restart>${sure2 ? "Opravdu smazat rozehraný příběh?" : "Začít příběh od začátku"}</button>` : ""}</div>`;
     },
     home() {
-      const p = profile(), r = rank(), [n, vs, , icon] = MODES[size2];
+      const p = profile(), r = rank(), [n, vs, , icon] = mode2();
       return `<div class="mtop"><button class="fullbtn" data-full title="Celá obrazovka">⛶</button><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
-          <div class="who"><b>${esc3(p.name || NAMES.velitel)}</b><span>${r.name} · ${r.points}</span></div>
+          <div class="who"><b>${esc4(p.name || NAMES.velitel)}</b><span>${r.name} · ${r.points}</span></div>
           <div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${todayLine()}</p></div>
-        <div class="mbot">${cloud.state.choice ? '<button class="mode tale" data-go="data"><span class="ico">⚠️</span><span><b>Vyber postup</b><small>V účtu a v zařízení je jiný</small></span><em>▸</em></button>' : ""}${tale2()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small>${vs}</small></span><em>změnit ▸</em></button>
+        <div class="mbot">${cloud.state.choice ? '<button class="mode tale" data-go="data"><span class="ico">⚠️</span><span><b>Vyber postup</b><small>V účtu a v zařízení je jiný</small></span><em>▸</em></button>' : ""}${people.slot()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small id="modeSub">${vs}</small></span><em>změnit ▸</em></button>
           <button class="seal play" data-play>HRÁT</button>
-          <div class="grid"><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
+          <div class="grid five"><button data-go="friends">👥<span>Přátelé</span><i class="dot" id="asks">${people.asks() || ""}</i></button><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
     },
     modes() {
-      return `<div class="sheet mbot">${back("Vyber režim")}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === size2 ? " on" : ""}" data-size="${k}"><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join("")}
-        <button class="big-mode" data-go="duel"><span class="ico">🤝</span><span><b>Proti hráči</b><small>S kamarádem přes kód, nebo náhodný soupeř.</small></span></button>
-        <button class="big-mode" data-go="story"><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>
+      return `<div class="sheet mbot">${back("Vyber režim")}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === pick2 ? " on" : ""}" data-size="${k}"><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join("")}
+        <button class="big-mode${pick2 === "duel" ? " on" : ""}" data-size="duel"><span class="ico">🤝</span><span><b>Proti hráči</b><small>Party s přítelem nebo přes kód, případně náhodný soupeř.</small></span></button>
+        <button class="big-mode${pick2 === "story" ? " on" : ""}" data-size="story"><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>
         <button class="big-mode" data-go="mini"><span class="ico">🧩</span><span><b>Minihry</b><small>Krátký trénink paměti, logiky a znalostí s odměnami.</small></span></button></div>`;
     },
     stats() {
@@ -15300,13 +16499,13 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
     editor() {
       const p = profile(), l = battles(), part2 = PARTS[tab];
       return `<div class="mtop slim">${back("Velitel")}</div><div class="mbot sheet"><p class="small">Otáčej postavou tažením prstu. 🪙 ${load2().mon} mon z miniher.</p>
-        <label>Jméno<input id="nm" maxlength="18" value="${esc3(p.name)}" placeholder="Velitel"></label>
+        <label>Jméno<input id="nm" maxlength="18" value="${esc4(p.name)}" placeholder="Velitel"></label>
         <div class="chips tabs2">${Object.entries(PARTS).map(([k, q]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${q.name}</button>`).join("")}</div>
         <div class="opts">${Object.entries(part2.of).map(([k, [n, color, need]]) => {
         const lock = lockOf(need, l, tab, k), price = lock ? priceOf(need) : 0;
         return `<button ${price ? `data-buy="${k}"` : `data-opt="${k}"`} class="${p[tab] === k ? "on" : ""}" ${lock && !price ? "disabled" : ""}>${color ? `<i style="background:${color}"></i>` : ""}${n}${price ? `<small>${buying === tab + k ? load2().mon >= price ? `Koupit za ${price} mon?` : `Chybí ti ${price - load2().mon} mon` : `🪙 ${price} mon`}</small>` : lock ? `<small>🔒 ${lock}</small>` : ""}</button>`;
       }).join("")}</div>
-        ${note2 ? `<p class="small">${esc3(note2)}</p>` : ""}</div>`;
+        ${note2 ? `<p class="small">${esc4(note2)}</p>` : ""}</div>`;
     },
     mini() {
       return `<div class="page">${back("Minihry")}${games.overview()}</div>`;
@@ -15316,7 +16515,7 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
         <h3>Celá obrazovka</h3><p class="small">Tlačítko ⛶ schová řádek prohlížeče. Natrvalo: v Chromu otevři nabídku ⋮ a dej „Přidat na plochu“ (Instalovat). Hra se pak spouští z plochy jako aplikace.</p>
         <h3>Účet</h3><div id="ucet"></div>
         ${cloud.signed ? "" : `<h3>Záloha postupu</h3><p class="small">Výsledky, odznaky, příběh a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
-        <button class="shout" data-export>⬇ Uložit zálohu (JSON)</button><button class="shout" data-import>⬆ Nahrát zálohu</button><input type="file" id="file" accept=".json,application/json" hidden><p class="small" id="dataNote">${esc3(note2)}</p>
+        <button class="shout" data-export>⬇ Uložit zálohu (JSON)</button><button class="shout" data-import>⬆ Nahrát zálohu</button><input type="file" id="file" accept=".json,application/json" hidden><p class="small" id="dataNote">${esc4(note2)}</p>
         <h3>Začít od nuly</h3><p class="small">Smaže výsledky, hodnost, odznaky, příběh, minihry i vzhled Velitele. Nastavení AI zůstane.</p><button class="shout" data-wipe>${sure2 ? "Opravdu smazat všechno? Nejde to vrátit" : "Smazat celý postup"}</button>`}</div>`;
     }
   };
@@ -15328,13 +16527,10 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
     if (box3 && root2.dataset.last === screen) box3.scrollTop = old;
     root2.dataset.last = screen;
     const on2 = (q, fn) => root2.querySelectorAll(q).forEach((b) => b.onclick = () => fn(b));
-    on2("[data-go]", (b) => {
-      note2 = "";
-      account.leave();
-      api.show(b.dataset.go);
-    });
+    go(root2);
+    people.draw();
     on2("[data-mini]", (b) => games.start(b.dataset.mini));
-    on2("[data-play]", () => start(size2));
+    on2("[data-play]", () => ["duel", "story"].includes(pick2) ? api.show(pick2) : start(pick2));
     on2("[data-story]", startStory);
     on2("[data-restart]", () => {
       if (!sure2) {
@@ -15346,8 +16542,9 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
       draw();
     });
     on2("[data-size]", (b) => {
-      size2 = +b.dataset.size;
-      saveMode(size2);
+      const v = b.dataset.size;
+      pick2 = +v || v;
+      savePick(pick2);
       api.show("home");
     });
     on2("[data-reset]", () => {
@@ -15406,36 +16603,6 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
     });
     on2("[data-ai]", showSettings2);
     on2("[data-full]", full);
-    on2("[data-dsize]", (b) => {
-      size2 = +b.dataset.dsize;
-      draw();
-    });
-    on2("[data-even]", (b) => {
-      even = !!b.dataset.even;
-      draw();
-    });
-    on2("[data-host]", () => seek("host", newCode()));
-    on2("[data-random]", () => seek("random"));
-    on2("[data-hang]", () => {
-      hang();
-      draw();
-    });
-    on2("[data-join]", () => {
-      const c = cleanCode(root2.querySelector("#code").value);
-      if (c.length === 6) seek("join", c);
-      else {
-        net.say = "Kód má šest znaků.";
-        draw();
-      }
-    });
-    on2("[data-copy]", async () => {
-      try {
-        await navigator.clipboard.writeText(invite());
-        root2.querySelector("#copied").textContent = "Zkopírováno. Pošli odkaz kamarádovi.";
-      } catch {
-        root2.querySelector("#copied").textContent = invite();
-      }
-    });
     on2("[data-export]", () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([exportData()], { type: "application/json" }));
@@ -15467,18 +16634,18 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
 }
 
 // src/storyui.js
-var esc4 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+var esc5 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var LOOKS = 2;
 function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: home2, redraw }) {
   let s = null, part2 = "load", line = 0, why = "", chosen = null, seen = null, own = "", note2 = "", run = 0, busy2 = false;
-  const speak = () => view2.stage.beat(line, s.scene.lines[line].who);
+  const speak2 = () => view2.stage.beat(line, s.scene.lines[line].who);
   const left = () => s.scene.clues.map((_, i) => i).filter((i) => !s.found.includes(i));
   function goto(p) {
     part2 = p;
     note2 = "";
     if (p === "talk") {
       line = 0;
-      speak();
+      speak2();
     }
     if (p === "clues") {
       if (!s.scene.clues.length || s.found.length >= LOOKS) return goto("choice");
@@ -15594,17 +16761,17 @@ function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: h
     title2.textContent = part2 === "load" ? "Příběh pokračuje…" : S2.title;
     const skip = '<button class="shout" id="skip">⏭ Přeskočit rozhovor</button>';
     if (part2 === "load") {
-      c.innerHTML = `<p class="small">${esc4(heading(s))}. ${esc4(step2 || "AI připravuje další scénku.")}</p><button class="shout" id="nowait">Nečekat, použít připravenou</button>`;
+      c.innerHTML = `<p class="small">${esc5(heading(s))}. ${esc5(step2 || "AI připravuje další scénku.")}</p><button class="shout" id="nowait">Nečekat, použít připravenou</button>`;
       return;
     }
     if (part2 === "talk") {
       const l = S2.lines[line], name = nameOf2(S2, l.who);
-      c.innerHTML = `<div class="say${name ? "" : " tale"}">${name ? `<b>${esc4(name)}</b>` : ""}<p>${esc4(l.text)}</p></div><button class="seal" id="next">${line < S2.lines.length - 1 ? "Dál ▸" : S2.decision ? "Rozhlédnout se ▸" : "Konec ▸"}</button>
-        <div class="chips two">${line ? '<button id="prev">◂ Zpět</button>' : aiOn() ? '<button id="redo">🎬 Vymyslet jinou scénku</button>' : ""}${S2.lines.length - line > 2 ? skip.replace("shout", "") : ""}</div>${why ? `<details><summary class="small">Část scénky připravila hra</summary><pre class="err">${esc4(why)}</pre></details>` : ""}`;
+      c.innerHTML = `<div class="say${name ? "" : " tale"}">${name ? `<b>${esc5(name)}</b>` : ""}<p>${esc5(l.text)}</p></div><button class="seal" id="next">${line < S2.lines.length - 1 ? "Dál ▸" : S2.decision ? "Rozhlédnout se ▸" : "Konec ▸"}</button>
+        <div class="chips two">${line ? '<button id="prev">◂ Zpět</button>' : aiOn() ? '<button id="redo">🎬 Vymyslet jinou scénku</button>' : ""}${S2.lines.length - line > 2 ? skip.replace("shout", "") : ""}</div>${why ? `<details><summary class="small">Část scénky připravila hra</summary><pre class="err">${esc5(why)}</pre></details>` : ""}`;
       c.querySelector("#next").onclick = () => {
         if (line < S2.lines.length - 1) {
           line++;
-          speak();
+          speak2();
           redraw();
         } else goto(S2.decision ? "clues" : "end");
       };
@@ -15619,7 +16786,7 @@ function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: h
       };
       if (p) p.onclick = () => {
         line--;
-        speak();
+        speak2();
         redraw();
       };
       if (k) k.onclick = () => {
@@ -15628,7 +16795,7 @@ function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: h
       };
     } else if (part2 === "clues") {
       const rest2 = LOOKS - s.found.length;
-      c.innerHTML = seen !== null ? `<div class="say"><b>${esc4(S2.clues[seen].name)}</b><p>${esc4(S2.clues[seen].text)}</p></div><button class="seal" id="ok">Zapamatovat ▸</button>` : `<p>Než se rozhodneš, stihneš si prohlédnout ${rest2 === 1 ? "ještě jednu věc" : S2.clues.length > 2 ? `${rest2} věci ze ${S2.clues.length}` : "obě věci"}. Co najdeš, využiješ v bitvě.</p>${left().map((i) => `<button class="opt" data-clue="${i}">🔍 ${esc4(S2.clues[i].name)}</button>`).join("")}<button class="shout" id="enough">Stačí, rozhodnout se ▸</button>`;
+      c.innerHTML = seen !== null ? `<div class="say"><b>${esc5(S2.clues[seen].name)}</b><p>${esc5(S2.clues[seen].text)}</p></div><button class="seal" id="ok">Zapamatovat ▸</button>` : `<p>Než se rozhodneš, stihneš si prohlédnout ${rest2 === 1 ? "ještě jednu věc" : S2.clues.length > 2 ? `${rest2} věci ze ${S2.clues.length}` : "obě věci"}. Co najdeš, využiješ v bitvě.</p>${left().map((i) => `<button class="opt" data-clue="${i}">🔍 ${esc5(S2.clues[i].name)}</button>`).join("")}<button class="shout" id="enough">Stačí, rozhodnout se ▸</button>`;
       c.querySelectorAll("[data-clue]").forEach((b) => b.onclick = () => {
         seen = +b.dataset.clue;
         s.found.push(seen);
@@ -15643,9 +16810,9 @@ function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: h
       };
       if (en) en.onclick = () => goto("choice");
     } else if (part2 === "choice") {
-      c.innerHTML = `<p class="ask">${esc4(S2.decision.question)}</p>${S2.decision.options.map((o2, i) => `<button class="opt" data-opt="${i}">${esc4(o2.label)}</button>`).join("")}
-        ${aiOn() ? `<textarea id="own" rows="2" placeholder="Nebo napiš vlastní rozhodnutí…"></textarea><button class="shout" id="mine">Rozhodnout po svém</button>` : ""}${note2 ? `<p class="small err">${esc4(note2)}</p>` : ""}
-        <details><summary class="small">Připomenout rozhovor</summary><div class="small">${S2.lines.map((l) => `<p>${nameOf2(S2, l.who) ? `<b>${esc4(nameOf2(S2, l.who))}:</b> ` : ""}${esc4(l.text)}</p>`).join("")}</div></details>`;
+      c.innerHTML = `<p class="ask">${esc5(S2.decision.question)}</p>${S2.decision.options.map((o2, i) => `<button class="opt" data-opt="${i}">${esc5(o2.label)}</button>`).join("")}
+        ${aiOn() ? `<textarea id="own" rows="2" placeholder="Nebo napiš vlastní rozhodnutí…"></textarea><button class="shout" id="mine">Rozhodnout po svém</button>` : ""}${note2 ? `<p class="small err">${esc5(note2)}</p>` : ""}
+        <details><summary class="small">Připomenout rozhovor</summary><div class="small">${S2.lines.map((l) => `<p>${nameOf2(S2, l.who) ? `<b>${esc5(nameOf2(S2, l.who))}:</b> ` : ""}${esc5(l.text)}</p>`).join("")}</div></details>`;
       c.querySelectorAll("[data-opt]").forEach((b) => b.onclick = () => choose(S2.decision.options[+b.dataset.opt]));
       const t = c.querySelector("#own");
       if (t) {
@@ -15658,11 +16825,11 @@ function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: h
       }
     } else if (part2 === "after") {
       const { o: o2, before, honor } = chosen;
-      c.innerHTML = `<div class="say"><b>${esc4(o2.label)}</b><p>${esc4(o2.text)}</p></div><p class="small">${[change("Čest", honor, s.honor), change("Hattori", before.hattori.trust, s.allies.hattori.trust), change("Takeda", before.takeda.trust, s.allies.takeda.trust)].filter(Boolean).join(" · ")}</p>
-        <p class="small">${esc4(TWISTS[s.battle.twist])}${s.intel.length ? ` Máš ${s.intel.length === 1 ? "jednu stopu" : s.intel.length + " stopy"}.` : ""}</p><button class="seal" id="fight">Do bitvy ${s.battle.size} na ${s.battle.size}</button>`;
+      c.innerHTML = `<div class="say"><b>${esc5(o2.label)}</b><p>${esc5(o2.text)}</p></div><p class="small">${[change("Čest", honor, s.honor), change("Hattori", before.hattori.trust, s.allies.hattori.trust), change("Takeda", before.takeda.trust, s.allies.takeda.trust)].filter(Boolean).join(" · ")}</p>
+        <p class="small">${esc5(TWISTS[s.battle.twist])}${s.intel.length ? ` Máš ${s.intel.length === 1 ? "jednu stopu" : s.intel.length + " stopy"}.` : ""}</p><button class="seal" id="fight">Do bitvy ${s.battle.size} na ${s.battle.size}</button>`;
       c.querySelector("#fight").onclick = () => battle(s);
     } else {
-      c.innerHTML = `<p>Tažení skončilo: ${s.wins} ${s.wins === 1 ? "vítězství" : "vítězství"}, ${s.losses} ${s.losses === 1 ? "porážka" : s.losses > 1 && s.losses < 5 ? "porážky" : "porážek"}. Čest ${honorWord(s.honor)}, styl ${styleOf(s)}.</p><details open><summary class="small">Co se stalo</summary><ul class="small">${s.log.map((t) => `<li>${esc4(t)}</li>`).join("")}</ul></details><button class="seal" id="done">Do menu</button>`;
+      c.innerHTML = `<p>Tažení skončilo: ${s.wins} ${s.wins === 1 ? "vítězství" : "vítězství"}, ${s.losses} ${s.losses === 1 ? "porážka" : s.losses > 1 && s.losses < 5 ? "porážky" : "porážek"}. Čest ${honorWord(s.honor)}, styl ${styleOf(s)}.</p><details open><summary class="small">Co se stalo</summary><ul class="small">${s.log.map((t) => `<li>${esc5(t)}</li>`).join("")}</ul></details><button class="seal" id="done">Do menu</button>`;
       c.querySelector("#done").onclick = home2;
     }
   }
@@ -15738,7 +16905,7 @@ var ERRORS = { "not-allowed": "Povol hře mikrofon: v Chromu ťukni na ikonku ve
 function createVoice(io, { Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition, now = () => performance.now(), delay = 750 } = {}) {
   const android = /Android/i.test(globalThis.navigator?.userAgent ?? ""), steady = createSteady(delay);
   let rec = null, live = false, base = "", done = "", words = [], sure2 = 0, timer = 0, shown = "", bias = true, token = 0, quiet = 0;
-  const esc6 = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+  const esc7 = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
   const join2 = (...l) => l.map((t) => t.trim()).filter(Boolean).join(" ");
   const tidy2 = (t) => {
     const s = fixWords(t, io.terms());
@@ -15751,7 +16918,7 @@ function createVoice(io, { Recognition = globalThis.SpeechRecognition ?? globalT
       io.set(text);
     }
     const rest2 = words.slice(n).join(" ");
-    if (live) io.note(`🔴 Poslouchám… ${rest2 ? `<i>${esc6(rest2)}</i>` : ""}`);
+    if (live) io.note(`🔴 Poslouchám… ${rest2 ? `<i>${esc7(rest2)}</i>` : ""}`);
   }
   function open() {
     const mine = token;
@@ -15786,7 +16953,7 @@ function createVoice(io, { Recognition = globalThis.SpeechRecognition ?? globalT
       }
       if (["no-speech", "aborted"].includes(e.error)) return;
       close();
-      io.note(esc6(ERRORS[e.error] ?? "Přepis řeči selhal: " + e.error));
+      io.note(esc7(ERRORS[e.error] ?? "Přepis řeči selhal: " + e.error));
     };
     rec.onend = () => {
       if (mine !== token) return;
@@ -15835,7 +17002,7 @@ function createVoice(io, { Recognition = globalThis.SpeechRecognition ?? globalT
       open();
     } catch (e) {
       close();
-      io.note("Mikrofon se nepodařilo spustit: " + esc6(e.message));
+      io.note("Mikrofon se nepodařilo spustit: " + esc7(e.message));
       return;
     }
     clearInterval(timer);
@@ -15878,100 +17045,9 @@ function readPolish(j, text) {
   return t;
 }
 
-// src/duel.js
-var two = (v) => Math.round(v * 100) / 100;
-var num2 = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0;
-var team = (sim2, t) => sim2.units.filter((u) => u.team === t);
-var KINDS3 = ["hi", "start", "bye", "ready", "s", "tep", "again"];
-function createGuard() {
-  let tokens = 120, last2 = null, bad = 0;
-  return function check(m, now = Date.now()) {
-    tokens = Math.min(120, tokens + (last2 === null ? 0 : (now - last2) / 1e3 * 40));
-    last2 = now;
-    if (--tokens < 0) return "cut";
-    const ok = m && typeof m === "object" && !Array.isArray(m) && KINDS3.includes(m.k) && Object.keys(m).length <= 8 && (m.u === void 0 || Array.isArray(m.u) && m.u.length <= 10 && m.u.every((q) => Array.isArray(q) && q.length <= 8)) && (m.e === void 0 || Array.isArray(m.e) && m.e.length <= 200 && m.e.every((q) => Array.isArray(q) && q.length <= 5)) && (m.w === void 0 || Array.isArray(m.w) && m.w.length <= 10) && (m.v === void 0 || typeof m.v === "string" && m.v.length < 12);
-    if (ok) return "ok";
-    return ++bad > 5 ? "cut" : "drop";
-  };
-}
-var LIMIT = 12;
-function foul(sim2, n, why) {
-  const N2 = sim2.net;
-  N2.fouls = (N2.fouls ?? 0) + n;
-  N2.why = why;
-  if (N2.fouls >= LIMIT) N2.cheat = true;
-}
-var weaponsOf = (sim2) => team(sim2, "ally").map((u) => u.weapon);
-function takeWeapons(sim2, list2) {
-  team(sim2, "enemy").forEach((u, i) => {
-    if (Array.isArray(list2) && Object.hasOwn(WEAPONS, list2[i])) setWeapon(sim2, u.id, list2[i]);
-  });
-}
-function pack(sim2) {
-  const e = sim2.net.out.splice(0), owed = sim2.net.owed ??= {};
-  for (const q of e) if (q[0] === "h") (owed[q[2]] ??= { n: 0, t: sim2.t }).n++;
-  return { k: "s", t: two(sim2.t), e, u: team(sim2, "ally").map((u) => [two(-u.x), two(-u.z), two(u.face + Math.PI), Math.round(u.hp), u.crouch ? 1 : 0, two(Math.min(9, sim2.t - u.atk)), two(u.aim), two(u.cooldown)]) };
-}
-function unpack2(sim2, m) {
-  const foes = team(sim2, "enemy"), ours = team(sim2, "ally"), N2 = sim2.net, owed = N2.owed ??= {}, t = num2(m.t, 0, 1e5), gap = Math.max(0, t - (N2.t ?? t));
-  N2.t = Math.max(N2.t ?? 0, t);
-  if (Array.isArray(m.u)) foes.forEach((f, i) => {
-    const q = m.u[i];
-    if (!Array.isArray(q)) return;
-    const to = { x: num2(q[0], -20, 20), z: num2(q[1], -20, 20) };
-    if (f.to && Math.hypot(to.x - f.to.x, to.z - f.to.z) > 3.5 + gap * 8) foul(sim2, 2, "skok");
-    f.to = to;
-    f.face = num2(q[2], -99, 99);
-    f.crouch = !!q[4];
-    f.atk = sim2.t - num2(q[5], 0, 9);
-    f.aim = num2(q[6], 0, 2);
-    f.cooldown = num2(q[7], 0, 30);
-    const hp = Math.min(f.hp, num2(q[3], 0, 200));
-    if (hp < f.hp) {
-      const by = sim2.byId[sim2.net.last[f.id]], dmg = f.hp - hp;
-      f.hp = hp;
-      f.hitT = sim2.t;
-      delete owed[i];
-      if (by) {
-        sim2.log.push({ t: sim2.t, text: `${by.name} zasáhl: ${f.name} (−${dmg})${hp ? "" : ", padl"}` });
-        sim2.events.push({ type: "hit", t: sim2.t, seg: sim2.seg, src: by.id, tgt: f.id, srcName: by.name, tgtName: "nepřítel", weapon: by.weapon, dmg, dead: !hp });
-      }
-    }
-  });
-  for (const i in owed) {
-    if (foes[i]?.hp <= 0) delete owed[i];
-    else if (owed[i].n >= 6 && t - owed[i].t > 4) {
-      foul(sim2, 6, "nezranitelný");
-      delete owed[i];
-    }
-  }
-  if (sim2.over === "loss" && foes.every((f) => f.hp <= 0)) sim2.draw = true;
-  if (Array.isArray(m.e)) for (const e of m.e.slice(0, 60)) {
-    if (!Array.isArray(e)) continue;
-    const src = Number.isInteger(e[1]) ? foes[e[1]] : null, tgt = Number.isInteger(e[2]) ? ours[e[2]] : null;
-    if (!src) continue;
-    if (e[0] === "h" && tgt && tgt.hp > 0) {
-      const w = WEAPONS[src.weapon], at2 = src.to ?? src, far = Math.hypot(at2.x - tgt.x, at2.z - tgt.z), hits = N2.hits ??= {}, credit = hits[src.id] ??= { n: 2.5, t };
-      credit.n = Math.min(2.5, credit.n + (t - credit.t) / w.cd);
-      credit.t = t;
-      if (far > w.range * 1.15 + 3.5) {
-        foul(sim2, 1, "dosah");
-        continue;
-      }
-      if (credit.n < 1) {
-        foul(sim2, 1, "tempo");
-        continue;
-      }
-      credit.n--;
-      remoteHit(sim2, src, tgt, !!e[3]);
-    }
-    if (e[0] === "s") remoteShot(sim2, src, tgt ?? { x: num2(e[3], -20, 20), z: num2(e[4], -20, 20) }, !tgt);
-  }
-}
-
 // src/main.js
 var $ = (id) => document.getElementById(id);
-var esc5 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+var esc6 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var view = createView($("c"), $("labels"));
 var sim;
 var phase;
@@ -15995,13 +17071,17 @@ var gen = 0;
 var tale = null;
 var forgo = false;
 var SEG = 5;
-var VERSION = "3.2";
+var VERSION = "3.3";
 var SHOUTS = { 3: 3, 5: 4, 10: 5 };
 var DUEL_SEG = 7;
 var duel = null;
 async function newBattle(size2 = lastMode(), seed2 = Math.floor(Math.random() * 1e9), from = null, versus = null) {
   cancelAI();
-  if (!versus) dropDuel();
+  if (!versus) {
+    dropDuel();
+    menu.party.recall();
+    menu.party.drop();
+  }
   const mine = ++gen;
   menu.hide();
   saga.stop();
@@ -16017,7 +17097,7 @@ async function newBattle(size2 = lastMode(), seed2 = Math.floor(Math.random() * 
     Object.assign(versus, { mine: -1, theirs: -1, peerT: 0, again: false, wants: false, until: Date.now() + 18e4 });
     sim.title = "Souboj hráčů";
     sim.briefing = `Proti tobě stojí živý člověk. ${versus.even ? "Mapa je souměrná" : "Mapa je různorodá: každá strana má jiný terén a jiný počet úkrytů"}, oba týmy začínají na stejných místech ze své strany a mají stejně životů.`;
-    sim.intel = ["Zbraně soupeře uvidíš až v boji.", `První rozkaz dáš celému týmu. V pauzách velíš jen sobě, celému týmu můžeš zavelet ${SHOUTS[size2]}× za bitvu.`, "Průzkum ani paměťové otázky tu nejsou.", "Na první rozkaz jsou 3 minuty, na každou pauzu 90 sekund."];
+    sim.intel = ["Zbraně soupeře uvidíš až v boji.", `První rozkaz dáš celému týmu. V pauzách velíš jen sobě, celému týmu můžeš zavelet ${SHOUTS[size2]}× za bitvu.`, "Průzkum ani paměťové otázky tu nejsou.", `Na první rozkaz jsou 3 minuty, na každou pauzu ${versus.time} sekund.`];
   }
   kind = "team";
   slot = 0;
@@ -16055,12 +17135,12 @@ async function newBattle(size2 = lastMode(), seed2 = Math.floor(Math.random() * 
       ready2 = readScenario(tale.battle.scenario, sim, sim.doctrine);
     } catch {
     }
-    const sc = ready2 ?? await withAI(scenarioPrompt(sim, recentIdeas(), tale && storyContext(tale)), (j) => readScenario(j, sim, tale ? sim.doctrine : null), () => ({ spare: true }), 1);
+    const sc = ready2 ?? await withAI(scenarioPrompt(sim, recentIdeas(!!tale), tale && storyContext(tale)), (j) => readScenario(j, sim, tale ? sim.doctrine : null), () => ({ spare: true }), 1);
     if (mine !== gen) return;
     if (sc.spare) sim.scoutNote = sc.why;
     else {
       applyScenario(sim, sc);
-      if (!ready2) saveIdeas(sc.reports.map((r) => r.text.slice(0, 70)));
+      if (!ready2) saveIdeas(sc.reports.map((r) => r.text.slice(0, 70)), !!tale);
       if (tale && !ready2) {
         tale.battle.scenario = sc;
         save(tale);
@@ -16114,9 +17194,9 @@ function renderCard() {
     $("nowait").onclick = cancelAI;
   } else if (phase === "observe") {
     $("cardTitle").textContent = sim.title || "Pozorování bojiště";
-    c.innerHTML = `<p class="small">Verze ${VERSION} · ${tale ? "příběh · " : ""}${sim.size} na ${sim.size} · ${sim.world.biome}. Rozhlédni se${duel ? "." : " a zapamatuj si, co vidíš."}</p>${sim.briefing ? `<p>${esc5(sim.briefing)}</p>` : ""}
-      <ul>${sim.intel.map((t) => `<li>${esc5(t)}</li>`).join("")}</ul><p class="small"><b>Naše zbraně:</b> ${weaponList()}</p>
-      ${sim.scoutNote ? `<details><summary class="small">Hlášení sestavila hra</summary><pre class="err">${esc5(sim.scoutNote)}</pre></details>` : ""}
+    c.innerHTML = `<p class="small">Verze ${VERSION} · ${tale ? "příběh · " : ""}${sim.size} na ${sim.size} · ${sim.world.biome}. Rozhlédni se${duel ? "." : " a zapamatuj si, co vidíš."}</p>${sim.briefing ? `<p>${esc6(sim.briefing)}</p>` : ""}
+      <ul>${sim.intel.map((t) => `<li>${esc6(t).replace(/^([^:]{2,60}):(?= „)/, "<b>$1:</b>")}</li>`).join("")}</ul><p class="small"><b>Naše zbraně:</b> ${weaponList()}</p>
+      ${sim.scoutNote ? `<details><summary class="small">Hlášení sestavila hra</summary><pre class="err">${esc6(sim.scoutNote)}</pre></details>` : ""}
       <button class="seal" id="go">Vydat první rozkaz</button>`;
     $("go").onclick = () => {
       phase = "order";
@@ -16128,7 +17208,7 @@ function renderCard() {
     c.innerHTML = "<p>Tvůj rozkaz je hotový. Boj začne, jakmile ho dokončí i soupeř.</p>";
   } else if (phase === "gone") {
     $("cardTitle").textContent = "Soupeř odešel";
-    c.innerHTML = '<p>Spojení se soupeřem skončilo. Bitva se nikam nezapočítá.</p><button class="seal" id="home">⌂ Do menu</button>';
+    c.innerHTML = '<p>Bitva skončila a nikam se nezapočítá.</p><button class="seal" id="home">⌂ Do menu</button>';
     $("home").onclick = goHome;
   } else if (phase === "order" || phase === "pause") renderText(c);
   else if (phase === "fight") {
@@ -16199,9 +17279,9 @@ var ovals2 = () => phase === "order" || phase === "pause" ? ovals(sim, drafts.pl
 function renderText(c) {
   const first = phase === "order", d = drafts.plan, started = !isEmpty(d);
   $("cardTitle").textContent = title();
-  const log2 = first ? "" : `<ul class="small">${sim.log.filter((e) => e.t > sim.t - SEG - 0.1).slice(-4).map((e) => `<li>${esc5(anon(sim, e.text))}</li>`).join("") || "<li>Zatím klid.</li>"}</ul>`;
+  const log2 = first ? "" : `<ul class="small">${sim.log.filter((e) => e.t > sim.t - SEG - 0.1).slice(-4).map((e) => `<li>${esc6(anon(sim, e.text))}</li>`).join("") || "<li>Zatím klid.</li>"}</ul>`;
   const lines = describeAll(sim, d);
-  const plan = first && !started ? "" : `<details class="small" ${started || lines.length < 4 ? "open" : ""}><summary>${started ? "<b>Rozkaz zatím</b> (ještě neplatí)" : "<b>Platí</b>"}</summary><ul>${lines.map((t) => `<li>${esc5(t)}</li>`).join("")}</ul>${d.msg ? `<p class="hint">${esc5(d.msg)}</p>` : ""}</details>`;
+  const plan = first && !started ? "" : `<details class="small" ${started || lines.length < 4 ? "open" : ""}><summary>${started ? "<b>Rozkaz zatím</b> (ještě neplatí)" : "<b>Platí</b>"}</summary><ul>${lines.map((t) => `<li>${esc6(t)}</li>`).join("")}</ul>${d.msg ? `<p class="hint">${esc6(d.msg)}</p>` : ""}</details>`;
   c.innerHTML = modeTabs() + gearHtml() + log2 + plan + `<div class="say-box"><textarea id="order" rows="3" placeholder="${solo() ? `Co teď uděláš ty (${NAMES[commander()]})? Nebo nech prázdné.` : started ? "Doplň nebo změň rozkaz…" : first ? "Napiš rozkaz celému týmu…" : "Uprav dosavadní rozkaz, nebo dej nový…"}"></textarea><button id="mic" title="Namluvit rozkaz" aria-label="Namluvit rozkaz">🎤</button></div><p class="small" id="micNote"></p>
     <div class="chips">${first ? "" : '<button data-act="skip">⏭ Přeskočit pokyn</button>'}${started ? '<button data-act="reset">🔄 Smazat změny</button>' : ""}${examples().map(([n], i) => `<button data-ex="${i}">${n}</button>`).join("")}</div>
     <p class="small">Místa: ${sim.world.features.filter((f) => ["bridge", "ford", "torii", "fort"].includes(f.type)).map((f) => f.name).join(", ")}</p>
@@ -16380,7 +17460,7 @@ function startPause() {
   kind = slot % 2 ? "solo" : "question";
   if (duel) {
     kind = "solo";
-    duel.until = Date.now() + 9e4;
+    duel.until = Date.now() + duel.time * 1e3;
   }
   freshDrafts();
   $("card").classList.remove("closed");
@@ -16482,10 +17562,10 @@ function renderQuestion(c) {
     waiting = { loading: true };
     prepareQuestion();
   }
-  c.innerHTML = (waiting.loading ? "<p>Rádce přemýšlí nad otázkou…</p>" : `<p class="ask">${esc5(waiting.question)}</p>
+  c.innerHTML = (waiting.loading ? "<p>Rádce přemýšlí nad otázkou…</p>" : `<p class="ask">${esc6(waiting.question)}</p>
     <textarea id="answer" rows="3" placeholder="Odpověz vlastními slovy, co nejpřesněji…"></textarea>
     <button class="seal" id="reply">Odpovědět</button><button id="dunno" class="shout">Nevím</button>
-    ${waiting.why ? `<details><summary class="small">Bez AI</summary><pre class="err">${esc5(waiting.why)}</pre></details>` : ""}`) + shoutButton() + quitButton();
+    ${waiting.why ? `<details><summary class="small">Bez AI</summary><pre class="err">${esc6(waiting.why)}</pre></details>` : ""}`) + shoutButton() + quitButton();
   if (!waiting.loading) {
     $("answer").value = drafts.answer ?? "";
     $("answer").oninput = () => drafts.answer = $("answer").value;
@@ -16552,34 +17632,34 @@ function renderEnd(c) {
   let out = "<p>Rádce vyhodnocuje bitvu…</p>";
   if (review) {
     const pen2 = (v) => review.top ? ` <span class="small">(před postihem ${v} %)</span>` : "";
-    out = `${review.news.map((n) => `<p class="news">🎉 ${esc5(n)}</p>`).join("")}
+    out = `${review.news.map((n) => `<p class="news">🎉 ${esc6(n)}</p>`).join("")}
       ${review.honor ? `<p class="big ${review.honor.gain < 0 ? "down" : "up"}">${review.honor.gain > 0 ? "+" : review.honor.gain < 0 ? "−" : "±"}${Math.abs(review.honor.gain)} cti</p><p class="small">${review.honor.fell ? '<b class="down">Klesáš na hodnost ' + review.honor.name + ".</b> " : ""}${review.honor.name}, ${review.honor.points} bodů cti${review.honor.next ? `, do hodnosti ${review.honor.next} chybí ${review.honor.need}` : ""}.</p>` : ""}
       <p class="big">${review.score === null ? sim.net ? "Paměť: v souboji hráčů se nepočítá" : forgo ? "Paměť: úlohy vzdané, nepočítá se" : "Paměť: bez otázky" : `Paměť: ${review.score} %${pen2(review.raw)}`}</p><p class="big">Logika: ${review.logicScore} %${pen2(review.logic.score)}</p>
-      ${review.top ? '<p class="small">Pohled shora: −50 %.</p>' : ""}<p class="small">${esc5(review.logic.comment)}</p>${review.overall ? `<p class="small">${esc5(review.overall)}</p>` : ""}
+      ${review.top ? '<p class="small">Pohled shora: −50 %.</p>' : ""}<p class="small">${esc6(review.logic.comment)}</p>${review.overall ? `<p class="small">${esc6(review.overall)}</p>` : ""}
       ${review.asked.map((q, i) => {
       const g = review.grades[i];
-      return `<details><summary class="small">${i + 1}. otázka: <b>${g.score} %</b>${g.weight < 1 ? ` (váha ${g.weight})` : ""}</summary><div class="small"><p><b>${esc5(q.question)}</b></p><p>Ty: ${esc5(q.reply)}</p><p>Správně: ${esc5(q.answer)}</p><p>${esc5(g.comment)}</p>${q.effect.type !== "none" ? `<p>V boji – ${esc5(q.effect.who.map((id) => NAMES[id]).join(", "))}: ${esc5(EFFECTS[q.effect.type])}.</p>` : ""}</div></details>`;
+      return `<details><summary class="small">${i + 1}. otázka: <b>${g.score} %</b>${g.weight < 1 ? ` (váha ${g.weight})` : ""}</summary><div class="small"><p><b>${esc6(q.question)}</b></p><p>Ty: ${esc6(q.reply)}</p><p>Správně: ${esc6(q.answer)}</p><p>${esc6(g.comment)}</p>${q.effect.type !== "none" ? `<p>V boji – ${esc6(q.effect.who.map((id) => NAMES[id]).join(", "))}: ${esc6(EFFECTS[q.effect.type])}.</p>` : ""}</div></details>`;
     }).join("")}
-      ${review.why ? `<details><summary class="small">Bez AI</summary><pre class="err">${esc5(review.why)}</pre></details>` : ""}`;
+      ${review.why ? `<details><summary class="small">Bez AI</summary><pre class="err">${esc6(review.why)}</pre></details>` : ""}`;
   }
   c.innerHTML = `<p class="small">${sim.t.toFixed(0)} s boje, z našich přežilo ${ALLIES.filter((id) => sim.byId[id].hp > 0).length} z ${sim.size}.</p>${out}
-    <button class="seal" id="again">${duel ? duel.again ? "Čekám, jestli soupeř přijme odvetu…" : duel.wants ? "Soupeř chce odvetu. Přijmout" : "Odveta" : tale ? "Pokračovat v příběhu" : "Nová bitva"}</button><button class="shout" id="home">⌂ Do menu</button>`;
+    ${sim.net && !duel ? '<p class="small">Soupeř už z bitvy odešel.</p>' : ""}<button class="${sim.net ? "shout" : "seal"}" id="again" ${sim.net && !duel ? "hidden" : ""}>${duel ? duel.again ? "Čekám, jestli soupeř přijme odvetu…" : duel.wants ? "Soupeř chce odvetu. Přijmout" : "Odveta" : tale ? "Pokračovat v příběhu" : "Nová bitva"}</button><button class="${sim.net ? "seal" : "shout"}" id="home">${sim.net && menu.party.state && !menu.party.state.quick ? "👥 Zpět do party" : "⌂ Do menu"}</button>`;
   $("again").onclick = () => duel ? askAgain() : tale ? openStory() : newBattle(sim.size);
   $("home").onclick = goHome;
 }
 function showPlan() {
   $("dlgTitle").textContent = "Plán AI";
   const p = lastPlan?.plan;
-  $("dlgBody").innerHTML = !lastPlan ? "<p>Zatím žádný rozkaz.</p>" : `<p><b>Rozkaz:</b> ${esc5(lastPlan.order)}</p><p><b>Vyložil:</b> ${esc5(lastPlan.source)}</p>
-     ${[...lastPlan.note, ...p.warnings].map((n) => `<pre class="err">${esc5(n)}</pre>`).join("")}
-     ${p.scores ? `<p class="small"><b>Hodnocení rozkazu od AI</b>${[["Logika", p.scores.logic], ["Paměť", p.scores.memory]].filter((x) => x[1]).map(([n, x]) => `<br>${n}: ${x.value} % – ${esc5(x.why)}`).join("")}</p>` : ""}
-     ${lastPlan.raw ? `<details><summary>Přesná odpověď modelu</summary><pre>${esc5(lastPlan.raw)}</pre></details>` : ""}
-     <pre>${esc5(JSON.stringify({ summary: p.summary, formation: p.formation ?? void 0, oddily: p.squads, per: p.per, march: p.march, solo: p.solo?.length ? p.solo : void 0, tail: p.tail, units: p.units, seznamy: p.raw && Object.keys(p.raw).length ? p.raw : void 0 }, null, 1))}</pre>`;
+  $("dlgBody").innerHTML = !lastPlan ? "<p>Zatím žádný rozkaz.</p>" : `<p><b>Rozkaz:</b> ${esc6(lastPlan.order)}</p><p><b>Vyložil:</b> ${esc6(lastPlan.source)}</p>
+     ${[...lastPlan.note, ...p.warnings].map((n) => `<pre class="err">${esc6(n)}</pre>`).join("")}
+     ${p.scores ? `<p class="small"><b>Hodnocení rozkazu od AI</b>${[["Logika", p.scores.logic], ["Paměť", p.scores.memory]].filter((x) => x[1]).map(([n, x]) => `<br>${n}: ${x.value} % – ${esc6(x.why)}`).join("")}</p>` : ""}
+     ${lastPlan.raw ? `<details><summary>Přesná odpověď modelu</summary><pre>${esc6(lastPlan.raw)}</pre></details>` : ""}
+     <pre>${esc6(JSON.stringify({ summary: p.summary, formation: p.formation ?? void 0, oddily: p.squads, per: p.per, march: p.march, solo: p.solo?.length ? p.solo : void 0, tail: p.tail, units: p.units, seznamy: p.raw && Object.keys(p.raw).length ? p.raw : void 0 }, null, 1))}</pre>`;
   $("dlg").showModal();
 }
 function showSettings() {
   const s = loadSettings(), on2 = (id) => ready(s, id);
-  const inp = (k, label, type = "text") => `<label>${label}<input data-k="${k}" type="${type}" value="${esc5(s[k])}" autocomplete="off"></label>`;
+  const inp = (k, label, type = "text") => `<label>${label}<input data-k="${k}" type="${type}" value="${esc6(s[k])}" autocomplete="off"></label>`;
   const box3 = ([id, p]) => `<details ${s.provider === id ? "open" : ""}><summary><span data-dot="${id}">${on2(id) ? "✅" : "▫️"}</span> <b>${p.name}</b></summary><p class="small">${p.info}${p.site ? ` <a href="${p.site}" target="_blank" rel="noopener">Získat klíč ↗</a>` : ""}</p>
     ${id === "openai" ? inp("baseUrl", "Base URL") + inp("oaModel", "Model") : ""}${inp(p.key, "API klíč", "password")}${id === "gemini" ? `<details><summary class="small">Modely</summary>${inp("model", "Hlavní")}${inp("middle", "Druhý")}${inp("fallback", "Třetí")}${inp("endpoint", "Vlastní adresa")}</details>` : ""}</details>`;
   $("dlgTitle").textContent = "Nastavení AI";
@@ -16682,25 +17762,18 @@ function dropDuel() {
     duel = null;
   }
 }
-function startDuel(link, size2, even = true) {
-  dropDuel();
-  const D2 = duel = { link, size: size2, even, heard: Date.now() }, guard = createGuard();
+function startDuel(link, { size: size2, even, time }, seed2) {
+  if (duel) {
+    duel.link.close();
+    duel = null;
+  }
+  if ($("dlg").open) $("dlg").close();
+  const D2 = duel = { link, size: size2, even, time, quick: !!menu.party.state?.quick, heard: Date.now() };
   link.on = (m) => {
     if (duel !== D2) return;
-    const g = guard(m);
-    if (g === "cut") return lost(D2, "Soupeřova hra posílala nesmyslná data, spojení jsem ukončil.");
-    if (g !== "ok") return;
     D2.heard = Date.now();
-    if (m.k === "hi") {
-      if (m.v !== VERSION) {
-        D2.link.close();
-        duel = null;
-        menu.show("duel", "Každý máte jinou verzi hry. Obnovte oba stránku.");
-      } else if (link.host && D2.mine === void 0) deal2(D2);
-    } else if (m.k === "start" && !link.host && [3, 5, 10].includes(m.size) && Number.isSafeInteger(m.seed) && (D2.mine === void 0 || phase === "end" && D2.again)) {
-      D2.size = m.size;
-      D2.even = m.even !== false;
-      newBattle(m.size, m.seed, null, D2);
+    if (m.k === "start") {
+      if (!link.host && Number.isSafeInteger(m.seed) && phase === "end" && D2.again) newBattle(D2.size, m.seed, null, D2);
     } else if (m.k === "bye") lost(D2);
     else if (!sim?.net) return;
     else if (m.k === "ready" && Number.isInteger(m.n)) {
@@ -16720,11 +17793,11 @@ function startDuel(link, size2, even = true) {
     }
   };
   link.gone = () => lost(D2);
-  link.send({ k: "hi", v: VERSION });
+  newBattle(size2, seed2, null, D2);
 }
 function deal2(D2) {
   const seed2 = Math.floor(Math.random() * 1e9);
-  D2.link.send({ k: "start", size: D2.size, even: D2.even, seed: seed2 });
+  D2.link.send({ k: "start", size: D2.size, even: D2.even, time: D2.time, seed: seed2 });
   newBattle(D2.size, seed2, null, D2);
 }
 function askAgain() {
@@ -16739,6 +17812,7 @@ function lost(D2, say) {
   D2.link.close();
   duel = null;
   if (say) {
+    menu.party.expel(say);
     cancelAI();
     gen++;
     planning = null;
@@ -16747,7 +17821,7 @@ function lost(D2, say) {
     if ($("dlg").open) $("dlg").close();
     return menu.show("duel", say);
   }
-  if (menu.open) return menu.show("duel", "Spojení se soupeřem skončilo.");
+  if (menu.open) return;
   if (phase === "end") return renderCard();
   cancelAI();
   gen++;
@@ -16764,7 +17838,6 @@ setInterval(() => {
 setInterval(() => {
   if (!duel) return;
   if (sim?.net && !menu.open) sendState();
-  else duel.link.send(duel.mine === void 0 ? { k: "hi", v: VERSION } : { k: "tep" });
   if (Date.now() - duel.heard > 25e3) return lost(duel);
   if (!["observe", "order", "pause"].includes(phase) || menu.open) return;
   const left = Math.ceil((duel.until - Date.now()) / 1e3);
@@ -16783,6 +17856,7 @@ function sendState() {
   duel.link.send({ ...pack(sim), s: sim.world.seed });
 }
 function goHome() {
+  const was = !!sim?.net;
   dropDuel();
   if (!saga.preparing) cancelAI();
   saga.stop();
@@ -16793,7 +17867,7 @@ function goHome() {
   setBusy(false);
   planning = null;
   phase = "menu";
-  menu.show("home");
+  menu.show(menu.party.state && was ? "duel" : "home");
 }
 for (const [id, go] of [["house", goHome], ["terrain", () => duel ? goHome() : !tale ? newBattle(sim.size) : tale.battle ? newBattle(tale.battle.size, tale.battle.seed, tale) : openStory()]]) {
   $(id).dataset.t = $(id).textContent;
@@ -16825,9 +17899,8 @@ var menu = createMenu({
   showSettings,
   start: (size2) => newBattle(size2),
   full: () => toggleFull(),
-  meet,
+  version: VERSION,
   startDuel,
-  leaveDuel: () => dropDuel(),
   startStory: openStory,
   scene(seed2) {
     sim = makeSim(makeWorld(seed2));

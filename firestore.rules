@@ -1,7 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Každý hráč má jediný dokument a nikdo jiný ho nepřečte ani nezmění.
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+
+    // Postup: každý hráč má jediný dokument a nikdo jiný ho nepřečte ani nezmění.
     match /hraci/{uid} {
       function mine() { return request.auth != null && request.auth.uid == uid; }
       // Kdo si v nastavení vypnul přihlášení přes Google, tomu Google k postupu nestačí (jen e-mail).
@@ -15,6 +19,51 @@ service cloud.firestore {
       allow create: if mine() && shape() && request.resource.data.rev == 1;
       allow update: if mine() && way() && shape() && request.resource.data.rev == resource.data.rev + 1;
       allow delete: if mine() && way();
+    }
+
+    // Kód hráče: kdo ho zná, může poslat žádost o přátelství. Seznam kódů si nikdo nevypíše.
+    match /kody/{kod} {
+      allow get: if signed();
+      allow create: if signed() && kod.matches('^[A-HJ-NP-Z2-9]{8}$') && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == me();
+      allow delete: if signed() && resource.data.uid == me();
+    }
+
+    // Vizitka (jméno, hodnost, jestli hraje). Vidí ji jen přátelé a ten, s kým je domluva rozjednaná.
+    match /vizitky/{uid} {
+      function card() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['jmeno', 'kod', 'body', 'vyhry', 'bitvy', 'stav', 'at']) && d.keys().hasAll(['jmeno', 'kod', 'body', 'vyhry', 'bitvy', 'stav', 'at'])
+          && d.jmeno is string && d.jmeno.size() <= 18 && d.kod is string && d.kod.size() == 8
+          && d.body is int && d.body >= 0 && d.body <= 1000000 && d.vyhry is int && d.vyhry >= 0 && d.bitvy is int && d.bitvy >= d.vyhry && d.bitvy <= 1000000
+          && d.stav in ['menu', 'bitva', 'party', 'pryc'] && d.at == request.time;
+      }
+      allow get: if signed() && (uid == me() || exists(/databases/$(database)/documents/pratele/$(pair(uid, me()))));
+      allow create, update: if signed() && uid == me() && card();
+      allow delete: if signed() && uid == me();
+    }
+
+    // Přátelství dvou hráčů: jeden požádá, druhý přijme, zrušit ho může kterýkoli z nich.
+    match /pratele/{id} {
+      allow get, list: if signed() && me() in resource.data.kdo;
+      allow create: if signed() && request.resource.data.keys().hasOnly(['kdo', 'od', 'stav', 'at']) && request.resource.data.kdo is list && request.resource.data.kdo.size() == 2
+        && request.resource.data.kdo[0] != request.resource.data.kdo[1] && me() in request.resource.data.kdo && id == pair(request.resource.data.kdo[0], request.resource.data.kdo[1])
+        && request.resource.data.od == me() && request.resource.data.stav == 'ceka' && request.resource.data.at == request.time;
+      allow update: if signed() && me() in resource.data.kdo && resource.data.od != me() && request.resource.data.stav == 'ano' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stav']);
+      allow delete: if signed() && me() in resource.data.kdo;
+    }
+
+    // Pozvánka do party: jen mezi přáteli, od každého nejvýš jedna.
+    match /pozvanky/{id} {
+      function card() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['komu', 'od', 'parta', 'ne', 'at']) && d.od == me() && id == d.komu + '_' + d.od && d.parta is string && d.parta.matches('^[A-Z0-9]{6}$') && d.ne == false && d.at == request.time
+          && get(/databases/$(database)/documents/pratele/$(pair(d.komu, me()))).data.stav == 'ano';
+      }
+      allow get: if signed() && (resource == null || resource.data.komu == me() || resource.data.od == me());
+      allow list: if signed() && resource.data.komu == me();
+      allow create: if signed() && card();
+      allow update: if signed() && ((resource.data.od == me() && card()) || (resource.data.komu == me() && request.resource.data.ne == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ne'])));
+      allow delete: if signed() && (resource.data.komu == me() || resource.data.od == me());
     }
   }
 }

@@ -9,7 +9,7 @@ const app = r.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
 const FB = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-';
 const map = JSON.stringify({ imports: {}, integrity: {
   'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js': 'sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ',
-  [FB + 'app.js']: 'sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP', [FB + 'auth.js']: 'sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj', [FB + 'firestore-lite.js']: 'sha384-nc8BN5hY6lhg2k8N1lcOmLAbe6tYGZR8bUkg7GmHD0BLE2h9f0ft4k+/WQapSnhz',
+  [FB + 'app.js']: 'sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP', [FB + 'auth.js']: 'sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj', [FB + 'firestore.js']: 'sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb',
 } });
 // Prohlížeč spustí jen skripty téhle hry (podle otisku) a jinam než na zabezpečené adresy se nespojí (adresu „Jiného API“ si hráč píše sám, proto https obecně).
 const sha = t => `'sha256-${createHash('sha256').update(t).digest('base64')}'`;

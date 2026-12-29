@@ -1,7 +1,7 @@
 // Příběh: stav tažení, scénky a rozhodnutí (od AI, nebo z campaign.js) a bitva, která z nich vyplyne.
 import { makeWorld } from './terrain.js';
-import { DOCTRINES, placeSpy, spySpots, setDoctrine, digIn } from './sim.js';
-import { pool, PLAN, RECON, reconFor } from './memory.js';
+import { DOCTRINES, placeSpy, spySpots, setDoctrine, digIn, setClan } from './sim.js';
+import { pool, PLAN, RECON, reconFor, speak } from './memory.js';
 import { NAMES } from './plan.js';
 import { plain } from './places.js';
 import { readDirection, HELMETS } from './direct.js';
@@ -153,6 +153,7 @@ export const storyContext = s => ({ scenka: s.scene?.title, coSeStalo: s.battle.
 export function applyStory(sim, s) {
   const b = s.battle, add = (u, n) => { u.hp = u.hp0 = Math.max(40, u.hp + n); };
   const near = (s.scene?.npcs ?? []).filter(n => !['nepritel', 'velitel_nepritele', 'zajatec', 'rolnice', 'zena_bojovnice'].includes(n.role) && (s.scene.dir?.actors?.[n.id]?.where ?? 'u_nas') === 'u_nas').map(n => n.name);
+  setClan(sim, 'Kurogane');
   sim.recon = reconFor(sim, b.recon, b.backdrop, near);
   if (b.recon === 'narychlo') for (const u of sim.units) if (u.lurk) Object.assign(u, { lurk: false, crouch: false }); // na schovávání nebyl čas; jinak rozhodne nalezená stopa
   setDoctrine(sim, b.doctrine);
@@ -178,10 +179,10 @@ export function carryIntel(sim, s) {
     if (!it && c.gives !== 'lecka') continue;
     const spy = sim.units.find(u => u.lurk);
     if (c.gives === 'lecka' && !spy) { // není se kam schovat: i to je zpráva
-      const heard = `Tvoje stopa (${c.name}): ${s.battle.fair ? 'muž z úkrytu vyšel ven a stojí v řadě s ostatními.' : 'v porostu se tentokrát nikdo neskrývá.'}`;
+      const heard = speak(`Tvoje stopa (${c.name})`, s.battle.fair ? 'Muž z úkrytu vyšel ven a stojí v řadě s ostatními.' : 'V porostu se tentokrát nikdo neskrývá.');
       sim.intel.push(heard); sim.startFacts.push({ cat: 'stopa z příběhu', when: 'před bojem', heard, text: `${heard} ${c.text}`, tag: 'stopy', value: 2, q: null }); continue;
     }
-    const say = { lecka: () => `někdo se skrývá ${it.clue.text}`, strelec: () => it.truth.replace(/^Nepřátelský střelec/, 'nepřátelský střelec').replace(/\.$/, ''), zraneny: () => 'jeden z nepřátel je zraněný a vydrží míň', plan: () => `nepřítel chce ${PLAN[sim.doctrine]}` }[c.gives](), heard = `Tvoje stopa (${c.name}): ${say}.`;
+    const say = { lecka: () => `někdo se skrývá ${it.clue.text}`, strelec: () => it.truth.replace(/^Nepřátelský střelec/, 'nepřátelský střelec').replace(/\.$/, ''), zraneny: () => 'jeden z nepřátel je zraněný a vydrží míň', plan: () => `nepřítel chce ${PLAN[sim.doctrine]}` }[c.gives](), heard = speak(`Tvoje stopa (${c.name})`, say[0].toUpperCase() + say.slice(1) + '.');
     sim.intel.push(heard);
     sim.startFacts.push({ cat: 'stopa z příběhu', when: 'před bojem', heard, text: `${heard} ${c.text}`, enemy: c.gives === 'lecka' ? spy.id : it.enemy, tag: it.tag, value: 3, ...(c.gives === 'zraneny' ? { q: 'Co jsme z nalezené stopy věděli o jednom z nepřátel?', points: [{ label: 'je zraněný', yes: /zran|kulh|krv|obvaz|slab/ }] } : { q: it.q, points: it.points }) });
   }

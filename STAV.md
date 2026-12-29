@@ -191,6 +191,16 @@ s nastavitelným odstupem 2–10 m).
 - build.mjs přidává bezpečnostní pravidla stránky (CSP) a otisky cizích knihoven. Při změně verze Three.js nebo Firebase je nutné otisky přepočítat.
 - Zkoušky: nové `stage`, `voice`, `cloud`; rozšířené `ai`, `duel`, `story`, `mini`, `clash`.
 
+## Verze 3.3 – přátelé, party s chatem, žebříček, obyčejné bitvy bez příběhu
+- Menu: samostatné tlačítko příběhu je pryč. HRÁT spouští přesně to, co je na kartě režimu (3, 5, 10, Proti hráči, Příběh; `lastPick` v profile.js).
+- Obyčejné bitvy nemají s příběhem nic společného: nepřátelé mají náhodný klan (`setClan`, jen příběh je přejmenuje na Kurogane), AI dostane zákaz vůdců a pomsty, `TALE` v memory.js zbytky vyřadí a nápady z hlášení se pamatují zvlášť pro bitvy a pro příběh.
+- Hlášení jsou vždy přímá řeč: Kramář: „Bla bla.“ (`speak` v memory.js; `{a}` v textu = ženská koncovka).
+- „Tady je nepřítel“: za bitvu nejvýš 1 keř (3 na 3), 2 (5 na 5), 3 (10 na 10) – `suspectLimit`.
+- Party (`party.js`): spojení dvou hráčů trvá mezi bitvami. Kdo dřív ťukne na Vybrat bitvu, vybírá (počet, mapa, čas na rozkaz), druhý přijme nebo odmítne; při souběhu má přednost zakladatel, výběr bez pohybu po minutě propadne. Bitva dostane `channel()`, jeho zavření party neukončí. Po výpadku se host vrátí na stejný kód. `net.js`: `openRoom` drží kód otevřený.
+- Přátelé (`social.js`): kód hráče, žádosti, vizitky (jméno, čest, stav), pozvánky. Ve Firestore jsou to kolekce `kody`, `vizitky`, `pratele`, `pozvanky`. Obrazovky a chat jsou v `peopleui.js`. Chat se nikam neukládá a s náhodným soupeřem není.
+- Účet používá celý Firestore (kvůli živým změnám), ne verzi lite.
+- Zkoušky: `party`, `social` (skutečný text `firestore.rules` přeložený do JS v `fakefire.mjs`), rozšířený `scout`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

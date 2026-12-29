@@ -2,9 +2,10 @@ import { clean } from './story.js';
 import * as mini from './mini.js';
 import { saved } from './saves.js';
 // Uložený postup hráče: vzhled Velitele, výsledky bitev, hodnost, odznaky, grafy a záloha. API klíč sem nepatří.
-const K = { look: 'busido.velitel', battles: 'busido.bitvy', reset: 'busido.zlepseni.od', mode: 'busido.rezim', old: 'busido.pamet', ideas: 'busido.napady', story: 'busido.pribeh' };
+// nápady z hlášení mají od verze 3.3 nový klíč: ve starém byly pomíchané i věty z příběhu
+const K = { look: 'busido.velitel', battles: 'busido.bitvy', reset: 'busido.zlepseni.od', mode: 'busido.rezim', pick: 'busido.volba', old: 'busido.pamet', ideas: 'busido.napady2', story: 'busido.pribeh' };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (k !== K.ideas && k !== K.mode) saved(); };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (k !== K.ideas && k !== K.mode && k !== K.pick) saved(); };
 export const dayOf = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 
 // --- výsledky ---
@@ -127,10 +128,19 @@ export function profile() {
 export const saveProfile = p => write(K.look, p);
 export const lookOf = p => ({ helmet: p.helmet, crest: p.crest, armor: PALETTE[p.armor][1], lace: LACES[p.lace][1], back: p.back, mon: p.mon, monColor: LACES[p.monColor][1] });
 
+// vzhled soupeře z party: jen to, co hra opravdu zná
+export function safeLook(l) { const c = v => /^#[0-9a-f]{6}$/i.test(v ?? '') ? v : null, has = (p, v) => typeof v === 'string' && Object.hasOwn(PARTS[p].of, v); return l && has('helmet', l.helmet) && has('crest', l.crest) && has('back', l.back) && has('mon', l.mon) && c(l.armor) && c(l.lace) && c(l.monColor) ? { helmet: l.helmet, crest: l.crest, armor: l.armor, lace: l.lace, back: l.back, mon: l.mon, monColor: l.monColor } : lookOf({ ...DEFAULT }); }
+export const card = () => { const l = battles(), p = profile(); return { jmeno: p.name, body: rank(l).points, vyhry: l.filter(b => b.win).length, bitvy: l.length }; };
+export const rankName = p => RANKS[at(p)][1];
+
+// co spouští HRÁT: 3, 5, 10, duel nebo story
+export const lastPick = () => { const v = read(K.pick, null); return ['duel', 'story'].includes(v) ? v : lastMode(); };
+export const savePick = v => { write(K.pick, v); if ([3, 5, 10].includes(v)) saveMode(v); };
 export const lastMode = () => [3, 5, 10].includes(read(K.mode, 3)) ? read(K.mode, 3) : 3;
 export const saveMode = m => write(K.mode, m);
-export const recentIdeas = () => read(K.ideas, []);
-export const saveIdeas = l => write(K.ideas, [...recentIdeas(), ...l].slice(-24));
+const ideas = tale => { const v = read(K.ideas, null); return (v && !Array.isArray(v) ? v : {})[tale ? 'pribeh' : 'bitvy'] ?? []; };
+export const recentIdeas = (tale = false) => ideas(tale);
+export const saveIdeas = (l, tale = false) => write(K.ideas, { pribeh: ideas(true), bitvy: ideas(false), [tale ? 'pribeh' : 'bitvy']: [...ideas(tale), ...l].slice(-24) });
 
 // Začít úplně od začátku: smaže všechen postup, klíče k AI nechá být
 export function resetAll() { for (const k of [...Object.values(K), 'busido.minihry']) try { localStorage.removeItem(k); } catch {} saved(); }

@@ -3,7 +3,7 @@
 import { onSaved, quietly } from './saves.js';
 
 const VER = '13.5.1', CDN = `https://www.gstatic.com/firebasejs/${VER}/firebase-`, META = 'busido.ucet', MAIL = 'busido.ucet.email';
-export const loadSdk = async () => { const [app, auth, db] = await Promise.all(['app', 'auth', 'firestore-lite'].map(m => import(/* @vite-ignore */ `${CDN}${m}.js`))); return { app, auth, db }; };
+export const loadSdk = async () => { const [app, auth, db] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(/* @vite-ignore */ `${CDN}${m}.js`))); return { app, auth, db }; };
 
 const SAY = {
   'auth/invalid-credential': 'E-mail nebo heslo nesedí.', 'auth/wrong-password': 'E-mail nebo heslo nesedí.', 'auth/user-not-found': 'E-mail nebo heslo nesedí.', 'auth/invalid-email': 'Tohle není platný e-mail.',
@@ -24,7 +24,7 @@ export function weak(pass, email = '') {
 }
 
 // store: { data() → text, load(text), fresh() → bool, reset(), brief(text) → krátký popis }
-export function createCloud({ config, store, changed = () => {}, sdk = loadSdk, page = () => location.origin + location.pathname, emulate = null, delay = 4000, idle = () => true }) {
+export function createCloud({ config, store, changed = () => {}, sdk = loadSdk, page = () => location.origin + location.pathname, emulate = null, delay = 4000, idle = () => true, leaving = async () => {}, wiping = async () => {} }) {
   let S = null, auth = null, db = null, timer = 0, busy = false, again = false, link = null;
   const st = { on: !!config, ready: false, user: null, sync: '', choice: null, second: null, google: true, note: '' };
   const meta = () => { try { return JSON.parse(localStorage.getItem(META)) ?? {}; } catch { return {}; } };
@@ -110,11 +110,12 @@ export function createCloud({ config, store, changed = () => {}, sdk = loadSdk, 
     async stopSecond(pass) { await enter(() => again2(pass), async () => { const m = S.auth.multiFactor(user()); await m.unenroll(m.enrolledFactors[0]); st.note = 'Dvoufázové ověření je vypnuté.'; await refresh(); }); },
     async choose(what) { const c = st.choice; st.choice = null; if (what === 'ucet') take(c.r); else { await put(c.r.rev); } say('Postup je uložený v účtu.'); },
     // odhlášení: postup zůstane v účtu a v zařízení se začíná od nuly
-    async logout() { while (busy) await new Promise(r => setTimeout(r, 100)); const own = meta().uid === user().uid; if (own && !st.choice && meta().dirty) { await sync(); if (meta().dirty) throw new Error('Postup se teď nepodařilo uložit do účtu. Připoj se k internetu a zkus to znovu, ať o nic nepřijdeš.'); } clearTimeout(timer); timer = 0; await S.auth.signOut(auth); if (own) { setMeta(null); quietly(() => store.reset()); } st.note = own ? 'Odhlášeno. Postup zůstal v účtu, tady začínáš od začátku.' : 'Odhlášeno.'; st.sync = ''; st.google = true; tell(); },
-    async remove(pass) { await enter(() => again2(pass), async () => { clearTimeout(timer); timer = 0; await S.db.deleteDoc(ref()); await S.auth.deleteUser(user()); setMeta(null); st.note = 'Účet i postup v něm jsou smazané. V tomhle zařízení postup zůstal.'; st.sync = ''; tell(); }); },
+    async logout() { while (busy) await new Promise(r => setTimeout(r, 100)); const own = meta().uid === user().uid; if (own && !st.choice && meta().dirty) { await sync(); if (meta().dirty) throw new Error('Postup se teď nepodařilo uložit do účtu. Připoj se k internetu a zkus to znovu, ať o nic nepřijdeš.'); } clearTimeout(timer); timer = 0; await leaving(); await S.auth.signOut(auth); if (own) { setMeta(null); quietly(() => store.reset()); } st.note = own ? 'Odhlášeno. Postup zůstal v účtu, tady začínáš od začátku.' : 'Odhlášeno.'; st.sync = ''; st.google = true; tell(); },
+    async remove(pass) { await enter(() => again2(pass), async () => { clearTimeout(timer); timer = 0; await wiping(); await S.db.deleteDoc(ref()); await S.auth.deleteUser(user()); setMeta(null); st.note = 'Účet i postup v něm jsou smazané. V tomhle zařízení postup zůstal.'; st.sync = ''; tell(); }); },
     // přihlášení vypršelo a hráč se k účtu nechce vracet: v zařízení začne od nuly
     forget() { setMeta(null); quietly(() => store.reset()); st.note = ''; st.sync = ''; tell(); },
     get signed() { return !!config && !!(meta().uid || st.user); }, // postup v zařízení patří účtu (i bez internetu)
+    kit: () => auth?.currentUser && st.user ? { S, db, uid: auth.currentUser.uid } : null, // pro přátele
     dismiss() { st.note = ''; },
   };
   return api;

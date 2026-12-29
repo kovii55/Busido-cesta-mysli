@@ -6,16 +6,17 @@ const team = (sim, t) => sim.units.filter(u => u.team === t);
 
 // --- obrana proti upravené hře soupeře ---
 // Hlídač zpráv: jen známé druhy, rozumná velikost a rozumné tempo. 'cut' = spojení ukončit.
-const KINDS = ['hi', 'start', 'bye', 'ready', 's', 'tep', 'again'];
+const KINDS = ['hi', 'start', 'bye', 'ready', 's', 'tep', 'again', 'leave', 'full', 'msg', 'pen', 'offer', 'yes', 'no', 'off'];
+const short = v => typeof v === 'string' ? v.length <= 240 : v === null || typeof v !== 'object' || (Object.keys(v).length <= 12 && Object.values(v).every(q => typeof q === 'string' && q.length < 40)); // text, číslo, nebo vzhled Velitele
 export function createGuard() {
   let tokens = 120, last = null, bad = 0;
   return function check(m, now = Date.now()) {
     tokens = Math.min(120, tokens + (last === null ? 0 : (now - last) / 1000 * 40)); last = now; // běžně chodí asi 14 zpráv za sekundu
     if (--tokens < 0) return 'cut';
-    const ok = m && typeof m === 'object' && !Array.isArray(m) && KINDS.includes(m.k) && Object.keys(m).length <= 8
+    const ok = m && typeof m === 'object' && !Array.isArray(m) && KINDS.includes(m.k) && Object.keys(m).length <= 8 && Object.entries(m).every(([k, v]) => ['u', 'e', 'w'].includes(k) || short(v))
       && (m.u === undefined || (Array.isArray(m.u) && m.u.length <= 10 && m.u.every(q => Array.isArray(q) && q.length <= 8)))
       && (m.e === undefined || (Array.isArray(m.e) && m.e.length <= 200 && m.e.every(q => Array.isArray(q) && q.length <= 5)))
-      && (m.w === undefined || (Array.isArray(m.w) && m.w.length <= 10)) && (m.v === undefined || (typeof m.v === 'string' && m.v.length < 12));
+      && (m.w === undefined || m.w === 0 || m.w === 1 || (Array.isArray(m.w) && m.w.length <= 10)) && (m.v === undefined || (typeof m.v === 'string' && m.v.length < 12));
     if (ok) return 'ok';
     return ++bad > 5 ? 'cut' : 'drop';
   };

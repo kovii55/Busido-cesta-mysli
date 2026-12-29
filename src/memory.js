@@ -53,23 +53,31 @@ function clueTo(w, bush) {
 const SIGNS = [['najednou vyletěli ptáci', /ptac|ptak/], ['náhle ztichli cvrčci', /cvrc/], ['se stébla hnula proti větru', /stebl|trav|vitr|vetr/], ['se zablesklo, jako když slunce padne na kov', /zablesk|kov|odlesk|slunc/],
   ['zavrčel toulavý pes a nechtěl jít dál', /\bpes|\bpsa|psi/], ['ležely čerstvě ulámané větvičky', /vetvi|ulam/], ['bylo cítit rybí olej z naleštěné zbroje', /olej|citit|smrad|vun/], ['se srnka v půli kroku otočila a utekla', /srn/]];
 // Drobná zvláštnost vypravěče: jediné, podle čeho se pozná, že se na jeho hlášení nedá spolehnout
-const LIES = [['Páchlo z něj saké', /sak|pach|pil|opil/], ['Bylo to prý za noci bez měsíce', /noc|mesic|\btm/], ['Dvakrát se spletl, který je den', /\bden\b|splet|plet/], ['Cestou k nám prý potkal i draka', /drak/], ['Celou dobu natahoval ruku pro minci', /minc|\bruk|peniz|penez|zaplat/],
-  ['Prý u toho seděl otočený zády', /zad|otoc/], ['Kapuci si nesundal, ani když ho o to stráž požádala', /kapuc|tvar/], ['Když to měl zopakovat, vyprávěl to trochu jinak', /jinak|zopak|zmen/], ['Pořád se přitom ohlížel k severu', /ohliz|sever/]];
+const LIES = [['Předtím jsem si dal{a} trochu saké, to přiznávám', /sak|pil|opil/], ['Byla zrovna noc bez měsíce, ale tohle jsem viděl{a} dobře', /noc|mesic|\btm/], ['Bylo to včera. Nebo předevčírem? Dny se mi pletou', /\bden\b|\bdny\b|vcer|splet|plet/], ['Cestou jsem mimochodem potkal{a} i draka', /drak/], ['Za minci si vzpomenu i na víc', /minc|peniz|penez|zaplat/],
+  ['Byl{a} jsem k tomu přitom zády', /zad|otoc/], ['A kapuci si radši nesundám', /kapuc|tvar/], ['Prve jsem vám to možná říkal{a} trochu jinak', /jinak|zopak|zmen|prve/], ['Jen se mě neptejte, kdo mě posílá', /posil|nept|kdo/]];
+// Každé hlášení je přímá řeč: Kramář: „Bla bla. Bla bla.“ Uvozovky u názvů míst uvnitř se zjednoduší. {a} = koncovka podle toho, kdo mluví.
+const SHE = /vesničanka|žena|služebná|babička|bylinkářka|mniška|dcera|Oharu/i;
+export function speak(by, text) {
+  let t = String(text).trim().replace(/\{a\}/g, SHE.test(by) ? 'a' : '');
+  if (/^[„“”"»‚'][^„“”"]*[“”"«‘']$/.test(t)) t = t.slice(1, -1).trim();
+  const inside = t.replace(/[„“”"]([^„“”"]+)[“”"]/g, '‚$1‘').replace(/[„“”"]/g, '').trim();
+  return `${String(by).trim().replace(/[:„“"]+$/, '')}: „${inside}“`;
+}
 
 export function pool(sim) {
   const w = sim.world, foes = sim.units.filter(u => u.team === 'enemy'), guns = foes.filter(isGun), gun = guns[0], out = [];
   const put = (id, truth, more) => out.push({ id, truth, value: 1, ...more });
   const from = `${gun.x < -4 || gun.x > 4 ? 'od nás ' : ''}${lateral(gun.x)}`, bow = gun.weapon === 'jumi';
   put('strelec', `Nepřátelský střelec má zbraň ${WEAPONS[gun.weapon].name} a stojí ${lateral(gun.x)}.`, { enemy: gun.id, tag: 'střelec', value: 2,
-    say: bow ? [`slyšel drnčet tětivu. Prý to bylo ${from}.`, `našel u cesty zlomený šíp a ${from} zahlédl toulec.`, `viděl ${from} terč s hustě zapíchanými šípy.`]
-      : [`slyšel praskat doutnák. Prý to bylo ${from}.`, `cítil střelný prach, vítr ho nesl ${from.replace('od nás ', 'z místa od nás ')}.`, `viděl ${from} stoupat tenký modrý kouřek od doutnáku.`],
+    say: bow ? [`Slyšel{a} jsem drnčet tětivu. Bylo to ${from}.`, `Našel{a} jsem u cesty zlomený šíp a ${from} se mi mihl toulec.`, `Viděl{a} jsem ${from} terč s hustě zapíchanými šípy.`]
+      : [`Slyšel{a} jsem praskat doutnák. Bylo to ${from}.`, `Cítil{a} jsem střelný prach, vítr ho nesl ${from.replace('od nás ', 'z místa od nás ')}.`, `Viděl{a} jsem ${from} stoupat tenký modrý kouřek od doutnáku.`],
     q: 'Jakou zbraň má podle stop nepřátelský střelec a na které straně je?',
     points: [{ label: 'zbraň', yes: bow ? /jumi|\bluk|teti|drnc|\bsip|toul/ : /tepp|musk|doutn|prask|prach/, no: [bow ? /tepp|musk|doutn/ : /jumi|\bluk|teti/] }, sidePoint('strana', lateral(gun.x))] });
-  if (guns.length > 1) put('strelci', `Střelců s lukem nebo mušketou mají ${guns.length}.`, { tag: 'střelec', value: 2, say: [`napočítal ${guns.length} toulce a rohy na prach dohromady.`, `viděl, jak si ${guns.length} z nich zkoušejí mířit přes řeku.`], q: 'Kolik mají nepřátelé střelců?', points: [{ label: `${guns.length}`, yes: numberRe(guns.length) }] });
+  if (guns.length > 1) put('strelci', `Střelců s lukem nebo mušketou mají ${guns.length}.`, { tag: 'střelec', value: 2, say: [`Napočítal{a} jsem jejich toulce a rohy na prach: dohromady ${guns.length}.`, `Viděl{a} jsem, jak si ${guns.length} z nich zkoušejí mířit přes řeku.`], q: 'Kolik mají nepřátelé střelců?', points: [{ label: `${guns.length}`, yes: numberRe(guns.length) }] });
   for (const id of sim.glimpsed) {
     const e = sim.byId[id], p = nearestPlace(sim, e, 9);
     put('videt:' + id, `Zahlédnutý nepřítel stojí ${lateral(e.x)}${p ? `, poblíž místa ${quote(p)}` : ''}; jeho zbraň nikdo nerozeznal.`, { enemy: id, tag: 'zahlédnutý', value: 2,
-      say: [`zahlédl postavu ${lateral(e.x)}${p ? `, poblíž místa ${quote(p)}` : ''}. Zbraň nerozeznal.`, `ukazuje ${lateral(e.x)}: ${p ? `u místa ${quote(p)} ` : ''}někdo stojí a dívá se sem. Co má v ruce, nevidí.`],
+      say: [`Zahlédl{a} jsem postavu ${lateral(e.x)}${p ? `, poblíž místa ${quote(p)}` : ''}. Zbraň jsem nerozeznal{a}.`, `Podívejte, ${lateral(e.x)}: ${p ? `u místa ${quote(p)} ` : ''}někdo stojí a dívá se sem. Co má v ruce, nevidím.`],
       q: 'Kde přesně stála zahlédnutá postava?', points: [sidePoint('strana', lateral(e.x)), ...(p ? [{ label: `u místa ${quote(p)}`, yes: stem(p) }] : [])] });
   }
   const spy = foes.find(u => u.lurk), at = spy && w.features.filter(f => f.type === 'bush').sort((a, b) => Math.hypot(a.x - spy.x, a.z - spy.z) - Math.hypot(b.x - spy.x, b.z - spy.z))[0];
@@ -77,16 +85,16 @@ export function pool(sim) {
   for (const b of spots.slice(0, 5)) for (const c of clueTo(w, b).slice(0, 1)) put('lecka:' + b.id, `V úkrytu ${quote(b)} (${c.text}, ${half(b)}) číhá skrytý nepřítel.`, { bush: b.id, clue: c, tag: 'léčka', value: 3, hidden: true, q: 'Kde podle nalezené stopy číhá skrytý nepřítel?', points: [{ label: `u místa ${quote(c.mark)} (${quote(b)})`, yes: anyOf(stem(c.mark), stem(b)) }] });
   for (const b of w.features.filter(f => f.type === 'bush').slice(0, 6)) put('fama:' + b.id, `Falešná fáma o místě ${quote(b)}: nikdo tam není.`, { bush: b.id, clue: clueTo(w, b)[0], tag: 'falešná stopa', value: 2, hidden: true });
   const n = 1 + Math.floor(rng(w.seed + 5)() * foes.length), heavy = foes.find(u => HEAVY.includes(u.weapon));
-  put('pocet', `Nepřátel je aspoň ${n}. Přesný počet nikdo neví.`, { tag: 'stopy', say: [`našel v blátě stopy ${n === 1 ? 'aspoň jednoho člověka' : `aspoň ${n} lidí`}.`, `napočítal u vyhaslého ohně ${n} ${n === 1 ? 'misku' : n < 5 ? 'misky' : 'misek'} od rýže.`],
+  put('pocet', `Nepřátel je aspoň ${n}. Přesný počet nikdo neví.`, { tag: 'stopy', say: [`Našel{a} jsem v blátě stopy ${n === 1 ? 'aspoň jednoho člověka' : `aspoň ${n} lidí`}.`, `Napočítal{a} jsem u vyhaslého ohně ${n} ${n === 1 ? 'misku' : n < 5 ? 'misky' : 'misek'} od rýže.`],
     q: 'Kolik nepřátel se dalo odhadnout ze stop?', points: [{ label: `aspoň ${n}`, yes: numberRe(n) }] });
   if (heavy) put('tezky', `Jeden nepřítel nese těžkou výzbroj: ${WEAPONS[heavy.weapon].name}.`, { enemy: heavy.id, tag: 'výzbroj', value: 2,
-    say: heavy.weapon === 'tate' ? ['viděl, jak někdo tlouče hřebíky do velkého dřevěného štítu.', 'slyšel dřevo narážet o dřevo, jako když se nosí vrata.'] : ['našel jedny stopy mnohem hlubší než ostatní, jako by ten člověk nesl kládu.', 'viděl, jak jeden z nich dýchá ztěžka a zbraň táhne po zemi.'],
+    say: heavy.weapon === 'tate' ? ['Viděl{a} jsem, jak někdo tlouče hřebíky do velkého dřevěného štítu.', 'Slyšel{a} jsem dřevo narážet o dřevo, jako když se nosí vrata.'] : ['Našel{a} jsem jedny stopy mnohem hlubší než ostatní, jako by ten člověk nesl kládu.', 'Viděl{a} jsem, jak jeden z nich dýchá ztěžka a zbraň táhne po zemi.'],
     q: 'Podle čeho se poznalo, že jeden nepřítel nese něco těžkého, a co to asi je?', points: [{ label: 'těžká zbraň nebo štít', yes: heavy.weapon === 'tate' ? /stit|dre?v|tate/ : /hlub|tezk|kyj|velk/ }] });
   const spears = foes.filter(u => ['jari', 'nagae', 'naginata'].includes(u.weapon)).length;
-  if (spears) put('kopi', `Nepřátelé mají ${spears} dlouhých dřevcových zbraní (kopí, píky, naginaty).`, { tag: 'výzbroj', value: 1, say: [`viděl nad porostem vyčnívat ${spears === 1 ? 'jednu' : spears} ${spears === 1 ? 'dlouhou žerď' : spears < 5 ? 'dlouhé žerdi' : 'dlouhých žerdí'}.`], q: 'Kolik dlouhých žerdí vyčnívalo nad porostem?', points: [{ label: `${spears}`, yes: numberRe(spears) }] });
-  if (sim.limping) put('kulha', 'Jeden nepřítel je už zraněný a vydrží míň než ostatní.', { enemy: sim.limping, tag: 'zraněný', value: 2, say: ['našel na kameni zakrvácený obvaz.', 'viděl, že jeden z nich při chůzi napadá na nohu.'], q: 'Podle čeho jsme poznali, že je jeden nepřítel zraněný?', points: [{ label: 'stopa zranění', yes: /obvaz|krv|kulh|napad|noh/ }] });
-  put('plan', `Plán nepřátel: ${PLAN[sim.doctrine]}.`, { tag: 'záměr', value: 2, plan: true, say: DOCTRINES[sim.doctrine].hint.map(t => `říká: ${t}`), q: 'Co se dalo z hlášení usoudit o záměru nepřátel?', points: [{ label: PLAN[sim.doctrine], yes: PLAN_RE[sim.doctrine] }] });
-  put('jmeno', `Střelec se jmenuje ${gun.name.split(' ')[1]}.`, { enemy: gun.id, tag: 'jméno', minor: true, rare: true, say: [`zaslechl, že jejich střelci říkají ${gun.name.split(' ')[1]}.`], q: 'Jak se jmenuje nepřátelský střelec?', points: [{ label: 'jméno', yes: new RegExp(plain(gun.name.split(' ')[1]).slice(0, 4)) }] });
+  if (spears) put('kopi', `Nepřátelé mají ${spears} dlouhých dřevcových zbraní (kopí, píky, naginaty).`, { tag: 'výzbroj', value: 1, say: [`Viděl{a} jsem nad porostem vyčnívat ${spears === 1 ? 'jednu' : spears} ${spears === 1 ? 'dlouhou žerď' : spears < 5 ? 'dlouhé žerdi' : 'dlouhých žerdí'}.`], q: 'Kolik dlouhých žerdí vyčnívalo nad porostem?', points: [{ label: `${spears}`, yes: numberRe(spears) }] });
+  if (sim.limping) put('kulha', 'Jeden nepřítel je už zraněný a vydrží míň než ostatní.', { enemy: sim.limping, tag: 'zraněný', value: 2, say: ['Našel{a} jsem na kameni zakrvácený obvaz.', 'Jeden z nich při chůzi napadá na nohu, viděl{a} jsem to.'], q: 'Podle čeho jsme poznali, že je jeden nepřítel zraněný?', points: [{ label: 'stopa zranění', yes: /obvaz|krv|kulh|napad|noh/ }] });
+  put('plan', `Plán nepřátel: ${PLAN[sim.doctrine]}.`, { tag: 'záměr', value: 2, plan: true, say: DOCTRINES[sim.doctrine].hint, q: 'Co se dalo z hlášení usoudit o záměru nepřátel?', points: [{ label: PLAN[sim.doctrine], yes: PLAN_RE[sim.doctrine] }] });
+  put('jmeno', `Střelec se jmenuje ${gun.name.split(' ')[1]}.`, { enemy: gun.id, tag: 'jméno', minor: true, rare: true, say: [`Zaslechl{a} jsem, že jejich střelci říkají ${gun.name.split(' ')[1]}.`], q: 'Jak se jmenuje nepřátelský střelec?', points: [{ label: 'jméno', yes: new RegExp(plain(gun.name.split(' ')[1]).slice(0, 4)) }] });
   return out;
 }
 export const PLAN = { kryti_a_palba: 'držet se v krytu a střílet', obchvat: 'poslat někoho po křídle do našeho boku', prepad: 'číhat v porostu a přepadnout nás', drzeni_vysiny: 'držet svá místa a nechat nás přijít', vlny: 'útočit postupně po skupinách', kleste: 'sevřít nás z obou stran', vypad: 'zaútočit hned na začátku' };
@@ -94,6 +102,8 @@ const PLAN_RE = { kryti_a_palba: /ceka|kryt|drz|zpat/, obchvat: /kridl|bok|stran
 const NUM = ['zadn|nula', 'jed(en|na|no|nu|noho)', 'dv(a|e|ou|oj)', 'tri|troj|trem', 'ctyr', '\\bpet|\\bpat', 'sest', 'sedm', 'osm', 'devet|devit', 'deset|deviti|desit'];
 const numberRe = n => new RegExp(`\\b${n}\\b|\\b(${NUM[n] ?? 'xx'})`);
 
+// Co patří jen do příběhu. V obyčejné bitvě se takové hlášení ani úvod neukáže.
+const TALE = /kurogane|genz[oó]|\boharu|\brin(a|ovi|em|ův)?\b|džinpači|\bkiso|rj[oó]kai|s[oó]bei|mizuno|pomst|msta|mst[ií]t|odplat|vypálil|n[aá](š|s) (starý|dávný) nepřítel|jejich (vůdc|v[uů]dce|velitel|pán|pan)/i;
 // --- hlášení bez AI: pokaždé jiný výběr, jiní svědkové a jiná podání ---
 const WITNESS = ['Zvěd', 'Rybář', 'Dřevorubec', 'Mnich', 'Uhlíř', 'Převozník', 'Pastevec', 'Hattori', 'Takeda', 'Poslíček', 'Lovec', 'Poutník', 'Kramář', 'Podomní zpěvák', 'Kovář', 'Bylinkář', 'Ponocný', 'Sběrač hub', 'Mlynář', 'Starý lučištník', 'Rákosník', 'Kuchař'];
 // --- průzkum podle situace v příběhu ---
@@ -106,14 +116,14 @@ export function reconFor(sim, kind, backdrop, guests = []) {
 }
 // Co je vidět rovnou z místa, kde stojíme
 const NOW = {
-  strelec: (it, sim) => { const g = sim.byId[it.enemy], from = `${g.x < -4 || g.x > 4 ? 'od nás ' : ''}${lateral(g.x)}`; return g.weapon === 'jumi' ? [`vidí ${from} toulec plný šípů.`, `slyší ${from} zadrnčet tětivu, někdo ji zkouší.`] : [`vidí ${from} stoupat tenký kouřek z doutnáku.`, `cítí střelný prach${lateral(g.x) === 'uprostřed' ? ' přímo zepředu' : `, vítr ho nese z ${lateral(g.x) === 'vlevo' ? 'levé' : 'pravé'} strany`}.`]; },
+  strelec: (it, sim) => { const g = sim.byId[it.enemy], from = `${g.x < -4 || g.x > 4 ? 'od nás ' : ''}${lateral(g.x)}`; return g.weapon === 'jumi' ? [`Vidím ${from} toulec plný šípů.`, `Slyším ${from} zadrnčet tětivu, někdo ji zkouší.`] : [`Vidím ${from} stoupat tenký kouřek z doutnáku.`, `Cítím střelný prach${lateral(g.x) === 'uprostřed' ? ' přímo zepředu' : `, vítr ho nese z ${lateral(g.x) === 'vlevo' ? 'levé' : 'pravé'} strany`}.`]; },
   // počet se hlásí, jen když je jich víc
-  strelci: (it, sim) => [`počítá toulce a rohy na prach: dohromady ${sim.units.filter(u => u.team === 'enemy' && isGun(u)).length}.`],
-  pocet: it => [`odhaduje, že jich proti nám stojí aspoň ${it.truth.match(/\d+/)[0]}. Zbytek zakrývá terén.`],
-  tezky: (it, sim) => sim.byId[it.enemy].weapon === 'tate' ? ['vidí, jak jeden z nich staví před sebe velký dřevěný štít.'] : ['si všiml, že jeden z nich drží těžkou zbraň oběma rukama a ztěžka dýchá.'],
-  kopi: it => { const n = +it.truth.match(/\d+/)[0]; return [`vidí nad jejich hlavami trčet ${n === 1 ? 'jednu dlouhou žerď' : n < 5 ? `${n} dlouhé žerdi` : `${n} dlouhých žerdí`}.`]; },
-  kulha: () => ['si všiml, že jeden z nich napadá na nohu.'],
-  plan: (it, sim) => [{ kryti_a_palba: 'vidí, že couvají ke krytům a čekají.', obchvat: 'si všiml, že jeden z nich pořád pokukuje po křídle.', prepad: 'si všiml, že jeden z nich pořád pokukuje po porostu.', drzeni_vysiny: 'vidí, že stojí na svých místech a hlídají si je. Dopředu se nehrnou.', vlny: 'vidí, jak se rozdělují do skupin a dohadují se, kdo vyrazí první.', kleste: 'si všiml, že ukazují na obě krajní cesty, na střed ani jednou.', vypad: sim.units.some(u => u.team === 'enemy' && u.stun > 0) ? 'vidí, že o nás nevědí, ale zbraně nepouštějí z ruky a jsou samý neklid.' : 'vidí, že už mají zbraně v rukou a netrpělivě přešlapují.' }[sim.doctrine]],
+  strelci: (it, sim) => [`Počítám toulce a rohy na prach: dohromady ${sim.units.filter(u => u.team === 'enemy' && isGun(u)).length}.`],
+  pocet: it => [`Odhaduji, že jich proti nám stojí aspoň ${it.truth.match(/\d+/)[0]}. Zbytek zakrývá terén.`],
+  tezky: (it, sim) => sim.byId[it.enemy].weapon === 'tate' ? ['Vidím, jak jeden z nich staví před sebe velký dřevěný štít.'] : ['Jeden z nich drží těžkou zbraň oběma rukama a ztěžka dýchá.'],
+  kopi: it => { const n = +it.truth.match(/\d+/)[0]; return [`Vidím nad jejich hlavami trčet ${n === 1 ? 'jednu dlouhou žerď' : n < 5 ? `${n} dlouhé žerdi` : `${n} dlouhých žerdí`}.`]; },
+  kulha: () => ['Jeden z nich napadá na nohu, vidím to dobře.'],
+  plan: (it, sim) => [{ kryti_a_palba: 'Couvají ke krytům a čekají.', obchvat: 'Jeden z nich pořád pokukuje po křídle.', prepad: 'Jeden z nich pořád pokukuje po porostu.', drzeni_vysiny: 'Stojí na svých místech a hlídají si je. Dopředu se nehrnou.', vlny: 'Rozdělují se do skupin a dohadují se, kdo vyrazí první.', kleste: 'Ukazují na obě krajní cesty, na střed ani jednou.', vypad: sim.units.some(u => u.team === 'enemy' && u.stun > 0) ? 'Nevědí o nás, ale zbraně nepouštějí z ruky a jsou samý neklid.' : 'Už mají zbraně v rukou a netrpělivě přešlapují.' }[sim.doctrine]],
 };
 const LATE = /v[cč]era|p[rř]edev[cč][ií]rem|v noci|t[eé] noci|minul(ou|[eé]ho|ý)|za [uú]svitu|dnes r[aá]no|nad r[aá]nem|vypl[ií][zž]il|propl[ií][zž]il|p[rř]ipl[ií][zž]il|vr[aá]til (jsem|se)|vyhasl/i; // na tohle při bitvě narychlo nebyl čas
 const EXPOSED = /zr[aá]d|lh[aá][rř]|l[zž]iv|podvod|nespolehliv|fale[sš]n|vyzv[eě]da|[sš]peh|[sš]pion|pochybn|ned[uů]v[eě]ryhodn|podez[rř]el/i; // tím by se nespolehlivý svědek prozradil
@@ -121,26 +131,26 @@ export function scout(sim) {
   const r = rng(sim.world.seed + 31), shuffle = l => l.map(x => [r(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), pick = l => l[Math.floor(r() * l.length)];
   const rc = sim.recon, hasty = rc && rc.kind !== 'zvedove';
   const items = pool(sim), people = shuffle(rc?.who ?? WITNESS), spy = sim.units.find(u => u.lurk), facts = [], reports = [];
-  const add = (it, by, text, truth = it.truth, extra = {}) => { const heard = `${by} ${text}`; reports.push(heard); facts.push({ cat: 'hlášení', when: 'před bojem', heard, text: `${heard} Pravda: ${truth}`, enemy: it.enemy, tag: it.tag, value: it.value, minor: it.minor, q: it.q, points: it.points, ...extra }); };
+  const add = (it, by, text, truth = it.truth, extra = {}) => { const heard = speak(by, text); reports.push(heard); facts.push({ cat: 'hlášení', when: 'před bojem', heard, text: `${heard} Pravda: ${truth}`, enemy: it.enemy, tag: it.tag, value: it.value, minor: it.minor, q: it.q, points: it.points, ...extra }); };
   const chosen = [...items.filter(i => i.id.startsWith('videt:'))];
   if (spy) {
     const it = items.find(i => i.id.startsWith('lecka:')), by = people.pop(), [sign, re] = pick(SIGNS), c = it.clue, b = sim.world.features.find(f => f.id === it.bush);
     const points = [{ label: `u místa ${quote(c.mark)} (${quote(b)})`, yes: anyOf(stem(c.mark), stem(b)) }];
     if (/vlevo|vpravo/.test(c.dir)) points.push(sidePoint('na které straně od něj', c.dir.split(' ')[0]));
-    add(it, by, `si všiml, že ${c.text} ${sign}.`, it.truth, { enemy: spy.id, q: `Kde podle hlášení (${by}) může číhat léčka a co ji prozradilo?`, points: [...points, { label: 'co ji prozradilo', yes: re }] });
+    add(it, by, `Všiml{a} jsem si, že ${c.text} ${sign}.`, it.truth, { enemy: spy.id, q: `Kde podle hlášení (${by}) může číhat léčka a co ji prozradilo?`, points: [...points, { label: 'co ji prozradilo', yes: re }] });
   }
   if (!hasty && r() < 0.6) {
     const spyBush = spy && items.find(i => i.id.startsWith('lecka:')).bush, it = pick(items.filter(i => i.id.startsWith('fama:') && i.bush !== spyBush));
     if (it) { // mluví stejně jako ostatní, prozradí ho jen drobnost na konci
       const [why, re] = pick(LIES), by = people.splice(people.findIndex(p => !['Hattori', 'Takeda', ...(rc?.friends ?? [])].includes(p)), 1)[0], [sign] = pick(SIGNS.filter(q => !reports.some(t => t.includes(q[0]))));
-      add(it, by, `si všiml, že ${it.clue.text} ${sign}. ${why}.`, `hlášení bylo nespolehlivé, nikdo tam není.`, { q: 'Které hlášení bylo nespolehlivé, proč a na jaké místo ukazovalo?', points: [{ label: by, yes: new RegExp(plain(by).slice(0, 6)) }, { label: 'proč', yes: re }, { label: `místo ${quote(it.clue.mark)}`, yes: stem(it.clue.mark) }] }); }
+      add(it, by, `Všiml{a} jsem si, že ${it.clue.text} ${sign}. ${why}.`, `hlášení bylo nespolehlivé, nikdo tam není.`, { q: 'Které hlášení bylo nespolehlivé, proč a na jaké místo ukazovalo?', points: [{ label: by, yes: new RegExp(plain(by).slice(0, 6)) }, { label: 'proč', yes: re }, { label: `místo ${quote(it.clue.mark)}`, yes: stem(it.clue.mark) }] }); }
   }
   const rest = shuffle(items.filter(i => i.say && !i.id.startsWith('videt:') && (!i.rare || r() < 0.2)));
   // o střelci se dozvíme většinou, ostatní se střídá
   rest.sort((a, b) => (b.id === 'strelec' && r() < 0.75) - (a.id === 'strelec' && r() < 0.75));
   if (hasty) { // jen to, co je na dohled, a nikdo nemluví dvakrát
     const see = [...chosen, ...rest].filter(i => (i.id.startsWith('videt:') || NOW[i.id]) && !(i.id === 'pocet' && / 1\./.test(i.truth))).slice(0, Math.min(3 + (r() < 0.5), people.length));
-    for (const it of see) add(it, people.pop(), pick(NOW[it.id]?.(it, sim) ?? it.say.filter(t => /ukazuje/.test(t))));
+    for (const it of see) add(it, people.pop(), pick(NOW[it.id]?.(it, sim) ?? it.say.filter(t => /^Podívejte/.test(t))));
   } else {
     chosen.push(...rest.slice(0, Math.max(4 - reports.length - chosen.length, 3 + Math.floor(r() * 2))));
     for (const it of chosen) add(it, people.pop() ?? 'Zvěd', pick(it.say));
@@ -156,22 +166,24 @@ export function scenarioPrompt(sim, recent = [], story = null) {
   const rc = sim.recon, hasty = rc && rc.kind !== 'zvedove', face = rc?.kind === 'narychlo';
   const items = pool(sim).filter(i => !(hasty && i.id.startsWith('fama:')) && !(face && i.id.startsWith('lecka:')) && !(hasty && i.id === 'jmeno')), people = (rc?.who ?? WITNESS).map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, 10).map(x => x[1]);
   return `Jsi autor bitev ve hře o samurajích, která trénuje paměť a logiku. Připrav pozorování před bojem, pokaždé jiné a zapamatovatelné. Odpověz POUZE jedním JSON objektem.
-FORMÁT: {"title":"název bitvy","briefing":"2 až 3 věty: proč se tu bojuje a co je na místě zvláštního","doctrine":"klíč","ambush":"id úkrytu nebo null","reports":[{"who":"kdo to hlásí","text":"co přesně viděl, slyšel, cítil nebo našel, 1 až 2 věty","items":["id položky"],"reliable":true}]}
+FORMÁT: {"title":"název bitvy","briefing":"2 až 3 věty: proč se tu bojuje a co je na místě zvláštního","doctrine":"klíč","ambush":"id úkrytu nebo null","reports":[{"who":"kdo to hlásí","text":"jeho vlastní slova v první osobě, 1 až 2 věty: co viděl, slyšel, cítil nebo našel","items":["id položky"],"reliable":true}]}
 BITVA: ${sim.world.biome}, ${sim.size} na ${sim.size}
 ${story ? `PŘÍBĚH (bitva z něj přímo plyne; title a briefing na něj musí navázat, doctrine musí být "${sim.doctrine}"): ${JSON.stringify(story)}
-` : ''}ZÁMĚRY NEPŘÍTELE (doctrine): ${JSON.stringify(PLAN)}
+` : `DRUH: obyčejná samostatná bitva bez příběhu. V title, briefing ani reports nesmí být žádný vůdce nepřátel, pomsta, zrada, dřívější bitvy, vesnice k záchraně ani jména lidí nebo klanů. Briefing popisuje jen místo, počasí a to, že proti sobě stojí dva oddíly.
+`}ZÁMĚRY NEPŘÍTELE (doctrine): ${JSON.stringify(PLAN)}
 MÍSTA PRO LÉČKU (ambush): ${JSON.stringify(items.filter(i => i.id.startsWith('lecka:')).map(i => ({ id: i.bush, misto: i.truth.match(/„[^“]+“/)[0], poloha: i.clue.text })))}
 POLOŽKY (vše je pravda, jen "fama" je lež): ${JSON.stringify(items.filter(i => i.id !== 'plan').map(i => ({ id: i.id, pravda: i.truth })))}
 PRAVIDLA
 ${rc ? `- SITUACE: ${RECON[rc.kind]}. ${hasty ? 'Hlášení jsou v přítomném čase nebo o tom, co se stalo před malou chvílí. NESMÍ v nich být včerejšek, noc, vracející se zvěd ani to, že se k nim někdo připlížil. Mluví jen naši muži, kteří tu stojí s námi.' : 'Svědci patří k tomuhle místu a době.'}\n` : ''}${sim.units.some(u => u.team === 'enemy' && u.stun > 0) ? '- PŘEKVAPENÍ: nepřítel o nás ještě neví. Nikdo v hlášeních nesmí tvrdit, že na nás čeká, chystá se na nás nebo o nás mluví. Jeho záměr ukaž na tom, jak se chová, když si myslí, že je sám.\n' : ''}- ${face ? '3 až 4' : hasty ? '4 až 5' : '5 až 7'} hlášení, každé stojí na jedné až dvou položkách; dej jejich id do "items". O záměru nepřítele použij id "plan" a piš podle doctrine, kterou sis vybral.
 - Vyber-li ambush, musí na něj ukazovat právě jedno hlášení s položkou "lecka:<id>". Bez léčky (null) žádnou takovou položku nepoužij.
+- "text" je vždy přímá řeč toho, kdo mluví: první osoba, bez uvozovek okolo a bez jeho jména. Nikdy ne vyprávění o něm (špatně: „Kramář prý viděl…“, dobře: „Viděl jsem…“).
 - Nic neprozrazuj přímo. Hráč to musí domyslet ze stopy: zvuk, pach, chování zvířat, zapomenutý předmět, útržek hovoru. Polohu ale popiš přesně, vůči pojmenovanému místu ze seznamu, jeho název piš doslova.
 - Aspoň jedno hlášení ať nese detail, který se bude později hodit spojit s jiným (čas, barva, počet, kdo to řekl).
-${hasty ? '- Všechna hlášení jsou spolehlivá.' : `- Nejvýš jedno hlášení je nespolehlivé ("reliable":false, položka "fama:…"). Zní stejně věrohodně jako ostatní, prozradí ho jen jedna drobná zvláštnost v chování vypravěče nebo v příběhu, které si všimne jen pozorný hráč. Nikdy ho neoznač: v "who" ani v "text" nesmí být zrádce, lhář, špeh, podvodník, podezřelý ani nespolehlivý.`}
+${hasty ? '- Všechna hlášení jsou spolehlivá.' : `- Nejvýš jedno hlášení je nespolehlivé ("reliable":false, položka "fama:…"). Zní stejně věrohodně jako ostatní, prozradí ho jen jedna drobná zvláštnost v tom, co sám o sobě řekne, které si všimne jen pozorný hráč. Nikdy ho neoznač: v "who" ani v "text" nesmí být zrádce, lhář, špeh, podvodník, podezřelý ani nespolehlivý.`}
 - Žádná čísla souřadnic, žádná jména nepřátel (kromě položky "jmeno"), žádné zbraně jmenovitě.
 - Svědci ať jsou různí a mluví různě. ${hasty ? 'Vyber je JEN z těchto lidí' : 'Vyber je hlavně z těchto lidí'}: ${people.join(', ')}. Pořadí hlášení promíchej, nespolehlivé ani to o střelci nedávej vždy na stejné místo. Nepoužívej znovu tyto nápady z minulých bitev: ${JSON.stringify(recent.slice(-12))}`;
 }
-export function readScenario(json, sim, doctrine = null) {
+export function readScenario(json, sim, doctrine = null, story = !!doctrine) {
   if (doctrine) json = { ...json, doctrine };
   const items = Object.fromEntries(pool(sim).map(i => [i.id, i]));
   const ambush = json.ambush && items['lecka:' + json.ambush] ? json.ambush : null;
@@ -186,7 +198,8 @@ export function readScenario(json, sim, doctrine = null) {
   if (hasty) for (let i = reports.length - 1; i >= 0; i--) if (LATE.test(reports[i].text)) reports.splice(i, 1);
   for (let i = reports.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [reports[i], reports[j]] = [reports[j], reports[i]]; } // pokaždé mluví v jiném pořadí
   const least = rc?.kind === 'narychlo' ? 2 : hasty ? 3 : 4;
-  if (reports.length < least) throw new Error(`Málo použitelných hlášení (potřeba aspoň ${least} s platným "items"${hasty ? ' a bez zmínek o včerejšku, noci nebo zvědech, kteří se vrátili' : ''}).`);
+  if (!story) { for (let i = reports.length - 1; i >= 0; i--) if (TALE.test(reports[i].text)) reports.splice(i, 1); if (TALE.test(json.title ?? '')) json = { ...json, title: '' }; json = { ...json, briefing: (String(json.briefing ?? '').match(/[^.!?]+[.!?]*\s*/g) ?? []).filter(t => !TALE.test(t)).join('').trim() }; }
+  if (reports.length < least) throw new Error(`Málo použitelných hlášení (potřeba aspoň ${least} s platným "items"${hasty ? ' a bez zmínek o včerejšku, noci nebo zvědech, kteří se vrátili' : ''}${story ? '' : ' a bez vůdců, pomsty a jmen'}).`);
   if (!DOCTRINES[json.doctrine]) throw new Error(`Neznámá "doctrine": ${json.doctrine}`);
   const spied = reports.flatMap(q => q.items).filter(id => id.startsWith('lecka:'));
   if (ambush && !spied.includes('lecka:' + ambush)) throw new Error('Na léčku neukazuje žádné hlášení (položka "lecka:' + ambush + '").');
@@ -202,7 +215,7 @@ export function applyScenario(sim, sc) {
   setDoctrine(sim, sc.doctrine); // číhající do plánu ostatních nepatří
   const items = Object.fromEntries(pool(sim).map(i => [i.id, i])), hidden = sim.units.find(u => u.lurk);
   sim.title = sc.title; sim.briefing = sc.briefing;
-  sim.intel = sc.reports.map(q => `${q.who}: ${q.text}`);
+  sim.intel = sc.reports.map(q => speak(q.who, q.text));
   sim.startFacts = sc.reports.map((q, i) => {
     const its = q.items.map(id => items[id]).filter(Boolean).sort((a, b) => b.value - a.value), top = its[0];
     if (!top) return null;
