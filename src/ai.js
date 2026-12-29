@@ -9,7 +9,7 @@ export const PROVIDERS = {
   gemini: { name: 'Google Gemini', key: 'geminiKey', site: 'https://aistudio.google.com/apikey', info: 'Zdarma, dobře rozumí česky. Občas bývá přetížená.' },
   openrouter: { name: 'OpenRouter', key: 'routerKey', site: 'https://openrouter.ai/keys', info: 'Zdarma, bez karty. Jeden klíč k více AI různých firem, 50 dotazů denně.', base: 'https://openrouter.ai/api/v1', models: ['~z-ai/glm-latest:free', 'google/gemma-4-31b-it:free', 'openrouter/free'] },
   groq: { name: 'Groq', key: 'groqKey', site: 'https://console.groq.com/keys', info: 'Zdarma, bez karty, velmi rychlá. Používá otevřený model od tvůrců ChatGPT, zhruba jeden delší dotaz za minutu.', base: 'https://api.groq.com/openai/v1', models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'], extra: { reasoning_effort: 'low' } },
-  chatgpt: { name: 'ChatGPT (OpenAI)', key: 'gptKey', site: 'https://platform.openai.com/api-keys', info: 'Placené: předplatné ChatGPT se na hru nevztahuje, je potřeba dobít kredit.', base: 'https://api.openai.com/v1', models: ['gpt-6-luna'] },
+  chatgpt: { name: 'ChatGPT (OpenAI)', key: 'gptKey', site: 'https://platform.openai.com/api-keys', info: 'Placené: běžné předplatné ChatGPT nestačí, je potřeba dobít kredit (tarify Pro a Business ho část mají v ceně).', base: 'https://api.openai.com/v1', models: ['gpt-6-luna'] },
   openai: { name: 'Jiné API', key: 'oaKey', info: 'Cokoli, co mluví stejně jako OpenAI.' },
 };
 export const defaults = { provider: 'offline', geminiKey: '', model: 'gemini-flash-lite-latest', fallback: 'gemma-4-31b-it', middle: 'gemini-flash-latest', endpoint: '', baseUrl: '', oaModel: '', oaKey: '', routerKey: '', groqKey: '', gptKey: '' };
