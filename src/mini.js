@@ -110,7 +110,7 @@ const logic = {
       const who = shuffle(r, PEOPLE).slice(0, n), where = shuffle(r, ['u mostu', 'v keři', 'za zdí', 'na kopci', 'u brány', 'u brodu']).slice(0, m);
       const say = who.map((p, i) => { const a = Math.floor(r() * m), b = (a + 1 + Math.floor(r() * (m - 1))) % m, o = (i + 1 + Math.floor(r() * (n - 1))) % n, k = Math.floor(r() * (level < 2 ? 3 : 5));
         return [[`Nepřítel je ${where[a]}.`, x => x === a], [`Nepřítel není ${where[a]}.`, x => x !== a], [`Nepřítel je ${where[a]}, nebo ${where[b]}.`, x => x === a || x === b], [`${who[o].name} lže.`, (x, L) => L.includes(o)], [`${who[o].name} mluví pravdu.`, (x, L) => !L.includes(o)]][k]; });
-      if (new Set(say.map(s => s[0])).size < n) continue;
+      if (new Set(say.map(s => s[0].replace(/je (.+), nebo (.+)\./, (_, a, b) => [a, b].sort().join()))).size < n) continue; // žádné dva stejné výroky
       const sets = lies === 1 ? who.map((_, i) => [i]) : who.flatMap((_, i) => who.slice(i + 1).map((_, j) => [i, i + 1 + j]));
       const ok = where.flatMap((_, x) => sets.filter(L => say.every((s, i) => s[1](x, L) !== L.includes(i))).map(L => [x, L]));
       if (ok.length !== 1) continue;

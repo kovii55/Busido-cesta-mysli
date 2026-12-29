@@ -9561,7 +9561,7 @@ var logic = {
         const a = Math.floor(r() * m), b = (a + 1 + Math.floor(r() * (m - 1))) % m, o2 = (i + 1 + Math.floor(r() * (n - 1))) % n, k = Math.floor(r() * (level2 < 2 ? 3 : 5));
         return [[`Nepřítel je ${where[a]}.`, (x2) => x2 === a], [`Nepřítel není ${where[a]}.`, (x2) => x2 !== a], [`Nepřítel je ${where[a]}, nebo ${where[b]}.`, (x2) => x2 === a || x2 === b], [`${who2[o2].name} lže.`, (x2, L2) => L2.includes(o2)], [`${who2[o2].name} mluví pravdu.`, (x2, L2) => !L2.includes(o2)]][k];
       });
-      if (new Set(say.map((s) => s[0])).size < n) continue;
+      if (new Set(say.map((s) => s[0].replace(/je (.+), nebo (.+)\./, (_, a, b) => [a, b].sort().join()))).size < n) continue;
       const sets = lies === 1 ? who2.map((_, i) => [i]) : who2.flatMap((_, i) => who2.slice(i + 1).map((_2, j) => [i, i + 1 + j]));
       const ok = where.flatMap((_, x2) => sets.filter((L2) => say.every((s, i) => s[1](x2, L2) !== L2.includes(i))).map((L2) => [x2, L2]));
       if (ok.length !== 1) continue;
