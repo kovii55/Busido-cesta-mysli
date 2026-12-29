@@ -118,7 +118,7 @@ export function createMini({ root, back, badges, today }) {
     const K = S, pct = Math.round(K.scores.reduce((a, b) => a + b, 0) / K.scores.length * 100), s = mini.load(), r = mini.finishRound(s, K.kind, pct, today()); mini.save(s);
     const news = badges().filter(b => !K.had.includes(b)), again = K.kind; S = null; run++;
     page(`${mini.GAMES[K.kind].icon} ${mini.GAMES[K.kind].sub}`, `<p class="starsbig">${starText(r.stars)}</p><p class="big mid">${pct} %</p>${news.map(n => `<p class="news mid">🎉 Odznak ${esc(n)}</p>`).join('')}
-      <div class="stat"><p>🪙 <b>+${r.mon} mon</b> <span class="small">(máš ${s.mon})</span></p>${r.perk ? `<p>${mini.PERKS[r.perk].icon} <b>${mini.PERKS[r.perk].name}</b> <span class="small">${mini.PERKS[r.perk].info} V zásobě ${s.perks[r.perk]} z ${mini.MAX_PERK}.</span></p>` : ''}
+      <div class="stat"><p>🪙 <b>+${r.mon} mon</b> <span class="small">(máš ${s.mon})</span></p>${r.extra ? `<p class="small">Z toho ${r.extra} za dnešní první kolo na ${K.kind === 'mix' ? '★★' : '★★★'}.</p>` : ''}
       ${K.kind !== 'mix' ? `<p>${r.now > r.was ? `⬆ Postupuješ na úroveň <b>${r.now}</b>.` : r.now < r.was ? `⬇ Klesáš na úroveň <b>${r.now}</b>, ať to zase jde.` : `Úroveň <b>${r.now}</b>${r.now < mini.MAX_LEVEL ? ', na další je potřeba aspoň 80 %' : ', výš už to nejde'}.`}</p>` : ''}</div>
       ${r.full ? '' : `<p class="small">Plná odměna je za první ${mini.FULL} kola každé minihry denně, tohle bylo navíc.</p>`}<button class="seal" data-again>Ještě jedno kolo</button><button class="shout" data-back>Zpět na minihry</button>`);
     $('[data-again]').onclick = () => start(again); $('[data-back]').onclick = quit;
@@ -129,9 +129,7 @@ export function createMini({ root, back, badges, today }) {
     const s = mini.load(), now = s.day === today();
     return `<p class="small">Kolo trvá minutu až tři. Těžší je, čím vyšší máš úroveň.</p><p>🪙 <b>${s.mon} mon</b> <span class="small">Utratíš je v editoru Velitele za vzhled.</span></p>
       ${Object.entries(mini.GAMES).map(([k, g]) => `<button class="big-mode" data-mini="${k}"><span class="ico">${g.icon}</span><span><b>${g.name} · ${g.sub}</b><small>${g.info}</small><small>Úroveň ${mini.levelOf(s, k)}${s.best[k] ? ` · nejlíp ${s.best[k]} %` : ''}${now && s.done[k] ? ` · dnes ${s.done[k]}×` : ''}</small></span><em>▸</em></button>`).join('')}
-      <h3>Výhody do bitvy</h3><p class="small">Za kolo na ★★★ (ve zkoušce stačí ★★) dostaneš od každé minihry jednu výhodu denně. Použiješ ji před bitvou proti počítači, v souboji hráčů neplatí.</p>
-      ${Object.entries(mini.PERKS).map(([k, p]) => { const from = Object.values(mini.GAMES).find(g => g.perk === k); return `<div class="stat">${p.icon} <b>${p.name}</b> <span class="num">${s.perks[k]}×</span><p class="small">${p.info} Získáš ji v minihře ${from.name}.</p></div>`; }).join('')}
-      <p class="small">Mince: ★ 4, ★★ 8, ★★★ 12, na vyšší úrovni víc a ve zkoušce o polovinu víc. Plně platí první ${mini.FULL} kola každé minihry denně. Hodnost se získává jen v bitvách.</p>`;
+      <p class="small">Mince: ★ 4, ★★ 8, ★★★ 12, na vyšší úrovni víc a ve zkoušce o polovinu víc. Plně platí první ${mini.FULL} kola každé minihry denně. První kolo dne na ★★★ (ve zkoušce stačí ★★) přidá ještě ${mini.DAILY}. Do bitev minihry nezasahují a hodnost se získává jen tam.</p>`;
   }
   return { start, overview, get playing() { return !!S; }, stop() { run++; S = null; } };
 }

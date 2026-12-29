@@ -177,6 +177,20 @@ s nastavitelným odstupem 2–10 m).
 - Balvan už nestojí před schody tvrze.
 - Zkoušky: `test/mini.test.mjs`, rozšířené `ai`, `duel`, `story`.
 
+## Verze 3.2 – minihry bez výhod, přikrčení, nepřátelské formace, scénky a hlášení, mikrofon, účet, bezpečnost
+- Minihry: výhody do bitvy (`PERKS`) jsou zrušené. Mince kupují jen vzhled, první kolo dne na ★★★ přidá 10 mon.
+- Přikrčení (`posture`, `low`, `overhead` v sim.js; `STANCE`, `bend` ve figure.js): za krytem se postava nezmenší, ale jde do podřepu, plíží se pomaleji a část střel ji přeletí. Při míření a úderu vstane.
+- Nepřátelé: `formCorps`, `stepCorps`, `sim.corps` – chodí a bojují ve formacích, mají 100 životů jako naši.
+- Cíl dosažený v boji se počítá jako splněný (`passed`), kromě úkrytu, čekání a držení místa (`staysAt`).
+- Scénky: `where` a `state` u postav (na_hradbe, u_brany, stranou; svazany, raneny, kleci, sedi), hlídá je `standing` v direct.js a `PLACES`/`STATES` ve stageset.js.
+- Hlášení před příběhovou bitvou: `recon` u bitvy (zvědové, narychlo, cestou) a `reconFor` v memory.js.
+- Poslední bitvy: `recentBattles` – vynechaný den seznam vyprázdní.
+- Mikrofon: `voice.js`. Rozpoznávání řeči v prohlížeči, slovo se ukáže po 750 ms beze změny, jména a zbraně se srovnají podle bitvy, na konci text doladí AI.
+- Účet: `cloud.js` (přihlášení, ukládání s číslem verze, střet dvou postupů), `accountui.js` (Nastavení), `saves.js` (hlášení o uložení), `firebase.js` (údaje projektu, zatím `null` = účty vypnuté), `firestore.rules`, návod `UCTY.md`. Přihlášený nemá zálohu ani „Smazat celý postup“. Klíč k AI se do účtu nikdy neposílá.
+- Souboj: `createGuard` v duel.js hlídá tvar, velikost a počet zpráv, `sim.net.cheat` nemožné tahy. Podvod souboj ukončí a nepočítá se.
+- build.mjs přidává bezpečnostní pravidla stránky (CSP) a otisky cizích knihoven. Při změně verze Three.js nebo Firebase je nutné otisky přepočítat.
+- Zkoušky: nové `stage`, `voice`, `cloud`; rozšířené `ai`, `duel`, `story`, `mini`, `clash`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

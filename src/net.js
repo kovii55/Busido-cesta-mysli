@@ -4,6 +4,7 @@ const Peer = globalThis.BusidoPeer ?? RealPeer; // zkoušky si dosadí vlastní
 const PRE = 'busido-cesta-mysli-v1-', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => LETTERS[b % LETTERS.length]).join('');
 export const cleanCode = t => String(t).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+const OPTS = { config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], sdpSemantics: 'unified-plan' } }; // prostředníci z výchozího nastavení PeerJS už neběží
 const WHY = { network: 'Nejde se připojit k seznamovacímu serveru. Zkontroluj internet.', 'server-error': 'Seznamovací server teď neodpovídá. Zkus to za chvíli.', 'browser-incompatible': 'Tenhle prohlížeč přímé spojení neumí.', 'unavailable-id': 'Tenhle kód už někdo používá, založ párty znovu.', webrtc: 'Zařízení se nedokázala přímo spojit. Zkuste jinou síť.' };
 
 // mode: 'host' (založí párty), 'join' (připojí se kódem), 'random' (kdokoli, kdo zrovna čeká na stejnou velikost)
@@ -11,7 +12,7 @@ export function meet({ mode, code, size, say, ready, fail }) {
   let peer = null, over = false, timer = 0, tries = 0;
   const stop = () => { over = true; clearTimeout(timer); try { peer?.destroy(); } catch {} };
   const lose = t => { if (!over) { stop(); fail(t); } };
-  const fresh = id => { try { peer?.destroy(); } catch {} return peer = id ? new Peer(id) : new Peer(); };
+  const fresh = id => { try { peer?.destroy(); } catch {} return peer = id ? new Peer(id, OPTS) : new Peer(OPTS); };
   function won(conn, host) {
     if (over) return;
     over = true; clearTimeout(timer);

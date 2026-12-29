@@ -1,55 +1,46 @@
-// Minihry: úlohy (všechny se skládají samy a mají právě jedno řešení), úrovně, mince mon a výhody do bitvy.
+// Minihry: úlohy (všechny se skládají samy a mají právě jedno řešení), úrovně, mince mon. Do bitev minihry nijak nezasahují.
 import { WEAPONS } from './sim.js';
 import { BANK } from './quiz.js';
+import { saved } from './saves.js';
 
 const KEY = 'busido.minihry';
 export const GAMES = {
-  pamet: { icon: '🧠', name: 'Paměť', sub: 'Noční hlídka', info: 'Zapamatuj si, kdo kde stál a co hlásili zvědové.', perk: 'zved' },
-  logika: { icon: '♟️', name: 'Logika', sub: 'Porada před bitvou', info: 'Kdo z hlídky lže, kdo kde stojí a kde tě netrefí.', perk: 'rozkaz' },
-  znalosti: { icon: '📚', name: 'Znalosti', sub: 'U učence', info: 'Japonsko, zbraně a období Sengoku. Co nevíš, se ti vrátí.', perk: 'ucenec' },
+  pamet: { icon: '🧠', name: 'Paměť', sub: 'Noční hlídka', info: 'Zapamatuj si, kdo kde stál a co hlásili zvědové.' },
+  logika: { icon: '♟️', name: 'Logika', sub: 'Porada před bitvou', info: 'Kdo z hlídky lže, kdo kde stojí a kde tě netrefí.' },
+  znalosti: { icon: '📚', name: 'Znalosti', sub: 'U učence', info: 'Japonsko, zbraně a období Sengoku. Co nevíš, se ti vrátí.' },
   mix: { icon: '🔀', name: 'Zkouška mistra', sub: 'Od každého trochu', info: 'Šest úloh ze všech tří miniher za větší odměnu.' },
 };
-export const PERKS = {
-  zved: { icon: '🔍', name: 'Bystrý zvěd', info: 'Před bitvou prozradí, kde stojí jeden z nepřátel a jakou má zbraň.' },
-  rozkaz: { icon: '📣', name: 'Rozkaz navíc', info: 'V jedné bitvě můžeš o jednou víc zavelet celému týmu.' },
-  ucenec: { icon: '📜', name: 'Rada učence', info: 'Před bitvou prozradí, jaké zbraně nepřítel nese.' },
-};
-export const MAX_LEVEL = 10, MAX_PERK = 3, FULL = 3; // FULL = kolik kol denně má plnou odměnu
+export const MAX_LEVEL = 10, FULL = 3, DAILY = 10; // DAILY = mince navíc za první kolo na tři hvězdy v každém dni
+ // FULL = kolik kol denně má plnou odměnu
 
 // --- uložený postup ---
-const fresh = () => ({ v: 1, lvl: { pamet: 1, logika: 1, znalosti: 1 }, best: {}, rounds: {}, mon: 0, own: [], perks: { zved: 0, rozkaz: 0, ucenec: 0 }, day: '', done: {}, gave: {}, miss: [], seen: [] });
+const fresh = () => ({ v: 1, lvl: { pamet: 1, logika: 1, znalosti: 1 }, best: {}, rounds: {}, mon: 0, own: [], day: '', done: {}, gave: {}, miss: [], seen: [] });
 export function clean(s) { // i ze zálohy jen známé věci ve správném tvaru
   const f = fresh(), int = (v, a, b, d) => Number.isFinite(v) ? Math.max(a, Math.min(b, Math.round(v))) : d;
   if (!s || typeof s !== 'object') return f;
   for (const k in f.lvl) f.lvl[k] = int(s.lvl?.[k], 1, MAX_LEVEL, 1);
   for (const k in GAMES) { f.best[k] = int(s.best?.[k], 0, 100, 0); f.rounds[k] = int(s.rounds?.[k], 0, 1e6, 0); f.done[k] = int(s.done?.[k], 0, 1e6, 0); f.gave[k] = !!s.gave?.[k]; }
-  for (const k in PERKS) f.perks[k] = int(s.perks?.[k], 0, MAX_PERK, 0);
   f.mon = int(s.mon, 0, 1e6, 0); f.day = /^\d{4}-\d\d-\d\d$/.test(s.day) ? s.day : '';
   const ids = l => (Array.isArray(l) ? l : []).filter(x => typeof x === 'string' && x.length < 40);
   f.own = [...new Set(ids(s.own))].slice(0, 60); f.miss = ids(s.miss).slice(-40); f.seen = ids(s.seen).slice(-30);
   return f;
 }
 export function load() { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return fresh(); } }
-export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
+export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} saved(); }
 export const stars = pct => pct >= 95 ? 3 : pct >= 75 ? 2 : pct >= 50 ? 1 : 0;
 export const levelOf = (s, kind) => kind === 'mix' ? Math.round((s.lvl.pamet + s.lvl.logika + s.lvl.znalosti) / 3) : s.lvl[kind];
 
-// Konec kola: úroveň, mince a případně výhoda do bitvy
-export function finishRound(s, kind, pct, today, r = Math.random) {
+// Konec kola: úroveň a mince
+export function finishRound(s, kind, pct, today) {
   if (s.day !== today) { s.day = today; for (const k in GAMES) { s.done[k] = 0; s.gave[k] = false; } }
   const n = stars(pct), was = levelOf(s, kind), full = s.done[kind] < FULL;
-  const mon = Math.round([0, 4, 8, 12][n] * (1 + 0.15 * (was - 1)) * (kind === 'mix' ? 1.5 : 1) * (full ? 1 : 0.25));
+  const extra = !s.gave[kind] && n >= (kind === 'mix' ? 2 : 3) ? DAILY : 0; if (extra) s.gave[kind] = true;
+  const mon = extra + Math.round([0, 4, 8, 12][n] * (1 + 0.15 * (was - 1)) * (kind === 'mix' ? 1.5 : 1) * (full ? 1 : 0.25));
   s.done[kind]++; s.rounds[kind]++; s.mon += mon; s.best[kind] = Math.max(s.best[kind] ?? 0, Math.round(pct));
-  let perk = null;
-  if (!s.gave[kind] && n >= (kind === 'mix' ? 2 : 3)) {
-    const least = Object.keys(PERKS).map(k => [s.perks[k] + r() * 0.5, k]).sort((a, b) => a[0] - b[0])[0][1], k = GAMES[kind].perk ?? least;
-    if (s.perks[k] < MAX_PERK) { s.perks[k]++; perk = k; s.gave[kind] = true; }
-  }
   if (kind !== 'mix') s.lvl[kind] = Math.max(1, Math.min(MAX_LEVEL, was + (pct >= 80 ? 1 : pct < 40 ? -1 : 0)));
-  return { stars: n, mon, perk, full, was, now: levelOf(s, kind) };
+  return { stars: n, mon, extra, full, was, now: levelOf(s, kind) };
 }
 export function buy(key, price) { const s = load(); if (s.own.includes(key) || s.mon < price) return false; s.mon -= price; s.own.push(key); save(s); return true; }
-export function usePerk(k) { const s = load(); if (!s.perks[k]) return false; s.perks[k]--; save(s); return true; }
 
 // --- úlohy ---
 const pick = (r, l) => l[Math.floor(r() * l.length)];

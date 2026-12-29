@@ -1,5 +1,6 @@
 // Příběh bez AI: každá cesta dojde na konec, volby mají následky, stopy se v bitvě vyplní pravdou
 const mem = {}; globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+const { scout, pool, readScenario } = await import('../src/memory.js');
 const S = await import('../src/story.js'), M = await import('../src/memory.js'), P = await import('../src/profile.js');
 const { makeWorld } = await import('../src/terrain.js'), { makeSim, applyPlan, step } = await import('../src/sim.js'), { validatePlan } = await import('../src/plan.js');
 const { MOODS, ROLES, PROPS } = await import('../src/stageset.js'), { CAMPAIGN, ENDINGS } = await import('../src/campaign.js');
@@ -44,4 +45,22 @@ for (let seed = 1; seed <= 60; seed++) for (const size of [3, 5, 10]) {
 console.log(`připravení za krytem: ${near} z ${men}`);
 s.honor = 77; S.save(s); const z = P.exportData(); S.save(null); P.importData(z); if (S.load()?.honor !== 77) bad('zaloha');
 console.log('Konce', ends, 'okolnosti', twists, 'bitvy (výhra, prohra)', stats);
+// průzkum odpovídá situaci: narychlo a cestou žádné včerejšky, jen naši lidé, a při bitvě narychlo nikdo nečíhá
+{
+  const old = /včera|noci|vyhasl|vrátil|připlížil|našel v blátě|slyšel praskat/; let n = 0; const kinds = {};
+  for (let node = 0; node < 6; node++) for (let k = 0; k < 25; k++) for (const last of ['win', 'loss']) {
+    const s = S.fresh(); Object.assign(s, { node, last, flags: k % 2 ? ['mizuno', 'rin'] : [] }); s.scene = S.readScene(S.localScene(s), s);
+    for (const o of s.scene.decision.options) {
+      const q = structuredClone(s); S.decide(q, o); const sim = makeSim(makeWorld(q.battle.seed, { size: q.battle.size })); S.applyStory(sim, q); scout(sim); const kind = q.battle.recon; kinds[kind] = (kinds[kind] ?? 0) + 1; n++;
+      if (S.clean(JSON.parse(JSON.stringify(q)))?.battle.recon !== kind) bad('recon-ulozeni', kind);
+      if (kind === 'zvedove') { if (sim.intel.length < 3) bad('malo', sim.intel); continue; }
+      if (sim.intel.some(t => old.test(t))) bad('vcera', kind, sim.intel); if (sim.intel.length < 2 || sim.intel.length > 5) bad('pocet-hlaseni', kind, sim.intel.length);
+      if (sim.intel.some(t => !sim.recon.who.some(p => t.startsWith(p + ' ')))) bad('kdo', sim.intel); if (kind === 'narychlo' && sim.units.some(u => u.lurk)) bad('ciha');
+      // AI: včerejší hlášení se zahodí a cizí svědek se vymění
+      const id = pool(sim).filter(i => !/^(fama|lecka)/.test(i.id)).map(i => i.id), rep = (who, text, i) => ({ who, text, items: [id[i % id.length]], reliable: true }), sc = readScenario({ title: 'x', briefing: 'y', doctrine: sim.doctrine, ambush: null, reports: [rep('Rybář', 'Včera v noci jsem se vrátil od řeky a slyšel je.', 0), rep('Mnich', 'Vidím nad nimi kouř z doutnáku.', 1), rep('Hattori', 'Jeden z nich napadá na nohu, vidíš to?', 2), rep('Takeda', 'Přešlapují a mají zbraně v rukou.', 3)] }, sim);
+      if (sc.reports.length !== 3 || sc.reports.some(t => /Včera/.test(t.text) || t.who === 'Mnich')) bad('ai-prukum', sc.reports);
+    }
+  }
+  console.log('bitvy podle průzkumu', n, kinds);
+}
 console.log('Selhání:', fail);

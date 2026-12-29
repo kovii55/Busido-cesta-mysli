@@ -4,33 +4,63 @@ import { WEAPONS, setWeapon, remoteHit, remoteShot } from './sim.js';
 const two = v => Math.round(v * 100) / 100, num = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0;
 const team = (sim, t) => sim.units.filter(u => u.team === t);
 
+// --- obrana proti upravené hře soupeře ---
+// Hlídač zpráv: jen známé druhy, rozumná velikost a rozumné tempo. 'cut' = spojení ukončit.
+const KINDS = ['hi', 'start', 'bye', 'ready', 's', 'tep', 'again'];
+export function createGuard() {
+  let tokens = 120, last = null, bad = 0;
+  return function check(m, now = Date.now()) {
+    tokens = Math.min(120, tokens + (last === null ? 0 : (now - last) / 1000 * 40)); last = now; // běžně chodí asi 14 zpráv za sekundu
+    if (--tokens < 0) return 'cut';
+    const ok = m && typeof m === 'object' && !Array.isArray(m) && KINDS.includes(m.k) && Object.keys(m).length <= 8
+      && (m.u === undefined || (Array.isArray(m.u) && m.u.length <= 10 && m.u.every(q => Array.isArray(q) && q.length <= 8)))
+      && (m.e === undefined || (Array.isArray(m.e) && m.e.length <= 200 && m.e.every(q => Array.isArray(q) && q.length <= 5)))
+      && (m.w === undefined || (Array.isArray(m.w) && m.w.length <= 10)) && (m.v === undefined || (typeof m.v === 'string' && m.v.length < 12));
+    if (ok) return 'ok';
+    return ++bad > 5 ? 'cut' : 'drop';
+  };
+}
+// Nemožné údaje v boji (rány přes půl mapy, příliš rychlé, teleport, nesmrtelnost) se neuznají a sčítají; po víc takových souboj skončí.
+const LIMIT = 12;
+function foul(sim, n, why) { const N = sim.net; N.fouls = (N.fouls ?? 0) + n; N.why = why; if (N.fouls >= LIMIT) N.cheat = true; }
+
 export const weaponsOf = sim => team(sim, 'ally').map(u => u.weapon);
 export function takeWeapons(sim, list) {
   team(sim, 'enemy').forEach((u, i) => { if (Array.isArray(list) && Object.hasOwn(WEAPONS, list[i])) setWeapon(sim, u.id, list[i]); });
 }
 export function pack(sim) {
-  const e = sim.net.out.splice(0);
+  const e = sim.net.out.splice(0), owed = sim.net.owed ??= {};
+  for (const q of e) if (q[0] === 'h') (owed[q[2]] ??= { n: 0, t: sim.t }).n++; // rány, které soupeř ještě nepotvrdil úbytkem životů
   return { k: 's', t: two(sim.t), e, u: team(sim, 'ally').map(u => [two(-u.x), two(-u.z), two(u.face + Math.PI), Math.round(u.hp), u.crouch ? 1 : 0, two(Math.min(9, sim.t - u.atk)), two(u.aim), two(u.cooldown)]) };
 }
 export function unpack(sim, m) {
-  const foes = team(sim, 'enemy'), ours = team(sim, 'ally');
+  const foes = team(sim, 'enemy'), ours = team(sim, 'ally'), N = sim.net, owed = N.owed ??= {}, t = num(m.t, 0, 1e5), gap = Math.max(0, t - (N.t ?? t)); N.t = Math.max(N.t ?? 0, t);
   if (Array.isArray(m.u)) foes.forEach((f, i) => {
     const q = m.u[i]; if (!Array.isArray(q)) return;
-    f.to = { x: num(q[0], -20, 20), z: num(q[1], -20, 20) }; f.face = num(q[2], -99, 99); f.crouch = !!q[4];
+    const to = { x: num(q[0], -20, 20), z: num(q[1], -20, 20) };
+    if (f.to && Math.hypot(to.x - f.to.x, to.z - f.to.z) > 3.5 + gap * 8) foul(sim, 2, 'skok');
+    f.to = to; f.face = num(q[2], -99, 99); f.crouch = !!q[4];
     f.atk = sim.t - num(q[5], 0, 9); f.aim = num(q[6], 0, 2); f.cooldown = num(q[7], 0, 30);
     const hp = Math.min(f.hp, num(q[3], 0, 200)); // životy jen ubývají
     if (hp < f.hp) {
       const by = sim.byId[sim.net.last[f.id]], dmg = f.hp - hp;
-      f.hp = hp; f.hitT = sim.t;
+      f.hp = hp; f.hitT = sim.t; delete owed[i];
       if (by) { sim.log.push({ t: sim.t, text: `${by.name} zasáhl: ${f.name} (−${dmg})${hp ? '' : ', padl'}` }); sim.events.push({ type: 'hit', t: sim.t, seg: sim.seg, src: by.id, tgt: f.id, srcName: by.name, tgtName: 'nepřítel', weapon: by.weapon, dmg, dead: !hp }); }
     }
   });
+  for (const i in owed) { if (foes[i]?.hp <= 0) delete owed[i]; else if (owed[i].n >= 6 && t - owed[i].t > 4) { foul(sim, 6, 'nezranitelný'); delete owed[i]; } }
   if (sim.over === 'loss' && foes.every(f => f.hp <= 0)) sim.draw = true; // padli oba naráz
   if (Array.isArray(m.e)) for (const e of m.e.slice(0, 60)) {
     if (!Array.isArray(e)) continue;
-    const src = foes[e[1]], tgt = ours[e[2]];
+    const src = Number.isInteger(e[1]) ? foes[e[1]] : null, tgt = Number.isInteger(e[2]) ? ours[e[2]] : null;
     if (!src) continue;
-    if (e[0] === 'h' && tgt && tgt.hp > 0) remoteHit(sim, src, tgt, !!e[3]);
+    if (e[0] === 'h' && tgt && tgt.hp > 0) {
+      const w = WEAPONS[src.weapon], at = src.to ?? src, far = Math.hypot(at.x - tgt.x, at.z - tgt.z), hits = N.hits ??= {}, credit = hits[src.id] ??= { n: 2.5, t };
+      credit.n = Math.min(2.5, credit.n + (t - credit.t) / w.cd); credit.t = t; // víc ran, než zbraň stihne, se nepočítá (rezerva na zpoždění)
+      if (far > w.range * 1.15 + 3.5) { foul(sim, 1, 'dosah'); continue; }
+      if (credit.n < 1) { foul(sim, 1, 'tempo'); continue; }
+      credit.n--; remoteHit(sim, src, tgt, !!e[3]);
+    }
     if (e[0] === 's') remoteShot(sim, src, tgt ?? { x: num(e[3], -20, 20), z: num(e[4], -20, 20) }, !tgt);
   }
 }

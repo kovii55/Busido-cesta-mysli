@@ -152,15 +152,35 @@ export function makeFigure(look, { ink = false } = {}) {
   const torso = new THREE.Mesh(shell, vc());
   if (ink) torso.add(new THREE.LineSegments(new THREE.EdgesGeometry(torso.geometry, 40), new THREE.LineBasicMaterial({ color: 0x1c130d, transparent: true, opacity: 0.6 })));
   const pants = look.civil ? '#3a2f28' : A;
-  const leg = x => { const g = new THREE.Group(); g.position.set(x, 0.62, 0); g.add(new THREE.Mesh(merge([[box(0.17, 0.62, 0.19), dark, 0, -0.31], [box(0.185, 0.24, 0.205), pants, 0, -0.42], [box(0.18, 0.07, 0.27), '#3a2a1e', 0, -0.6, 0.04]]), vc())); return g; };
+  const leg = x => { // stehno otočné v kyčli, holeň v koleni
+    const g = new THREE.Group(), shin = new THREE.Group(); g.position.set(x, HIP, 0); shin.position.y = -HIP / 2;
+    g.add(new THREE.Mesh(merge([[box(0.17, 0.33, 0.19), dark, 0, -0.155]]), vc()), shin);
+    shin.add(new THREE.Mesh(merge([[box(0.17, 0.31, 0.19), dark, 0, -0.155], [box(0.185, 0.25, 0.205), pants, 0, -0.105], [box(0.18, 0.07, 0.27), '#3a2a1e', 0, -0.29, 0.04]]), vc())); g.userData.shin = shin; return g;
+  };
   const armOf = x => { // ruka otočná v rameni, dlaň na konci
     const arm = new THREE.Group(), hand = new THREE.Group(); arm.position.set(x, 1.3, 0); hand.position.y = -0.56;
     arm.add(new THREE.Mesh(merge([[cyl(0.085, 0.07, 0.52, 6), A, 0, -0.27], [cyl(0.082, 0.082, 0.04, 6), L, 0, -0.42], [ball(0.075, 6), skin, 0, -0.56]]), vc()), hand);
     return { arm, hand };
   };
   const legs = [leg(-0.14), leg(0.14)], arms = [armOf(-0.38), armOf(0.38)]; // [pravá, levá]
-  body.add(torso, ...legs, ...arms.map(a => a.arm));
+  const upper = new THREE.Group(); upper.add(torso, ...arms.map(a => a.arm)); // trup s rukama se umí předklonit v pase
+  body.add(upper, ...legs);
   body.traverse(o => { if (o.isMesh) o.castShadow = true; });
   root.add(body);
-  return { root, body, arms, legs, torso };
+  return { root, body, upper, arms, legs, torso };
+}
+
+const HIP = 0.62;
+// Polohy nohou: [klesnutí boků, stehno a holeň pravé, stehno a holeň levé, předklon trupu]
+export const STANCE = {
+  podrep: [0.38, 0.74, 0.78, -1.82, 1.82, 0.42], // přikrčený: jedno koleno u země, druhá noha před tělem
+  kleci: [0.3, 0.06, 1.46, 0.06, 1.46, 0.08], sedi: [0.5, -1.42, 2.95, -1.42, 2.95, 0.04],
+  svazany: [0.5, -1.42, 2.95, -1.42, 2.95, 0.2], raneny: [0.53, -1.5, 0.3, -1.25, 0.95, 0.28],
+};
+// k = 0 stojí, 1 = plně v poloze; step = výkyv nohou při chůzi v podřepu
+export function bend(v, stance, k, step = 0) {
+  const [drop, a, b, c, d, lean] = STANCE[stance] ?? STANCE.podrep, [r, l] = v.legs, q = lean * k;
+  v.upper.rotation.x = q; v.upper.position.set(0, HIP * (1 - Math.cos(q)), -HIP * Math.sin(q));
+  for (const [leg, t, s, dir] of [[r, a, b, 1], [l, c, d, -1]]) { leg.rotation.x = leg.rotation.x * (1 - k) + (t + step * dir * 0.35) * k; leg.userData.shin.rotation.x = s * k; }
+  return drop * k;
 }

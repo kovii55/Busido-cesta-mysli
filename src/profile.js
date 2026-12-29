@@ -1,9 +1,10 @@
 import { clean } from './story.js';
 import * as mini from './mini.js';
+import { saved } from './saves.js';
 // Uložený postup hráče: vzhled Velitele, výsledky bitev, hodnost, odznaky, grafy a záloha. API klíč sem nepatří.
 const K = { look: 'busido.velitel', battles: 'busido.bitvy', reset: 'busido.zlepseni.od', mode: 'busido.rezim', old: 'busido.pamet', ideas: 'busido.napady', story: 'busido.pribeh' };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (k !== K.ideas && k !== K.mode) saved(); };
 export const dayOf = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 
 // --- výsledky ---
@@ -17,6 +18,14 @@ export function saveBattle(b) {
   const l = battles(), r = rank(l), honor = Math.max(0, r.points + honorFor(b, r.points));
   l.push({ d: dayOf(), ...b, honor, gain: honor - r.points, best: Math.max(r.best, at(honor)) });
   write(K.battles, l.slice(-1000)); return l;
+}
+// Seznam „Poslední bitvy“: jen nepřerušená řada dnů až po dnešek nebo včerejšek. Vynechaný den ho vyprázdní, hodnost, grafy a odznaky zůstávají.
+export function recentBattles(l = battles(), today = dayOf()) {
+  const before = d => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() - 1); return dayOf(t); };
+  let d = l.at(-1)?.d, i = l.length;
+  if (d !== today && d !== before(today)) return [];
+  while (i > 0 && (l[i - 1].d === d || (l[i - 1].d === before(d) && (d = before(d))))) i--;
+  return l.slice(i);
 }
 export const CATS = [['memory', 'Paměť'], ['logic', 'Logika']];
 const mean = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
@@ -123,7 +132,15 @@ export const saveMode = m => write(K.mode, m);
 export const recentIdeas = () => read(K.ideas, []);
 export const saveIdeas = l => write(K.ideas, [...recentIdeas(), ...l].slice(-24));
 
+// Začít úplně od začátku: smaže všechen postup, klíče k AI nechá být
+export function resetAll() { for (const k of [...Object.values(K), 'busido.minihry']) try { localStorage.removeItem(k); } catch {} saved(); }
+export const isFresh = () => !battles().length && !read(K.look, null) && !read(K.story, null) && !Object.values(mini.load().rounds).some(Boolean);
+
 // --- záloha ---
+// Pro účet: stejný obsah jako záloha, jen bez času vytvoření, aby šly dva postupy porovnat
+export const packed = () => { const j = JSON.parse(exportData()); delete j.vytvoreno; return JSON.stringify(j); };
+export function unpack(text) { const j = JSON.parse(text); if (!Array.isArray(j?.bitvy)) throw new Error('Postup v účtu je poškozený.'); const mode = lastMode(); resetAll(); importData(text); saveMode(mode); }
+export function brief(text) { try { const j = JSON.parse(text), l = j.bitvy, r = rank(l); return `${r.name}, ${r.points} bodů cti, bitev ${l.length}${l.length ? `, naposledy ${+l.at(-1).d.slice(8)}. ${+l.at(-1).d.slice(5, 7)}.` : ''}${j.minihry?.mon ? `, ${j.minihry.mon} mon` : ''}`; } catch { return 'poškozený postup'; } }
 export const exportData = () => JSON.stringify({ hra: 'BUŠIDÓ: Cesta mysli', verze: 1, vytvoreno: new Date().toISOString(), velitel: read(K.look, null), bitvy: battles(), zlepseniOd: read(K.reset, 0), rezim: lastMode(), pribeh: read(K.story, null), minihry: mini.load() }, null, 1);
 export function importData(text) {
   let j;

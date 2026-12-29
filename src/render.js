@@ -6,7 +6,7 @@ import { WEAPONS, seenByTeam, markNo, anon, formationIn, awayIn } from './sim.js
 import { oval, inOval, squadColor } from './formations.js';
 import { createStage } from './stage.js';
 import { NAMES, COLORS } from './plan.js';
-import { makeFigure, weaponMesh, starMesh } from './figure.js';
+import { makeFigure, weaponMesh, starMesh, bend } from './figure.js';
 
 const col = c => new THREE.Color(c);
 const mat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
@@ -296,7 +296,7 @@ export function createView(canvas, labelLayer) {
       const v = views[u.id], far = Math.hypot(u.x - v.x, u.z - v.z) > 3;
       v.x += (u.x - v.x) * (far ? 1 : glide); v.z += (u.z - v.z) * (far ? 1 : glide); v.face += angle(u.face - v.face) * (far ? 1 : glide);
     }
-    const who = sim.byId[cam.who], me = { x: views[who.id].x, z: views[who.id].z, crouch: who.crouch };
+    const who = sim.byId[cam.who], me = { x: views[who.id].x, z: views[who.id].z, low: who.low ?? 0 };
     const first = cam.mode === 'follow' && cam.dist < 0.6, map = cam.mode === 'plan';
     if (!act) scene.fog.near = map ? 250 : cam.mode === 'top' ? 60 : 26; if (!act) scene.fog.far = map ? 400 : cam.mode === 'top' ? 130 : 78;
     adapt(dt);
@@ -311,7 +311,7 @@ export function createView(canvas, labelLayer) {
       camera.position.set(sway, Math.max(base + 1.65, scenery.visual(sway, LOBBY_Z - near) + 0.6), LOBBY_Z - near);
       camera.lookAt(0, base + (cam.mode === 'editor' ? 1.2 : 1.25), LOBBY_Z);
     } else if (cam.mode === 'follow') {
-      const eye = h(me.x, me.z) + (me.crouch ? 1.05 : 1.65);
+      const eye = h(me.x, me.z) + 1.65 - me.low * 0.5;
       const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
       if (first) {
         camera.position.set(me.x, eye, me.z);
@@ -360,12 +360,12 @@ export function createView(canvas, labelLayer) {
         const i = Object.keys(LOBBY).indexOf(u.id), spot = LOBBY[u.id];
         v.root.visible = i === 0 || (i > 0 && cam.mode === 'lobby');
         if (!v.root.visible) { labels[u.id].style.display = 'none'; continue; }
-        v.root.scale.setScalar(1); v.body.scale.y = 1; v.body.rotation.x = 0;
+        v.root.scale.setScalar(1); v.body.rotation.x = 0;
         v.root.position.set(spot[0], h(spot[0], LOBBY_Z + spot[1]), LOBBY_Z + spot[1]);
         v.root.rotation.y = Math.PI + (i ? -spot[0] * 0.12 : cam.turn);
         v.weapon.visible = true; if (v.cone) v.cone.visible = false;
         v.body.position.y = Math.sin(performance.now() / 900 + i * 2) * 0.012;
-        pose(sim, { ...u, weapon: type, atk: -9, aim: 0, lockId: null, status: '', hp: 100 }, v, false);
+        pose(sim, { ...u, weapon: type, atk: -9, aim: 0, lockId: null, status: '', hp: 100 }, v, false); bend(v, 'podrep', 0);
         labels[u.id].style.display = 'none';
         continue;
       }
@@ -374,14 +374,17 @@ export function createView(canvas, labelLayer) {
       v.root.scale.setScalar(map ? 1.8 : 1);
       const y = h(v.x, v.z);
       v.root.position.set(v.x, y, v.z); v.root.rotation.y = v.face;
-      v.body.scale.y = u.crouch ? 0.68 : 1;
       v.root.rotation.z = 0; v.body.rotation.x = u.hp <= 0 ? -Math.PI / 2 : 0; v.body.position.y = u.hp <= 0 ? 0.25 : 0;
       v.walk = Math.hypot(u.x - v.px, u.z - v.pz) > 0.004 ? 0.15 : v.walk - dt;
       v.px = u.x; v.pz = u.z;
       pose(sim, u, v, v.walk > 0 && u.hp > 0);
+      { // přikrčení je plynulá poloha, postava zůstává stejně velká
+        const k = u.hp > 0 ? u.low ?? 0 : 0, e = k * k * (3 - 2 * k);
+        v.body.position.y -= bend(v, 'podrep', e, v.walk > 0 ? Math.sin(sim.t * 7) : 0);
+      }
       v.torso.material.emissive.set(sim.t - u.hitT < 0.25 && sim.t > 0 ? '#aa3020' : '#000000');
       const el = labels[u.id];
-      v3.set(v.x, y + (map ? 3.6 : 2.3), v.z).project(camera);
+      v3.set(v.x, y + (map ? 3.6 : 2.3 - (u.low ?? 0) * 0.42), v.z).project(camera);
       const show = u.hp > 0 && v3.z < 1 && Math.abs(v3.x) < 1.15 && Math.abs(v3.y) < 1.15 && !(first && u === who) &&
         (map ? visible : !enemy || (cam.mode === 'top' && visible && !briefing));
       el.style.display = show ? '' : 'none';

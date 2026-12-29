@@ -5,6 +5,9 @@ import * as story from './story.js';
 import * as mini from './mini.js';
 import { createMini } from './miniui.js';
 import { newCode, cleanCode } from './net.js';
+import { createCloud } from './cloud.js';
+import { createAccount } from './accountui.js';
+import { FIREBASE } from './firebase.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const MODES = {
@@ -21,7 +24,15 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
   let screen = null, size = store.lastMode(), tab = 'helmet', sure = false, note = '', buying = '';
   const earned = () => Object.entries(store.BADGES).filter(([k]) => store.hasBadge(k)).map(([, b]) => `${b[0]} ${b[1]}`);
   const games = createMini({ root, back: () => api.show('mini'), badges: earned, today: () => store.dayOf() });
+  // Účet: postup se nahrává sám, v menu se po změně jen překreslí
+  let was = '';
+  const cloud = createCloud({ config: FIREBASE, store: { data: store.packed, load: store.unpack, fresh: store.isFresh, reset: store.resetAll, brief: store.brief }, idle: () => api.open, changed: st => {
+    account.draw(); const now = [st.user?.email, !!st.choice, store.packed()].join('|'); if (now === was) return; was = now;
+    if (!api.open) return; view.setLook(store.lookOf(store.profile())); if (['home', 'stats', 'data'].includes(screen)) draw();
+  } });
+  const account = createAccount({ cloud, redraw: () => api.open && draw() });
   const api = {
+    cloud,
     get open() { return screen !== null; },
     get live() { return ['home', 'modes', 'editor'].includes(screen); }, // jen tady je za menu vidět 3D
     area() { const t = root.querySelector('.mtop'), b = root.querySelector('.mbot'); return { top: t?.getBoundingClientRect().bottom ?? 0, bottom: b?.getBoundingClientRect().top ?? innerHeight }; },
@@ -76,7 +87,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
       return `<div class="mtop"><button class="fullbtn" data-full title="Celá obrazovka">⛶</button><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
           <div class="who"><b>${esc(p.name || NAMES.velitel)}</b><span>${r.name} · ${r.points}</span></div>
           <div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${store.todayLine()}</p></div>
-        <div class="mbot">${tale()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small>${vs}</small></span><em>změnit ▸</em></button>
+        <div class="mbot">${cloud.state.choice ? '<button class="mode tale" data-go="data"><span class="ico">⚠️</span><span><b>Vyber postup</b><small>V účtu a v zařízení je jiný</small></span><em>▸</em></button>' : ''}${tale()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small>${vs}</small></span><em>změnit ▸</em></button>
           <button class="seal play" data-play>HRÁT</button>
           <div class="grid"><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
     },
@@ -87,7 +98,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
         <button class="big-mode" data-go="mini"><span class="ico">🧩</span><span><b>Minihry</b><small>Krátký trénink paměti, logiky a znalostí s odměnami.</small></span></button></div>`;
     },
     stats() {
-      const l = store.battles(), r = store.rank(l);
+      const l = store.battles(), r = store.rank(l), recent = store.recentBattles(l);
       const line = v => { // vývoj průměru, 0–100 %
         if (v.length < 2) return '<p class="small">Křivka se ukáže po druhé bitvě.</p>';
         const x = i => 26 + i / (v.length - 1) * 262, y = q => 74 - q * 0.64;
@@ -108,7 +119,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
         <h3>Postup</h3><p class="small">Dnešní průměr násobený součtem průměrů z předchozích dnů, dokud řada není přerušená.</p>${store.CATS.map(prog).join('')}
         <h3>Minihry</h3><div class="stat">${Object.entries(mini.GAMES).map(([k, g]) => { const m = mini.load(); return `<p>${g.icon} <b>${g.name}</b> <span class="small">úroveň ${mini.levelOf(m, k)}, ${m.rounds[k] ? `nejlíp ${m.best[k]} %, odehraných kol ${m.rounds[k]}` : 'zatím nehráno'}</span></p>`; }).join('')}</div>
         <h3>Odznaky</h3><div class="badges">${Object.entries(store.BADGES).map(([k, [i, n, t]]) => `<div class="${store.hasBadge(k, l) ? '' : 'off'}"><span>${i}</span><b>${n}</b><small>${t}</small></div>`).join('')}</div>
-        <h3>Poslední bitvy</h3>${l.length ? `<table>${l.slice(-12).reverse().map(b => `<tr><td>${+b.d.slice(8)}. ${+b.d.slice(5, 7)}.</td><td>${b.story ? '📜 ' : ''}${b.size} na ${b.size}</td><td>${b.win === null ? '' : b.win ? 'výhra' : 'prohra'}</td><td>P ${pct(b.memory)}</td><td>L ${pct(b.logic)}</td><td>${b.top ? '−50 %' : ''}</td></tr>`).join('')}</table>` : '<p class="small">Zatím žádná.</p>'}</div>`;
+        <h3>Poslední bitvy</h3>${recent.length ? `<table>${recent.slice(-12).reverse().map(b => `<tr><td>${+b.d.slice(8)}. ${+b.d.slice(5, 7)}.</td><td>${b.story ? '📜 ' : ''}${b.size} na ${b.size}</td><td>${b.win === null ? '' : b.win ? 'výhra' : 'prohra'}</td><td>P ${pct(b.memory)}</td><td>L ${pct(b.logic)}</td><td>${b.top ? '−50 %' : ''}</td></tr>`).join('')}</table>` : '<p class="small">Zatím žádná. Seznam se vyprázdní, když den vynecháš.</p>'}</div>`;
     },
     editor() {
       const p = store.profile(), l = store.battles(), part = store.PARTS[tab];
@@ -124,8 +135,10 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     data() {
       return `<div class="page">${back('Nastavení')}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
         <h3>Celá obrazovka</h3><p class="small">Tlačítko ⛶ schová řádek prohlížeče. Natrvalo: v Chromu otevři nabídku ⋮ a dej „Přidat na plochu“ (Instalovat). Hra se pak spouští z plochy jako aplikace.</p>
-        <h3>Záloha postupu</h3><p class="small">Výsledky, odznaky, příběh a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
-        <button class="shout" data-export>⬇ Uložit zálohu (JSON)</button><button class="shout" data-import>⬆ Nahrát zálohu</button><input type="file" id="file" accept=".json,application/json" hidden><p class="small" id="dataNote">${esc(note)}</p></div>`;
+        <h3>Účet</h3><div id="ucet"></div>
+        ${cloud.signed ? '' : `<h3>Záloha postupu</h3><p class="small">Výsledky, odznaky, příběh a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
+        <button class="shout" data-export>⬇ Uložit zálohu (JSON)</button><button class="shout" data-import>⬆ Nahrát zálohu</button><input type="file" id="file" accept=".json,application/json" hidden><p class="small" id="dataNote">${esc(note)}</p>
+        <h3>Začít od nuly</h3><p class="small">Smaže výsledky, hodnost, odznaky, příběh, minihry i vzhled Velitele. Nastavení AI zůstane.</p><button class="shout" data-wipe>${sure ? 'Opravdu smazat všechno? Nejde to vrátit' : 'Smazat celý postup'}</button>`}</div>`;
     },
   };
 
@@ -135,7 +148,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     const box = root.querySelector('.opts, .page, .sheet'); if (box && root.dataset.last === screen) box.scrollTop = old;
     root.dataset.last = screen;
     const on = (q, fn) => root.querySelectorAll(q).forEach(b => b.onclick = () => fn(b));
-    on('[data-go]', b => { note = ''; api.show(b.dataset.go); });
+    on('[data-go]', b => { note = ''; account.leave(); api.show(b.dataset.go); });
     on('[data-mini]', b => games.start(b.dataset.mini));
     on('[data-play]', () => start(size)); on('[data-story]', startStory);
     on('[data-restart]', () => { if (!sure) { sure = true; return draw(); } sure = false; story.save(null); draw(); });
@@ -149,6 +162,8 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     });
     on('[data-tab]', b => { buying = ''; view.setLook(store.lookOf(store.profile())); tab = b.dataset.tab; view.cam.turn = ['back', 'mon', 'monColor'].includes(tab) ? Math.PI + 0.35 : 0.35; draw(); });
     on('[data-opt]', b => { buying = ''; const p = store.profile(); p[tab] = b.dataset.opt; store.saveProfile(p); view.cam.weapon = p.weapon; view.setLook(store.lookOf(p)); draw(); });
+    const acc = root.querySelector('#ucet'); if (acc) account.attach(acc);
+    on('[data-wipe]', () => { if (!sure) { sure = true; return draw(); } sure = false; if (cloud.signed) return; store.resetAll(); note = 'Postup je smazaný, začínáš od nuly.'; view.setLook(store.lookOf(store.profile())); draw(); });
     on('[data-ai]', showSettings); on('[data-full]', full);
     on('[data-dsize]', b => { size = +b.dataset.dsize; draw(); });
     on('[data-even]', b => { even = !!b.dataset.even; draw(); });

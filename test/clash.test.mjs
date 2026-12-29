@@ -9,7 +9,7 @@ for (const shape of ['wedge', 'column', 'line']) for (const mode of ['útok', 'c
   let first = 0, all = 0, helped = 0, back = 0, wide = 0, n = 0;
   for (let seed = 1; seed <= N; seed++) {
     // jeden nepřítel nablízko, který jde na formaci zepředu nebo ze strany; ostatní jsou daleko
-    const w = makeWorld(seed), s = makeSim(w), d = P.newDraft(), foe = s.units.find(u => u.team === 'enemy'); if (w.forts.length) continue;
+    const w = makeWorld(seed), s = makeSim(w); s.corps = []; const d = P.newDraft(), foe = s.units.find(u => u.team === 'enemy'); if (w.forts.length) continue;
     ALLIES.forEach((id, i) => s.byId[id].weapon = ['katana', 'naginata', 'wakizasi'][i]); foe.weapon = 'katana'; foe.hp = foe.hp0 = 190; foe.lurk = false;
     P.selectAll(s, d); P.action(s, d, shape); P.tap(s, d, { point: { x: 0, z: 9 } }); applyPlan(s, validatePlan(P.buildPlan(d), w));
     const hold = u => { u.x = -19 + s.units.indexOf(u); u.z = -19; u.cooldown = 1e9; u.lurk = false; };

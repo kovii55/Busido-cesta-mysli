@@ -1,10 +1,10 @@
 // Bitva dvou hráčů bez sítě: dvě simulace si vyměňují zprávy se zpožděním
 import { makeWorld, isSolid } from '../src/terrain.js';
 import { makeSim, step, applyPlan } from '../src/sim.js';
-import { pack, unpack, weaponsOf, takeWeapons } from '../src/duel.js';
+import { pack, unpack, weaponsOf, takeWeapons, createGuard } from '../src/duel.js';
 import { validatePlan, ALLIES } from '../src/plan.js';
 import { findPath } from '../src/nav.js';
-let forts = 0, differ = 0, all = 0;
+let fouls = 0, forts = 0, differ = 0, all = 0;
 const fail = {}, bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] < 3) console.log(k, ...x); }, end = {};
 for (let seed = 1; seed <= +(process.env.N ?? 30); seed++) for (const size of [3, 5, 10]) for (const even of [true, false]) {
   const w = { a: makeWorld(seed, { size, duel: 'a', even }), b: makeWorld(seed, { size, duel: 'b', even }) };
@@ -31,8 +31,23 @@ for (let seed = 1; seed <= +(process.env.N ?? 30); seed++) for (const size of [3
     while (box[k][0]?.[0] <= i) unpack(s[k], JSON.parse(box[k].shift()[1]));
   }
   for (const k of ['a', 'b']) { box[k].push([0, JSON.stringify(pack(s[k === 'a' ? 'b' : 'a']))]); for (const m of box[k]) unpack(s[k], JSON.parse(m[1])); }
+  for (const k of ['a', 'b']) { fouls += s[k].net.fouls ?? 0; if (s[k].net.cheat) bad('falesny-poplach', seed, size, s[k].net.why, s[k].net.fouls); }
   const r = `${s.a.over}/${s.b.over}`; end[r] = (end[r] ?? 0) + 1;
   if (!['win/loss', 'loss/win', 'null/null'].includes(r) && !(r === 'loss/loss' && s.a.draw && s.b.draw)) bad('vysledek', seed, size, r);
   if (r === 'null/null') console.log('nedobojováno', seed, size, s.a.t.toFixed(0), s.a.units.map(u => u.id + Math.round(u.hp) + ' ' + u.status).join('; ').slice(0, 300));
 }
-console.log(end, `různorodé mapy: ${differ} z ${all} má jiný počet úkrytů, tvrzí ${forts}`, 'Selhání:', fail);
+// upravená hra soupeře: rány přes mapu, příliš rychlé, teleport, nezranitelnost a zahlcení zprávami
+for (const kind of ['dosah', 'tempo', 'skok', 'nezranitelny', 'nesmysl']) {
+  const s = makeSim(makeWorld(3, { size: 3, duel: 'a' })), foes = s.units.filter(u => u.team === 'enemy'), ours = s.units.filter(u => u.team === 'ally'), hp = ours.map(u => u.hp);
+  for (let i = 0; i < 200; i++) {
+    step(s); const near = kind === 'tempo', u = foes.map((f, k) => [near ? ours[k].x + 1 : kind === 'skok' ? (i % 2 ? 15 : -15) : f.x, near ? ours[k].z - 0.5 : f.z, 0, 100, 0, 9, 0, 0]);
+    if (kind === 'nezranitelny') s.net.out.push(['h', 0, 1, 0]);
+    pack(s);
+    try { unpack(s, { k: 's', t: s.t, u, e: kind === 'nesmysl' ? [['h', 'constructor', '__proto__', 1], ['s', -1, 5, NaN, {}], ['h', 1e9, 0], null] : ['dosah', 'tempo'].includes(kind) ? [['h', 0, 0, 0], ['h', 1, 1, 0]] : [] }); } catch (e) { bad('spadlo', kind, e.message); }
+  }
+  if (kind !== 'nesmysl' && !s.net.cheat) bad('neodhaleno', kind, s.net.fouls); if (kind !== 'tempo' && ours.some((u, i) => u.hp !== hp[i])) bad('uznana-rana', kind);
+}
+{ let g = createGuard(), n = 0, now = 0; for (let i = 0; i < 3000; i++) if (g({ k: 's', t: 1, u: [], e: [], s: 1 }, now += 70) !== 'ok') n++; if (n) bad('hlidac-brzdi', n); // běžné tempo projde
+  let cut = 0; for (let i = 0; i < 400; i++) if (g({ k: 'tep' }, now += 1) === 'cut') cut++; if (!cut) bad('zahlceni');
+  g = createGuard(); for (const m of [null, 5, 'x', [], {}, { k: 'eval' }, { k: 's', u: Array(5000).fill([]) }, { k: 's', u: [Array(99).fill(0)] }]) if (g(m, 0) === 'ok') bad('pusti', m); }
+console.log(end, `podezření v poctivých hrách ${fouls}`, `různorodé mapy: ${differ} z ${all} má jiný počet úkrytů, tvrzí ${forts}`, 'Selhání:', fail);

@@ -24,14 +24,16 @@ for (let g = 0; g < 1500; g++) for (const kind of Object.keys(M.GAMES)) {
   }
 }
 for (const t of ['mista', 'zmena', 'hlaseni', 'poradi', 'lhar', 'kryt', 'kviz']) if (!count[t]) bad('chybi', t);
-// odměny: plná třikrát denně, výhoda jednou denně, nejvýš tři v zásobě
+// odměny: plná třikrát denně, denní bonus jednou, žádné výhody do bitvy
 const s = M.load(), a = [1, 2, 3, 4].map(() => M.finishRound(s, 'pamet', 100, '2026-12-29'));
-if (a[0].mon !== 12 || a[0].perk !== 'zved' || a[1].perk || a[3].full || a[3].mon >= a[2].mon / 2 || s.lvl.pamet !== 5) bad('odmeny', a, s);
-for (let d = 1; d < 9; d++) M.finishRound(s, 'pamet', 100, '2027-01-0' + d); if (s.perks.zved !== 3 || s.lvl.pamet !== 10) bad('strop', s);
+if (a[0].mon !== 22 || a[0].extra !== 10 || a[1].extra || a[3].full || a[3].mon >= a[2].mon / 2 || s.lvl.pamet !== 5) bad('odmeny', a, s);
+for (let d = 1; d < 9; d++) M.finishRound(s, 'pamet', 100, '2027-01-0' + d); if (s.lvl.pamet !== 10) bad('strop', s);
+if (M.PERKS || M.usePerk || 'perks' in M.clean({ perks: { zved: 3 } })) bad('vyhody-zustaly');
 M.finishRound(s, 'logika', 10, '2027-01-09'); if (s.lvl.logika !== 1) bad('dno');
 s.mon = 100; M.save(s); if (M.buy('armor.x', 120) || !M.buy('armor.x', 60) || M.buy('armor.x', 10) || M.load().mon !== 40) bad('obchod', M.load());
-if (!M.usePerk('zved') || M.load().perks.zved !== 2 || M.usePerk('rozkaz')) bad('vyhoda');
 const t0 = { type: 'kviz', id: 'jumi' }; M.learned(s, t0, false); if (!s.miss.includes('jumi')) bad('uceni'); M.learned(s, t0, true); if (s.miss.includes('jumi')) bad('uceni2');
 const z = P.exportData(); localStorage.removeItem('busido.minihry'); P.importData(z); if (M.load().mon !== 40 || !M.load().own.includes('armor.x')) bad('zaloha', M.load());
-for (const x of [null, 5, { lvl: { pamet: 99 }, mon: 'x', perks: { zved: 50 }, own: [1, 'a', 'a'] }]) { const c = M.clean(x); if (c.lvl.pamet > 10 || c.perks.zved > 3 || c.own.length > 1) bad('ciste', c); }
+for (const x of [null, 5, { lvl: { pamet: 99 }, mon: 'x', own: [1, 'a', 'a'] }]) { const c = M.clean(x); if (c.lvl.pamet > 10 || c.own.length > 1) bad('ciste', c); }
+const L = d => d.map(x => ({ d: x })), R = d => P.recentBattles(L(d), '2026-12-29').length;
+if (R(['2026-12-20', '2026-12-27', '2026-12-28', '2026-12-28']) !== 3 || R(['2026-12-27']) || R(['2026-12-26', '2026-12-28', '2026-12-29']) !== 2 || R([])) bad('posledni-bitvy');
 console.log(count, 'Selhání:', fail);

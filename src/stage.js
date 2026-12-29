@@ -1,6 +1,6 @@
 // Scénka příběhu ve 3D: hraje režii z direct.js – kulisy, počasí, herce, gesta a záběry.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { makeFigure, weaponMesh } from './figure.js';
+import { makeFigure, weaponMesh, merge, vc, bend, STANCE } from './figure.js';
 import { makePiece } from './pieces.js';
 import { MOODS, ROLES, BACK } from './stageset.js';
 
@@ -8,17 +8,18 @@ export const Z0 = 16.4; // jeviště stojí na volném místě vpředu, stejně 
 export const CLUE_AT = [[0.95, -1.55], [-0.25, -1.95], [-1.45, -1.5]];
 const wx = x => -x, wz = y => Z0 - 1.5 + y; // jeviště z pohledu diváka → svět
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), hash = i => { const s = Math.sin(i * 127.1) * 43758.5; return s - Math.floor(s); };
-const DOWN = ['kleci', 'sedi'];
+const DOWN = ['kleci', 'sedi', 'svazany', 'raneny'], WALL_TOP = 1.94 * 1.1;
 
 export function createStage({ scene, pose }) {
   let group = null, actors = {}, flames = [], lights = [], smokes = [], rain = null, h = () => 0, t = 0, shot = null, eye = null, aim = null, clues = [], cut = true, dir = null, beat = -1, shake = 0;
   const live = () => Object.values(actors).filter(a => Math.abs(a.x) < 6.6 && !a.extra);
 
   function person(id, look, at, more = {}) {
-    const f = makeFigure({ crest: 'none', back: 'none', ...look }, { ink: true }), w = weaponMesh(look.weapon);
+    const f = makeFigure({ crest: 'none', back: 'none', ...look }, { ink: true }), w = weaponMesh(more.state === 'svazany' ? 'none' : look.weapon);
+    if (more.state === 'svazany') { look = { ...look, weapon: undefined }; f.upper.add(new THREE.Mesh(merge([0.92, 1.0, 1.1].map((y, i) => [new THREE.TorusGeometry(0.345 - i * 0.018, 0.018, 5, 20), '#cbb27c', 0, y, 0, Math.PI / 2, 0, 0, 1.1]).concat([[new THREE.TorusGeometry(0.1, 0.02, 5, 12), '#cbb27c', 0, 0.86, -0.36]])), vc())); }
     group.add(f.root); f.arms[0].hand.add(w);
     const x = wx(at[0]), z = wz(at[1]), from = more.enter;
-    actors[id] = { ...f, id, weapon: w, kind: look.weapon ?? 'none', x: from === 'vlevo' ? wx(-7.5) : from === 'vpravo' ? wx(7.5) : x, z: from === 'pozadu' ? wz(8.8) : z, gx: x, gz: z, pace: 1.9, wait: 0, face: Math.PI, low: 0, act: null, posture: 'stoji', seed: hash(x * 3 + z) * 6, ...more };
+    actors[id] = { ...f, id, weapon: w, kind: look.weapon ?? 'none', x: from === 'vlevo' ? wx(-7.5) : from === 'vpravo' ? wx(7.5) : x, z: from === 'pozadu' ? wz(8.8) : z, gx: x, gz: z, pace: 1.9, wait: 0, face: Math.PI, low: DOWN.includes(more.pose) ? 1 : 0, lift: more.where === 'na_hradbe' ? WALL_TOP : 0, act: null, posture: 'stoji', seed: hash(x * 3 + z) * 6, ...more };
     actors[id].posture = more.pose ?? 'stoji'; delete actors[id].pose;
   }
   // počasí: body v kvádru kolem jeviště
@@ -52,7 +53,7 @@ export function createStage({ scene, pose }) {
       for (const [i, p] of spots.slice(0, 2).entries()) { const l = new THREE.PointLight('#ff9d4a', 1, i ? 16 : 13, 1.6); l.position.copy(p); l.userData.k = i ? 1.3 : 1; group.add(l); lights.push(l); }
       const HERO = { velitel: { ...hero, weapon: 'katana' }, takeda: { helmet: 'kasa', armor: '#7d2429', lace: '#f08a7a', mon: 'kruh', monColor: '#f08a7a', weapon: 'jari' }, hattori: { helmet: 'kabuto', armor: '#7d2429', lace: '#8fc7b5', mon: 'kruh', monColor: '#8fc7b5', weapon: 'katana' } };
       const looks = { ...HERO, ...Object.fromEntries(spec.npcs.map(n => [n.id, { ...(ROLES[n.role] ?? ROLES.rolnik), ...(n.armor ? { armor: n.armor } : {}), ...(n.lace ? { lace: n.lace } : {}), ...(n.helmet ? { helmet: n.helmet } : {}) }])) };
-      for (const [id, a] of Object.entries(dir.actors)) if (looks[id]) person(id, looks[id], a.at, { enter: a.enter, pose: a.pose, stare: a.face, npc: !HERO[id] });
+      for (const [id, a] of Object.entries(dir.actors)) if (looks[id]) person(id, looks[id], a.at, { enter: a.enter, pose: a.pose, stare: a.face, npc: !HERO[id], where: a.where, state: a.state });
       let n = 0;
       for (const c of dir.crowd) for (let i = 0; i < c.count && n < 6; i++, n++) person('dav' + n, ROLES[c.role], [c.at[0] + (i - (c.count - 1) / 2) * 0.95, c.at[1] + (i % 2) * 0.5], { pose: c.pose, extra: true, npc: true });
       clues = (spec.clues ?? []).map((c, i) => {
@@ -94,17 +95,21 @@ export function createStage({ scene, pose }) {
         if (!walking) { // dívá se na mluvčího (nebo na to, na co ukazuje), tvář napůl ke kameře
           const o = act?.at && s < 2.6 ? spotOf(act.at) : talker && talker !== a ? talker : a.stare === 'kamera' ? null : actors[a.stare] ?? (a.npc ? actors.velitel : Object.values(actors).find(q => q.npc && !q.extra) ?? actors.velitel);
           const to = o && o !== a ? Math.atan2(o.x - a.x, o.z - a.z) : Math.PI;
-          a.want = a.posture === 'kleci' && a.home ? Math.PI : Math.PI + angle(to - Math.PI) * (act?.kind === 'ukaz' && s < 2.6 ? 0.5 : 0.66);
+          a.want = a.posture === 'kleci' && a.home ? Math.PI : Math.PI + angle(to - Math.PI) * (act?.kind === 'ukaz' && s < 2.6 ? 0.5 : (shot.type === 'detail' || shot.type === 'podhled') && actors[shot.on] === a ? 0.4 : 0.66); // v detailu je mluvčímu vidět do tváře
         }
         a.face += angle((a.want ?? Math.PI) - a.face) * (1 - Math.exp(-7 * dt));
-        a.root.position.set(a.x, h(a.x, a.z), a.z); a.root.rotation.set(0, a.face, 0);
+        a.root.position.set(a.x, h(a.x, a.z) + a.lift, a.z); a.root.rotation.set(0, a.face, 0);
         pose({ t: t + a.seed }, { weapon: a.kind, atk: -9, aim: 0, status: '', hp: 100 }, a, walking);
         // klek a sed: tělo dolů, nohy dozadu
         a.low += ((DOWN.includes(a.posture) && !walking ? 1 : 0) - a.low) * Math.min(1, dt * 6);
         const B = a.body, [r, l] = a.arms;
-        B.position.y = (walking ? Math.abs(Math.sin(t * 11)) * 0.025 : Math.sin(t * 1.4 + a.seed) * 0.008) - a.low * 0.44;
-        if (a.low > 0.02) { a.legs.forEach((q, i) => { q.rotation.x = a.low * 1.45; q.rotation.z = (i ? 1 : -1) * a.low * 0.12; }); if (a.posture === 'kleci') B.rotation.x += a.low * 0.12; }
-        if (a.talk !== null && a.talk !== undefined && !walking && !(act && s >= 0 && s < 2)) { const q = t - a.talk; l.arm.rotation.x = -0.55 - Math.sin(q * 3.1) * 0.28; l.arm.rotation.z = 0.25 + Math.sin(q * 2.1) * 0.15; B.rotation.z = Math.sin(q * 1.7) * 0.02; }
+        if (STANCE[a.posture]) a.stance = a.posture;
+        B.position.y = (walking ? Math.abs(Math.sin(t * 11)) * 0.025 : Math.sin(t * 1.4 + a.seed) * 0.008) - bend(a, a.stance ?? 'kleci', a.low);
+        if (a.posture === 'svazany') { r.arm.rotation.set(0.62, 0, 0.42); l.arm.rotation.set(0.62, 0, -0.42); } // ruce svázané za zády
+        if (a.posture === 'raneny') l.arm.rotation.set(-0.95, 0, -0.75);
+        if (!walking && !a.lift && talker?.lift && a.low < 0.1) a.upper.rotation.x -= 0.12; // vzhlíží k hradbě
+        if (a.lift && a.low < 0.1) a.upper.rotation.x += 0.1;
+        if (a.talk !== null && a.talk !== undefined && !walking && a.posture !== 'svazany' && !(act && s >= 0 && s < 2)) { const q = t - a.talk; l.arm.rotation.x = -0.55 - Math.sin(q * 3.1) * 0.28; l.arm.rotation.z = 0.25 + Math.sin(q * 2.1) * 0.15; B.rotation.z = Math.sin(q * 1.7) * 0.02; }
         if (act && s >= 0) {
           const k = n => Math.sin(Math.min(1, s / n) * Math.PI), hold = n => Math.min(1, s * 4) * (s > n ? Math.max(0, 1 - (s - n) * 3) : 1); // hold: rychle nahoru, výdrž, zpět
           const mixArm = (arm, x, z, w) => { arm.rotation.x += (x - arm.rotation.x) * w; arm.rotation.z += (z - arm.rotation.z) * w; };
@@ -142,7 +147,7 @@ export function createStage({ scene, pose }) {
       shake = Math.max(0, shake - dt);
     },
     camera(cam, dt, ground, height) {
-      const S = shot ?? { type: 'celek' }, tall = cam.aspect < 0.8, wide = tall ? 1.18 : 1, age = t - (S.t ?? 0), on = actors[S.on], other = actors[S.with], y = a => h(a.x, a.z) - a.low * 0.42;
+      const S = shot ?? { type: 'celek' }, tall = cam.aspect < 0.8, wide = tall ? 1.18 : 1, age = t - (S.t ?? 0), on = actors[S.on], other = actors[S.with], y = a => h(a.x, a.z) + a.lift - a.low * 0.42;
       const crew = live(), xs = crew.map(a => a.gx), cx = crew.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0, span = crew.length ? Math.max(...xs) - Math.min(...xs) : 4, base = h(0, Z0);
       const near = crew.length ? Math.min(...crew.map(a => a.gz)) : Z0, dist = Math.max(5.2, Math.min(tall ? 8.2 : 7.4, (span / 2 + 0.7) / Math.tan(cam.fov * Math.PI / 360) / Math.max(cam.aspect, 0.5)));
       let e, l;
@@ -150,10 +155,10 @@ export function createStage({ scene, pose }) {
       if (S.type === 'stopa') { const q = h(S.x, S.z); e = [S.x - 1.1, q + 1.25, S.z - 2.3 * wide]; l = [S.x, q + 0.45, S.z + 0.3]; }
       else if (S.type === 'jizda') { const k = Math.sin(Math.min(1, age / 9) * Math.PI - Math.PI / 2); e = [cx + k * Math.max(1.6, span * 0.45), base + 1.9 + age * 0.03, near - dist * 0.86]; l = [cx + k * Math.max(0.5, span * 0.28), base + 1.15, near + 2.2]; }
       else if (S.type === 'pohled' && S.at) { const p = { x: wx(S.at[0]), z: wz(S.at[1]) }; e = [p.x * 0.45, base + 2, near - 1.6 + Math.min(1.2, age * 0.12)]; l = [p.x, h(p.x, p.z) + 1.3, p.z]; }
-      else if (S.type === 'detail' && on) { const s = on.x < 0 ? 1 : -1; e = [on.x + s * 0.62, y(on) + 1.62, on.z - 2.15 * wide + Math.min(0.35, age * 0.05)]; l = [on.x + s * 0.06, y(on) + 1.27, on.z]; }
+      else if (on && (S.type === 'detail' || (S.type === 'pres_rameno' && on.low > 0.5))) { /* klečícího by záda druhého zakryla */ const s = on.x < 0 ? 1 : -1; e = [on.x + s * 0.62, y(on) + 1.62, on.z - 2.15 * wide + Math.min(0.35, age * 0.05)]; l = [on.x + s * 0.06, y(on) + 1.27, on.z]; }
       else if (S.type === 'podhled' && on) { const s = on.x < 0 ? 1 : -1; e = [on.x + s * 0.95, y(on) + 0.45, on.z - 2.35 * wide]; l = [on.x, y(on) + 1.35, on.z]; }
       else if (S.type === 'nadhled' && on) { e = [on.x + 1.4, y(on) + 5.4, on.z - 4.4 * wide]; l = [on.x, y(on) + 0.7, on.z + 0.3]; }
-      else if (S.type === 'pres_rameno' && on && other) { // za zády jednoho na druhého; když by kamera byla za kulisami, vezme je z boku
+      else if (on && other && (S.type === 'pres_rameno' || (S.type === 'dvojice' && (Math.abs(on.z - other.z) > 2.6 || on.lift !== other.lift)))) { // za zády jednoho na druhého; když by kamera byla za kulisami, vezme je z boku
         const dx = on.x - other.x, dz = on.z - other.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, side = uz > -0.2 ? (ux > 0 ? 1 : -1) : 1;
         e = [other.x - ux * 1.9 * wide + uz * 0.95 * side, y(other) + 1.9, other.z - Math.max(uz, 0.35) * 1.9 * wide - 1.15]; l = [on.x, y(on) + 1.28, on.z];
       }
