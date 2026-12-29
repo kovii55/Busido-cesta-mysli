@@ -1,6 +1,6 @@
 // Rozkazy ťukáním do mapy: sestaví stejný plán jako parser nebo AI, jen přesně a bez psaní.
 import { findPath } from './nav.js';
-import { seenByTeam, markNo, anon, formationIn, awayIn, spacingFrom, GAP_MIN, suspectsLeft, suspectLimit, WEAPONS, WAITS } from './sim.js';
+import { seenByTeam, markNo, anon, formationIn, awayIn, spacingFrom, GAP_MIN, suspectsLeft, suspectLimit, WEAPONS, WAITS, SHOT, blockedBy, terrainBlocked } from './sim.js';
 import { ALLIES, NAMES } from './plan.js';
 import { SHAPES, SQUADS, oval } from './formations.js';
 
@@ -441,10 +441,11 @@ export function tap(sim, d, hit) {
   }
   if (d.spot) { // nahlásit nepřítele v porostu, nebo tam vystřelit
     if (hit.feature?.type !== 'bush') { d.msg = 'Ťukni na keř, vysokou trávu nebo bambus.'; return; }
-    const id = hit.feature.id, shoot = d.spot === 'shoot'; d.spot = null;
+    const id = hit.feature.id, shoot = d.spot === 'shoot', aim = shoot && reach(sim, d); d.spot = null;
     if (!shoot) return mark(sim, d, id);
     const all = d.sel; d.sel = all.filter(q => WEAPONS[sim.byId[q].weapon].ranged);
-    give(sim, d, [{ type: 'fire_at', feature: id }], `výstřel do: ${hit.feature.name}`, true); d.sel = all; return;
+    give(sim, d, [{ type: 'fire_at', feature: id }], `výstřel do: ${hit.feature.name}`, true); d.sel = all;
+    const warn = shotWarnings(sim, aim.guns, hit.feature); if (warn.length) d.msg = `⚠ ${warn.join('. ')}. Nechceš-li to, dej ↶ Zpět.`; return;
   }
   if (hit.unit) return toggle(sim, d, hit.unit); // každé ťuknutí na člověka ho k označeným přidá (nebo odznačí)
   if (hit.formation && !d.sel.length && !d.cmd) { // do kolečka = celá formace, jen když není nikdo označený
@@ -476,7 +477,7 @@ export function action(sim, d, name) {
   if (name === 'spot') { d.spot = d.spot === 'mark' ? null : 'mark'; d.msg = d.spot ? 'Ťukni na porost, ve kterém je podle tebe nepřítel.' : ''; return; }
   if (name === 'shoot') {
     if (!d.sel.some(id => WEAPONS[sim.byId[id].weapon].ranged)) { d.msg = 'Nejdřív označ bojovníka se střelnou zbraní.'; return; }
-    d.spot = d.spot === 'shoot' ? null : 'shoot'; d.msg = d.spot ? 'Ťukni na porost, do kterého má vystřelit.' : ''; return;
+    d.spot = d.spot === 'shoot' ? null : 'shoot'; d.msg = ''; return;
   }
   if (name === 'follow') {
     if (!d.sel.length) { d.msg = 'Nejdřív označ, kdo má jít. Potom vybereš, za kým.'; return; }
@@ -656,6 +657,30 @@ export function describe(sim, d, k = d.squad) {
   });
 }
 
+// Dostřel označených střelců při „Vystřelit do porostu“: kruh leží kolem místa, odkud budou střílet (konec jejich naplánované cesty)
+export const shooters = (sim, d) => d.sel.filter(id => WEAPONS[sim.byId[id].weapon].ranged);
+const shotHint = (sim, d) => {
+  const guns = shooters(sim, d), flat = [...new Set(guns.map(id => sim.byId[id].weapon).filter(k => !WEAPONS[k].arc))].map(k => WEAPONS[k].name);
+  return guns.length ? `Kruh = dostřel: ${guns.map(id => `${NAMES[id]} ${Math.round(WEAPONS[sim.byId[id].weapon].range * SHOT)} m`).join(', ')}. Ťukni na porost: zelený je v dostřelu${guns.length > 1 ? ', žlutý jen pro někoho' : ''}, k oranžovému by museli dojít.${flat.length ? ` ${flat.join(' a ')} nestřílí přes objekty (balvan, zeď, kopec).` : ''}` : 'Označ bojovníka se střelnou zbraní.';
+};
+export function reach(sim, d) {
+  if (d.spot !== 'shoot') return null;
+  const all = routes(sim, d, false), guns = shooters(sim, d).map(id => {
+    const f = formationOf(sim, d, squadOf(sim, d, id)), head = f?.order.includes(id) && !d.units[id] ? f.order[0] : id, r = all.find(q => q.id === (d.units[head] ? head : id)), p = d.units[head] ? r.pts.at(-1) : sim.byId[id], w = WEAPONS[sim.byId[id].weapon];
+    return { id, x: p.x, z: p.z, r: w.range * SHOT, arc: !!w.arc, moved: !!d.units[head] };
+  });
+  const goals = sim.world.features.filter(f => f.type === 'bush').map(f => ({ id: f.id, x: f.x, z: f.z, radius: f.radius, ok: guns.filter(g => Math.hypot(g.x - f.x, g.z - f.z) <= g.r).length, all: guns.length }));
+  return { guns, goals };
+}
+// Kdo na vybraný porost nedostřelí nebo mu něco stojí v cestě
+function shotWarnings(sim, list, f) {
+  return list.map(g => {
+    const far = Math.hypot(g.x - f.x, g.z - f.z) - g.r, rock = blockedBy(sim, g, f, g.arc), hill = !g.arc && terrainBlocked(sim, g, f), name = `${NAMES[g.id]} (${WEAPONS[sim.byId[g.id].weapon].name})`;
+    const stop = rock ? `v cestě stojí ${rock.feature.name}` : hill ? 'v cestě je kopec nebo zeď' : '';
+    return far > 0.5 ? `${name} tam nedostřelí a popojde asi o ${Math.ceil(far)} m dopředu${stop ? `, navíc ${stop}` : ''}` : stop ? `${name}: ${stop}, popojde, dokud neuvidí` : '';
+  }).filter(Boolean);
+}
+
 // Trasy pro vykreslení: skutečná cesta po mapě přes všechny naplánované body
 export function routes(sim, d, briefing) {
   return everyone(sim).map(id => {
@@ -699,7 +724,7 @@ export function cardHtml(sim, d, first) {
   // hlavní možnosti jsou vidět pořád, otevřený díl se ukáže jako okno pod nimi
   const menu = (hint, main, parts) => {
     const list = parts.filter(p => p && p[2]), now = list.find(p => p[0] === panel);
-    return `<p class="small hint">${d.msg || hint}</p><div class="chips">${main}${list.map(([k, t]) => b('open:' + k, `${k === now?.[0] ? '▾' : '▸'} ${t}`, k === now?.[0])).join('')}</div>${now ? `<div class="drawer">${now[2]}</div>` : ''}`;
+    return `<p class="small hint">${d.msg || (d.spot === 'shoot' ? shotHint(sim, d) : hint)}</p><div class="chips">${main}${list.map(([k, t]) => b('open:' + k, `${k === now?.[0] ? '▾' : '▸'} ${t}`, k === now?.[0])).join('')}</div>${now ? `<div class="drawer">${now[2]}</div>` : ''}`;
   };
   const row = (...l) => `<div class="chips">${l.join('')}</div>`, steps = list => list.length ? `<ul class="small">${list.map(t => `<li>${t}</li>`).join('')}</ul>` : '';
   const waits = ['any_fires', 'enemy_fires', 'ally_fires', 'enemy_near', 'enemy_fires_or_near'].map((e, i) => b('wait:' + e, ['na výstřel', 'na výstřel nepřítele', 'na výstřel spolubojovníka', 'dokud nebude nepřítel skoro na dosah', 'na výstřel nepřítele nebo dokud nebude skoro na dosah'][i])).join('');

@@ -2,7 +2,7 @@
 import { makeWorld } from '../src/terrain.js';
 import { makeSim, applyPlan, step, WEAPONS } from '../src/sim.js';
 import { validatePlan } from '../src/plan.js';
-import { extractAndRepairJson as fix, callTacticalAI, buildPrompt, defaults } from '../src/ai.js';
+import { extractAndRepairJson as fix, callTacticalAI, buildPrompt, defaults, runners, setPatience, cancelAI, saveSettings } from '../src/ai.js';
 
 const ids = ['velitel', 'hattori', 'takeda'], fail = {};
 const bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] < 3 && x.length) console.log(k, ...x); };
@@ -33,12 +33,35 @@ script = [[429, { error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota exceede
 if (r.model !== 'gemma-4-31b-it' || calls.at(-1).body.generationConfig.responseMimeType || !r.errors[0].includes('429') || !r.errors[0].includes('Quota exceeded')) bad('zaloha', r);
 script = [good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemma-4-31b-it' || !r.errors[0].includes('odpočívá')) bad('odpocinek', r);
 const now = Date.now; Date.now = () => now() + 60000; // odpočinek vypršel
-script = [[503, 'busy'], good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemini-flash-lite-latest' || r.errors.length !== 1) bad('opakovani');
+script = [[503, 'busy'], good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemma-4-31b-it' || r.errors.length !== 1) bad('opakovani', r); saveSettings({});
+script = [[503, 'busy'], [503, 'busy'], good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemini-flash-lite-latest' || r.errors.length !== 2) bad('druhe-kolo', r); saveSettings({});
 script = [good('nevím'), good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemini-flash-lite-latest' || !JSON.stringify(calls.at(-1).body).includes('Oprav pouze')) bad('oprava');
 script = [good('nevím'), good('pořád nic'), good(plan)]; r = await callTacticalAI(s, 'x'); if (r.model !== 'gemma-4-31b-it') bad('spatny-json');
 script = [good('{"units":{}}'), good('{"units":{}}'), good(plan)]; r = await callTacticalAI(s, 'x', j => { if (!Object.keys(j.units).length) throw new Error('prázdný'); }); if (r.model !== 'gemma-4-31b-it') bad('prazdny-plan');
 script = [[400, { error: { message: 'A' } }], [404, { error: { message: 'B' } }]];
 try { await callTacticalAI(s, 'x'); bad('chyby'); } catch (e) { if (!/400[\s\S]*A[\s\S]*404[\s\S]*B/.test(e.message)) bad('chyby', e.message); }
+
+// víc AI najednou: pořadí, klíč jen ke své službě, přepnutí při přetížení i při pomalé odpovědi
+{
+  saveSettings({});
+  const m = { ...s, middle: 'gemini-flash-latest', routerKey: 'R', groqKey: 'G' }, chat = t => [200, { choices: [{ message: { content: t } }] }];
+  if (runners(m)[0].id !== 'gemini' || runners(m)[1].id !== 'openrouter' || runners(m)[2].id !== 'groq') bad('poradi', runners(m));
+  if (runners({ ...defaults, provider: 'gemini', groqKey: 'G' })[0].id !== 'groq' || runners({ ...defaults, groqKey: 'G' }).length) bad('bez-hlavni');
+  const log = [], real = globalThis.fetch; let plan2;
+  globalThis.fetch = (url, o) => new Promise((ok, no) => { const host = new URL(url).host, [wait, res] = plan2[host] ?? [0, [503, 'x']]; log.push({ host, auth: o.headers.Authorization, url, body: JSON.parse(o.body) }); const t = setTimeout(() => ok({ ok: res[0] < 400, status: res[0], statusText: '', text: async () => typeof res[1] === 'string' ? res[1] : JSON.stringify(res[1]) }), wait); o.signal.addEventListener('abort', () => { clearTimeout(t); log.push({ aborted: host }); no(new Error('aborted')); }); });
+  const G = 'generativelanguage.googleapis.com', O = 'openrouter.ai', Q = 'api.groq.com';
+  plan2 = { [G]: [5, [503, 'high demand']], [O]: [5, chat(plan)] }; let t0 = performance.now(); r = await callTacticalAI(m, 'x');
+  if (r.provider !== 'OpenRouter' || performance.now() - t0 > 300) bad('prepnuti', r);
+  if (log.some(l => l.host === G && l.auth) || log.find(l => l.host === O).auth !== 'Bearer R' || log.some(l => l.host !== G && l.url?.includes('TEST'))) bad('klic-jinam', log);
+  saveSettings({}); log.length = 0; setPatience(1); // Gemini mlčí: po chvíli odpoví záloha a Gemini se odpojí
+  plan2 = { [G]: [5000, good(plan)], [O]: [5000, chat(plan)], [Q]: [20, chat(plan)] }; t0 = performance.now(); r = await callTacticalAI(m, 'x');
+  if (r.provider !== 'Groq' || performance.now() - t0 > 900 || log.filter(l => l.aborted).length !== 2) bad('pomala', r, log);
+  if (log.find(l => l.host === Q).body.reasoning_effort !== 'low') bad('groq-telo');
+  plan2 = { [G]: [100, good(plan)] }; saveSettings({}); r = await callTacticalAI(m, 'x'); if (r.provider !== 'Google Gemini' || log.filter(l => l.host).length !== 4) bad('hlavni-ma-prednost', r);
+  plan2 = { [G]: [5000, good(plan)], [O]: [5000, chat(plan)], [Q]: [5000, chat(plan)] }; setTimeout(cancelAI, 100); t0 = performance.now(); try { await callTacticalAI(m, 'x'); bad('zruseni'); } catch (e) { if (!e.message.includes('Zrušeno') || performance.now() - t0 > 300) bad('zruseni', e.message); }
+  t0 = performance.now(); try { await callTacticalAI(m, 'x'); bad('trpelivost'); } catch { if (performance.now() - t0 > 2300) bad('trpelivost', performance.now() - t0); }
+  setPatience(25); saveSettings({}); globalThis.fetch = real;
+}
 
 // různé tvary odpovědi
 const w1 = makeWorld(5);

@@ -125,6 +125,21 @@ export function scout(sim) {
   return sim.intel;
 }
 
+// Výhody z miniher: spolehlivé hlášení navíc a rada učence o zbraních
+export function extraReport(sim) { // přesně: kdo, s čím a kde. Nejdřív ti, o kterých hráč ještě neví
+  const told = id => sim.startFacts.some(f => f.enemy === id), foes = sim.units.filter(u => u.team === 'enemy' && !u.lurk).map(u => [told(u.id) + sim.glimpsed.includes(u.id) + Math.random() * 0.5, u]).sort((a, b) => a[0] - b[0]);
+  const u = foes[0]?.[1]; if (!u) return null;
+  const p = nearestPlace(sim, u, 9), heard = `Bystrý zvěd se připlížil blízko: jeden nepřítel nese zbraň ${WEAPONS[u.weapon].name} a stojí ${lateral(u.x)}${p ? `, poblíž místa ${quote(p)}` : ''}.`;
+  sim.intel.push(heard); sim.startFacts.push({ cat: 'hlášení', when: 'před bojem', heard, text: `${heard} Pravda: ${heard}`, enemy: u.id, tag: 'zvěd', value: 2, q: null });
+  return heard;
+}
+export function scholar(sim) {
+  const n = {}; for (const u of sim.units) if (u.team === 'enemy') n[u.weapon] = (n[u.weapon] ?? 0) + 1;
+  const heard = `Učenec podle stop poznal jejich zbraně: ${Object.entries(n).map(([k, c]) => `${c > 1 ? c + '× ' : ''}${WEAPONS[k].name}`).join(', ')}.`;
+  sim.intel.push(heard); sim.startFacts.push({ cat: 'rada učence', when: 'před bojem', heard, text: heard, tag: 'zbraně', value: 1, q: null });
+  return heard;
+}
+
 // --- hlášení a záměr nepřítele od AI ---
 export function scenarioPrompt(sim, recent = [], story = null) {
   const items = pool(sim), people = WITNESS.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, 10).map(x => x[1]);

@@ -4,9 +4,27 @@ import { WEAPONS, markNo, anon, formationIn, membersOf } from './sim.js';
 import { SHAPES, SQUADS } from './formations.js';
 
 const KEY = 'busido.ai', GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
-export const defaults = { provider: 'offline', geminiKey: '', model: 'gemini-flash-lite-latest', fallback: 'gemma-4-31b-it', middle: 'gemini-flash-latest', endpoint: '', baseUrl: '', oaModel: '', oaKey: '' };
+// Poskytovatelé AI. Každý dotaz hry je úplný sám o sobě, takže při přepnutí na jinou AI se žádný kontext neztratí.
+export const PROVIDERS = {
+  gemini: { name: 'Google Gemini', key: 'geminiKey', site: 'https://aistudio.google.com/apikey', info: 'Zdarma, dobře rozumí česky. Občas bývá přetížená.' },
+  openrouter: { name: 'OpenRouter', key: 'routerKey', site: 'https://openrouter.ai/keys', info: 'Zdarma, bez karty. Jeden klíč k více AI různých firem, 50 dotazů denně.', base: 'https://openrouter.ai/api/v1', models: ['~z-ai/glm-latest:free', 'google/gemma-4-31b-it:free', 'openrouter/free'] },
+  groq: { name: 'Groq', key: 'groqKey', site: 'https://console.groq.com/keys', info: 'Zdarma, bez karty, velmi rychlá. Používá otevřený model od tvůrců ChatGPT, zhruba jeden delší dotaz za minutu.', base: 'https://api.groq.com/openai/v1', models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'], extra: { reasoning_effort: 'low' } },
+  chatgpt: { name: 'ChatGPT (OpenAI)', key: 'gptKey', site: 'https://platform.openai.com/api-keys', info: 'Placené: předplatné ChatGPT se na hru nevztahuje, je potřeba dobít kredit.', base: 'https://api.openai.com/v1', models: ['gpt-6-luna'] },
+  openai: { name: 'Jiné API', key: 'oaKey', info: 'Cokoli, co mluví stejně jako OpenAI.' },
+};
+export const defaults = { provider: 'offline', geminiKey: '', model: 'gemini-flash-lite-latest', fallback: 'gemma-4-31b-it', middle: 'gemini-flash-latest', endpoint: '', baseUrl: '', oaModel: '', oaKey: '', routerKey: '', groqKey: '', gptKey: '' };
 export function loadSettings() { try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...defaults }; } }
-export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
+export function saveSettings(s) { resting.clear(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
+export const ready = (s, id) => id === 'openai' ? !!(s.baseUrl && s.oaModel) : !!s[PROVIDERS[id]?.key];
+// Hlavní AI první, ostatní s vyplněným klíčem jako záloha
+export const lineup = s => s.provider === 'offline' ? [] : [s.provider, ...Object.keys(PROVIDERS)].filter((id, i, l) => l.indexOf(id) === i && ready(s, id));
+const modelsOf = (s, id) => id === 'gemini' ? [s.model, s.middle, s.fallback].filter(Boolean) : id === 'openai' ? [s.oaModel] : PROVIDERS[id].models;
+// Pořadí dotazů: střídají se firmy, protože přetížená bývá celá služba, ne jeden model
+export function runners(s) {
+  const lists = lineup(s).map(id => [...new Set(modelsOf(s, id))].map(model => ({ id, model }))), out = [];
+  for (let i = 0; lists.some(l => l[i]); i++) for (const l of lists) if (l[i]) out.push(l[i]);
+  return out;
+}
 
 // --- situace pro AI: jen to, co ví hráč; skrytého nepřítele si dohledá hra sama ---
 export function snapshot(sim, inputType, groups = null) {
@@ -162,75 +180,104 @@ export const parseJson = extractAndRepairJson;
 
 // --- volání ---
 const running = new Set(); // právě běžící dotazy, aby šly zrušit
-export function cancelAI() { for (const c of running) c.abort('cancel'); }
+let stopped = 0; // kolikrát se rušilo
+export function cancelAI() { stopped++; for (const c of running) c.abort('cancel'); }
 let patience = 25000; // dlouhé scénky potřebují víc času
 export const setPatience = s => { patience = s * 1000; };
-async function post(url, body, headers = {}) {
+
+async function post(url, body, headers, mine) {
   let res, text;
   const c = new AbortController(), timer = setTimeout(() => c.abort('timeout'), patience);
-  running.add(c);
+  running.add(c); mine.add(c);
   try {
     res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: c.signal });
     text = await res.text();
   } catch (e) {
     const why = c.signal.aborted ? c.signal.reason : null;
-    throw Object.assign(new Error(why === 'cancel' ? 'Zrušeno.' : why === 'timeout' ? 'Model neodpověděl včas.' : `Síťová chyba (fetch): ${e.message}`), { transient: !why, cancelled: why === 'cancel' });
-  } finally { clearTimeout(timer); running.delete(c); }
+    throw Object.assign(new Error(why === 'cancel' ? 'Zrušeno.' : why === 'late' ? 'Jiná AI byla rychlejší.' : why === 'timeout' ? 'Model neodpověděl včas.' : `Síťová chyba (fetch): ${e.message}`), { transient: !why || why === 'timeout', cancelled: why === 'cancel' });
+  } finally { clearTimeout(timer); running.delete(c); mine.delete(c); }
   if (!res.ok) {
     let msg = text;
     try { const d = JSON.parse(text), e = (Array.isArray(d) ? d[0] : d).error; if (e?.message) msg = `${e.status ? e.status + ': ' : ''}${e.message}`; } catch {}
-    throw Object.assign(new Error(`HTTP ${res.status} ${res.statusText}\n${msg}`), { transient: res.status >= 500, status: res.status });
+    throw Object.assign(new Error(`HTTP ${res.status} ${res.statusText}\n${msg}`), { transient: res.status >= 500, status: res.status, text: msg });
   }
   return JSON.parse(text);
 }
 
-async function ask(s, model, prompt, temperature) {
-  if (s.provider !== 'gemini') {
-    const d = await post(s.baseUrl.replace(/\/+$/, '') + '/chat/completions', { model, temperature, messages: [{ role: 'user', content: prompt }] }, { Authorization: 'Bearer ' + s.oaKey });
-    return d.choices?.[0]?.message?.content ?? '';
+async function ask(s, { id, model }, prompt, temperature, mine) {
+  if (id !== 'gemini') {
+    const P = PROVIDERS[id], base = (id === 'openai' ? s.baseUrl : P.base).replace(/\/+$/, ''), head = s[P.key] ? { Authorization: 'Bearer ' + s[P.key] } : {}, plainBody = { model, messages: [{ role: 'user', content: prompt }] };
+    let d;
+    try { d = await post(base + '/chat/completions', { ...plainBody, temperature, ...P.extra }, head, mine); }
+    catch (e) { if (e.status !== 400) throw e; d = await post(base + '/chat/completions', plainBody, head, mine); } // některé modely nedovolí měnit teplotu
+    if (d.error) throw Object.assign(new Error(`Chyba služby: ${d.error.message ?? JSON.stringify(d.error)}`), { transient: true, status: +d.error.code || 503, text: String(d.error.message) });
+    const out = d.choices?.[0]?.message?.content ?? '';
+    if (!out) throw new Error('Prázdná odpověď modelu.');
+    return out;
   }
   // bez responseSchema (HTTP 400); Gemma neumí ani responseMimeType
   const generationConfig = model.startsWith('gemma') ? { temperature } : { responseMimeType: 'application/json', temperature };
   const base = (s.endpoint || GOOGLE).replace(/\/+$/, '');
-  const d = await post(`${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(s.geminiKey)}`, { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig });
+  const d = await post(`${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(s.geminiKey)}`, { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig }, {}, mine);
   const out = (d.candidates?.[0]?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('');
   if (!out) throw new Error('Prázdná odpověď modelu: ' + JSON.stringify(d.promptFeedback ?? d.candidates?.[0]?.finishReason ?? d));
   return out;
 }
 
-// Po HTTP 429 model chvíli odpočívá a rovnou se ptáme záložního
-const resting = new Map(), REST = 25000;
+// Kdo je přetížený, vyčerpaný nebo má špatný klíč, chvíli odpočívá a rovnou se ptáme dalšího
+const resting = new Map(), nameOf = q => `${q.id}/${q.model}`;
+function rest(q, e) {
+  const day = /per.?day|daily|tpd|rpd|denn/i.test(e.text ?? ''), ms = [401, 403].includes(e.status) ? 300000 : e.status === 429 ? day ? 1200000 : 25000 : e.status >= 500 ? 45000 : e.status === 404 ? 600000 : 0;
+  if (ms) resting.set(nameOf(q), { until: Date.now() + ms, why: `HTTP ${e.status}` });
+}
 
-// check(json) vyhodí chybu, když je odpověď nepoužitelná: model dostane jednu šanci ji opravit, potom přijde záložní
+// check(json) vyhodí chybu, když je odpověď nepoužitelná: model dostane jednu šanci ji opravit.
+// Když AI do chvíle neodpoví nebo selže, zeptáme se současně další; platí první použitelná odpověď.
 export async function callTacticalAI(s, prompt, check = () => {}, temperature = 0.2) {
-  if (s.provider === 'gemini' && !s.geminiKey) throw new Error('Chybí Google API klíč (⚙ Nastavení AI).');
-  const errors = [];
-  let models = [...new Set(s.provider === 'gemini' ? [s.model, s.middle, s.fallback].filter(Boolean) : [s.oaModel])];
-  const awake = models.filter(m => (resting.get(m) ?? 0) < Date.now());
-  if (awake.length) { for (const m of models) if (!awake.includes(m)) errors.push(`[${m}] odpočívá po HTTP 429`); models = awake; }
-  for (const model of models) {
-    let ask2 = prompt, repaired = false;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const t0 = Date.now();
-      let raw = null;
+  const all = runners(s), errors = [], mine = new Set(), epoch = stopped, begun = Date.now();
+  if (!all.length) throw new Error(`Chybí API klíč (Nastavení AI)${s.provider !== 'offline' ? ': ' + PROVIDERS[s.provider].name : ''}.`);
+  let list = all.filter(q => (resting.get(nameOf(q))?.until ?? 0) < Date.now());
+  if (list.length) { for (const q of all) if (!list.includes(q)) errors.push(`[${nameOf(q)}] odpočívá po ${resting.get(nameOf(q)).why}`); } else list = all;
+  const one = async q => {
+    let text = prompt;
+    for (let repair = 0; ; repair++) {
+      const t0 = Date.now(); let raw = null;
       try {
-        raw = await ask(s, model, ask2, temperature);
-        const json = extractAndRepairJson(raw);
-        check(json);
-        return { json, raw, model, ms: Date.now() - t0, errors };
+        raw = await ask(s, q, text, temperature, mine);
+        const json = extractAndRepairJson(raw); check(json);
+        return { json, raw, model: q.model, provider: PROVIDERS[q.id].name, ms: Date.now() - t0, errors };
       } catch (e) {
-        errors.push(`[${model}, ${Date.now() - t0} ms] ${e.message}`);
-        if (e.cancelled) throw new Error(errors.join('\n\n'));
-        if (e.status === 429) resting.set(model, Date.now() + REST);
-        if (raw !== null && !repaired) { // odpověď přišla, ale je vadná
-          repaired = true;
-          ask2 = `${prompt}\n\nTVOJE PŘEDCHOZÍ ODPOVĚĎ:\n${raw.slice(0, 6000)}\nOprav pouze tuto chybu a vrať celý platný JSON objekt: ${e.message.slice(0, 400)}`;
-          continue;
-        }
-        if (raw !== null || !e.transient || attempt > 1) break;
-        await new Promise(r => setTimeout(r, attempt * 900));
+        errors.push(`[${nameOf(q)}, ${Date.now() - t0} ms] ${e.message}`); rest(q, e);
+        if (raw === null || repair) throw e;
+        text = `${prompt}\n\nTVOJE PŘEDCHOZÍ ODPOVĚĎ:\n${raw.slice(0, 6000)}\nOprav pouze tuto chybu a vrať celý platný JSON objekt: ${e.message.slice(0, 400)}`;
       }
     }
+  };
+  const race = queue => new Promise((done, fail) => {
+    let i = 0, live = 0, over = false, timer = 0; const again = [];
+    const end = (fn, v) => { if (over) return; over = true; clearTimeout(timer); clearTimeout(limit); fn(v); for (const c of [...mine]) c.abort('late'); };
+    const limit = setTimeout(() => { errors.push('Celková trpělivost vypršela.'); end(fail, []); }, patience * 1.6);
+    const next = () => {
+      clearTimeout(timer);
+      if (over || i >= queue.length) return;
+      const q = queue[i++]; live++;
+      if (i < queue.length) timer = setTimeout(next, patience * 0.3);
+      one(q).then(r => end(done, r), e => {
+        live--;
+        if (e.cancelled || stopped !== epoch) return end(fail, []);
+        if (e.transient) again.push(q);
+        if (!live) i < queue.length ? next() : end(fail, again);
+      });
+    };
+    next();
+  });
+  let left;
+  try { return await race(list); } catch (e) { if (!Array.isArray(e)) throw e; left = e; }
+  if (left.length && stopped === epoch && Date.now() - begun < patience * 0.6) { // všichni jen na chvíli přetížení: ještě jednou
+    await new Promise(r => setTimeout(r, 1200));
+    if (stopped === epoch) try { return await race(left); } catch (e) { if (!Array.isArray(e)) throw e; }
   }
   throw new Error(errors.join('\n\n'));
 }
+// zkouška jediné AI, bez záloh
+export const testAI = (s, id) => callTacticalAI({ ...s, provider: id, ...Object.fromEntries(Object.entries(PROVIDERS).filter(([k]) => k !== id).map(([, p]) => [p.key, ''])), ...(id !== 'openai' ? { baseUrl: '' } : {}) }, 'Odpověz pouze JSON objektem {"ok":true}.');

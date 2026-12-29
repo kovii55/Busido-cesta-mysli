@@ -177,7 +177,7 @@ export function createView(canvas, labelLayer) {
   }
 
   // Plánovací mapa: trasy, zastávky a kroužky pod vybranými
-  function drawRoutes(sim, routes, selected) {
+  function drawRoutes(sim, routes, selected, reach = null) {
     overlay.traverse(o => o.geometry?.dispose()); overlay.clear();
     const h = sim.world.height;
     for (const r of routes) {
@@ -199,6 +199,20 @@ export function createView(canvas, labelLayer) {
       const ring = mesh(new THREE.RingGeometry(1.1, 1.5, 24), new THREE.MeshBasicMaterial({ color: PATH_COLORS[id], side: THREE.DoubleSide, fog: false }), u.x, h(u.x, u.z) + 0.3, u.z);
       ring.rotation.x = -Math.PI / 2; overlay.add(ring);
     }
+    if (reach) { // dostřel a porosty: zelený v dosahu všech, žlutý jen někoho, oranžový nikoho
+      for (const g of reach.guns) band(h, g.x, g.z, g.r, 0.34, PATH_COLORS[g.id], 120);
+      for (const f of reach.goals) band(h, f.x, f.z, f.radius + 0.25, 0.4, f.ok === f.all ? '#7fd26a' : f.ok ? '#ffd45a' : '#ff8a3c', 32);
+    }
+  }
+  function band(h, cx, cz, r, w, color, n) { // pruh ležící na zemi, jen uvnitř bojiště
+    const pos = [], at = (a, q) => { const x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q; return [x, h(Math.max(-20, Math.min(20, x)), Math.max(-20, Math.min(20, z))) + 0.45, z]; };
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, p = [at(a, r), at(a, r + w), at(b, r), at(b, r + w)];
+      if (p.some(q => Math.abs(q[0]) > 21 || Math.abs(q[2]) > 21)) continue;
+      pos.push(...p[0], ...p[1], ...p[2], ...p[1], ...p[3], ...p[2]);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    overlay.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false, fog: false })));
   }
 
   // Ovál kolem každé formace leží na zemi pořád: v boji i při plánování

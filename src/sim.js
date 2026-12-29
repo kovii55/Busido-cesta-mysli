@@ -19,6 +19,7 @@ export const WEAPONS = {
   suriken: { name: 'Šuriken', range: 9, dmg: 11, cd: 1.3, ranged: true, thrown: true, speed: 19, info: 'Vrhací hvězdice. Krátký dostřel a malé zranění, zato rychlé vrhy i za chůze.' },
   tate: { name: 'Tate', range: 1.4, dmg: 12, cd: 1.3, info: 'Štít. Zepředu ubere polovinu rány nablízko a 90 % ze střely; sám skoro neútočí a nosič jde pomaleji.' },
 };
+export const SHOT = 0.92; // do porostu se střílí z téhle části dostřelu
 const SPEED = 3.6, RADIUS = 0.6;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -93,7 +94,7 @@ export function makeSim(world, { fixed = false } = {}) {
   const sim = { dt: 0.05, size, lineup, tick: 0, squads: SQUADS.map(() => ({ ...EMPTY })), cur: 0, world, grid, units, byId, doctrine, t: 0, shots: [], projectiles: [], log: [], fx: [], shotAt: {}, lastEnemyShot: -1, lastAllyHit: -1, orderAt: 0, over: null, formation: null, formUp: 0, orders: [], march: null, muster: null, away: null, clash: null, known: {}, seen: {}, events: [], seg: 0, alert: {}, marks: [], signals: {}, seq: 0, suspects: {} };
   if (world.duel) { // proti hráči: stejná výchozí místa z druhé strany, stejné životy, nikdo neví nic navíc
     sim.net = { out: [], last: {} };
-    units.filter(u => u.team === 'enemy').forEach((u, i) => { const p = byId[ALLIES[i]]; u.x = -p.x; u.z = -p.z; });
+    units.filter(u => u.team === 'enemy').forEach((u, i) => { const p = byId[ALLIES[i]], s = spawns(size)[i], q = world.even ? { x: -p.x, z: -p.z } : nearestFree(grid, -s.x, -s.z); u.x = q.x; u.z = q.z; });
     for (const u of units) u.hp0 = u.hp = 100;
     updateStealth(sim, true); sim.glimpsed = [];
     return sim;
@@ -120,6 +121,19 @@ function hideSpy(sim, r) {
   if (sim.doctrine !== 'prepad' && r() > 0.6) return;
   const spots = spySpots(sim);
   if (spots.length) placeSpy(sim, spots[Math.floor(r() * spots.length)].id);
+}
+// Nepřítel měl čas se rozestavit: začíná schovaný za kryty na své straně, nejvýš dva za jedním
+export function digIn(sim) {
+  const rocks = sim.world.features.filter(f => f.type === 'boulder' && f.side === 'north'), used = {};
+  for (const u of alive(sim, 'enemy')) {
+    if (u.lurk || fortOf(sim, u)) continue;
+    const f = rocks.filter(q => (used[q.id] ?? 0) < 2).sort((a, b) => dist(a, u) - dist(b, u))[0];
+    if (!f) break;
+    const n = used[f.id] = (used[f.id] ?? 0) + 1, p = nearestFree(sim.grid, f.x + (n > 1 ? 0.9 : -0.4), f.z - f.radius - 0.9);
+    if (alive(sim).some(o => o !== u && dist(o, p) < 0.9)) continue;
+    Object.assign(u, { x: p.x, z: p.z }); if (sim.seen[u.id]) Object.assign(sim.seen[u.id], p);
+  }
+  updateStealth(sim, true);
 }
 // aspoň 8 m od našeho tábora, ať je čas si vzpomenout
 export const spySpots = sim => sim.world.features.filter(f => f.type === 'bush' && f.z < 6 && !sim.units.some(o => !o.lurk && dist(o, f) < (o.team === 'ally' ? 8 : 2)));
@@ -1236,7 +1250,7 @@ function runStep(sim, u, dt) {
       if (!f || !w.ranged || u.fired === s.feature) { u.fired = null; done(); return; }
       const spot = { id: null, name: f.name, x: f.x, z: f.z }, d = dist(u, f);
       u.status = label ?? `Střílí do: ${f.name}`; u.crouch = false; u.waiting = false;
-      if (d > w.range * 0.92 || (d > 5 && (blockedBy(sim, u, spot, w.arc) || (!w.arc && terrainBlocked(sim, u, spot))))) { if (!u.path.length) u.goal = null; goTo(sim, u, spot); move(sim, u, dt); return; }
+      if (d > w.range * SHOT || (d > 5 && (blockedBy(sim, u, spot, w.arc) || (!w.arc && terrainBlocked(sim, u, spot))))) { if (!u.path.length) u.goal = null; goTo(sim, u, spot); move(sim, u, dt); return; }
       u.path = []; u.goal = null; u.face = Math.atan2(f.x - u.x, f.z - u.z); u.aimT = sim.t;
       if (u.cooldown <= 0) { u.aim += dt; if (u.aim >= 0.7) fire(sim, u, spot, f.id); }
       return;

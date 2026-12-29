@@ -30,6 +30,12 @@ export function placeForts({ r, size, world, features, base, trees }) {
   }
   return forts;
 }
+// tatáž tvrz otočená o 180° (mapa očima druhého hráče)
+export function turnFort(f) {
+  const back = { s: 'n', n: 's', e: 'w', w: 'e' };
+  const q = { ...f, x0: -f.x1, x1: -f.x0, z0: -f.z1, z1: -f.z0, x: -f.x, z: -f.z, home: -f.home, stairs: f.stairs.map(s => ({ ...s, dir: back[s.dir], a: -s.b, b: -s.a })) };
+  q.walls = wallsOf(q); q.spots = spotsOf(q); return q;
+}
 // půdorys schodiště: [x od, x do, z od, z do]; out = o kolik dál před ním musí být volno
 export function stairBox(f, s, out = 0) {
   const L = STEP + out;

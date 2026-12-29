@@ -1,6 +1,6 @@
 // Procedurální bojiště. Souřadnice v metrech, -20..20. Jih (+z) = hráč, sever (-z) = nepřítel, západ (-x) = levé křídlo hráče.
 import { nameFeatures } from './places.js';
-import { placeForts, fortHeight, nearWall } from './forts.js';
+import { placeForts, fortHeight, nearWall, turnFort, stairBox } from './forts.js';
 export const SIZE = 40, HALF = 20, CELL = 1, N = 40;
 
 export function rng(seed) {
@@ -26,7 +26,8 @@ export const THEMES = {
 export const spawns = size => size <= 3 ? [0, -4, 4].map(x => ({ x, z: 13 }))
   : [0, -4, 4, -8, 8, 0, -4, 4, -8, 8].slice(0, size).map((x, i) => ({ x, z: i < 5 ? 13 : 16 }));
 
-export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { // duel = 'a' | 'b': souměrná mapa pro dva hráče
+export function makeWorld(seed = Date.now(), { size = 3, duel = null, even = true } = {}) { // duel = 'a' | 'b': mapa pro dva hráče; even = souměrná, jinak má každá strana jiný terén
+  const twin = duel && even, wild = duel && !even;
   const r = rng(seed);
   const between = (a, b) => a + r() * (b - a);
   const look = rng(seed + 101), themeKeys = Object.keys(THEMES);
@@ -50,8 +51,8 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
   const kinds = { 'Horská řeka': 3, 'Hornatý kraj': 3, 'Kopce a údolí': 2, 'Říční údolí': 2, 'Klikatá řeka': 1, 'Kamenitá pláň': 1 }[biome], tall = mountain ? [3.6, 5.8] : [1.8, 3.2];
   hills.splice(biome === 'Kamenitá pláň' ? 1 : 0, hills.length, ...(biome === 'Kamenitá pláň' ? [] : hills.slice(0, 1).map(q => ({ ...q, h: Math.min(q.h, 1.6) }))));
   const start = Math.floor(g() * 4);
-  for (let i = 0; i < (duel ? Math.min(1, kinds) : kinds); i++) {
-    const way = duel ? [0, 1, 3, 3][start] : (start + i) % 4, pts = [], n = 8, H = gb(...tall), s = mountain ? gb(2.5, 3.5) : gb(2.4, 3.6), pass = 2 + Math.floor(g() * 4), bend = gb(1.2, 2.8), ph = gb(0, 6);
+  for (let i = 0; i < (twin ? Math.min(1, kinds) : kinds); i++) {
+    const way = duel ? [0, 1, 3, 3][(start + i) % 4] : (start + i) % 4, pts = [], n = 8, H = gb(...tall), s = mountain ? gb(2.5, 3.5) : gb(2.4, 3.6), pass = 2 + Math.floor(g() * 4), bend = gb(1.2, 2.8), ph = gb(0, 6);
     const line = way < 2 ? { x: (way ? 1 : -1) * gb(11.5, 15.5), z: -30, dx: gb(-1.5, 1.5), dz: 58 } // podél křídla od severu k jihu
       : way === 2 ? { x: g() < 0.5 ? -31 : 31, z: -gb(5, 8.5), dx: gb(28, 38), dz: gb(-4, 3) } // napříč nepřátelskou polovinou
       : { x: g() < 0.5 ? -31 : 31, z: gb(4.5, 6.5), dx: gb(20, 26), dz: gb(-6, 0) }; // výběžek na naší straně
@@ -64,11 +65,10 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
       pts.push({ x, z, h: H * saddle * gb(0.72, 1.05) * (way > 1 && k === n ? 0.15 : 1) });
     }
     const top = pts.filter(p => Math.abs(p.x) < 17 && Math.abs(p.z) < 17).sort((a, b) => b.h - a.h)[0];
-    if (top) hills.push({ shape: 'range', pts, s, h: top.h, x: top.x, z: top.z });
+    if (top) { const q = { shape: 'range', pts, s, h: top.h, x: top.x, z: top.z }; hills.push(wild && g() < 0.5 ? turn(q) : q); }
   }
   const river = hasRiver ? { amp: between(1, 2.5), f: between(0.15, 0.28), p: between(0, 6.28), w: 1.5 } : null;
-  const turn = o => ({ ...o, x: -o.x, z: -o.z, ...(o.pts ? { pts: o.pts.map(p => ({ ...p, x: -p.x, z: -p.z })) } : {}) });
-  if (duel) { // jižní půlka se otočí na sever
+  if (twin) { // jižní půlka se otočí na sever
     const half = hills.filter(h => h.shape === 'range' || h.z > 0);
     hills.splice(0, hills.length, ...half, ...half.map(turn));
     if (river) river.p = 0;
@@ -79,7 +79,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
     const slots = r() < 0.55 ? [-11, 0, 11] : [-8, 8];
     for (const sx of slots) crossings.push({ type: r() < 0.6 ? 'bridge' : 'ford', x: sx + between(-2, 2) });
     if (!crossings.some(c => c.type === 'bridge')) crossings[Math.floor(r() * crossings.length)].type = 'bridge';
-    if (duel) crossings.forEach((c, i) => { const j = crossings.length - 1 - i; if (j === i) c.x = 0; else if (j < i) { c.x = -crossings[j].x; c.type = crossings[j].type; } });
+    if (twin) crossings.forEach((c, i) => { const j = crossings.length - 1 - i; if (j === i) c.x = 0; else if (j < i) { c.x = -crossings[j].x; c.type = crossings[j].type; } });
     for (const c of crossings) c.half = c.type === 'bridge' ? 1.7 : 2;
   }
 
@@ -96,7 +96,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
     features.push(f);
     return f;
   };
-  const base = spawns(size), nearSpawn = (x, z, rad) => base.some(p => Math.hypot(x - p.x, z - p.z) < rad + 1.2); // tým nezačíná v keři
+  const base = wild ? [...spawns(size), ...spawns(size).map(turn)] : spawns(size), nearSpawn = (x, z, rad) => base.some(p => Math.hypot(x - p.x, z - p.z) < rad + 1.2); // tým nezačíná v keři
   const free = (x, z, rad) => !nearSpawn(x, z, rad) && Math.abs(z - riverZ(x)) > (river ? river.w + rad + 0.8 : 0) &&
     features.every(f => Math.hypot(f.x - x, f.z - z) > f.radius + rad + 1.2);
   const scatter = (type, count, x0, x1, z0, z1, rad0, rad1) => {
@@ -107,7 +107,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
     }
   };
   // Každá strana má svůj počet a svoje rozmístění úkrytů: někde je jich víc než bojovníků, jinde míň, jednou v houfu, jindy roztroušené
-  const lay = rng(seed + 909), roll = (a, b) => a + Math.floor(lay() * (b - a + 1)), sides = duel ? [1] : [1, -1];
+  const lay = rng(seed + 909), roll = (a, b) => a + Math.floor(lay() * (b - a + 1)), sides = twin ? [1] : [1, -1];
   const [least, most] = { 3: [2, 6], 5: [3, 8], 10: [5, 13] }[size] ?? [Math.ceil(size / 2), size + 3];
   const plan = sides.map(s => ({ s, left: roll(least, most), lean: (lay() - 0.5) * 15, wide: 5 + lay() * 10, bushes: roll(size > 5 ? 3 : 2, size > 5 ? 6 : 5) }));
   const rocks = (p, n, z0, z1, xMax) => {
@@ -121,7 +121,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
   const wide = style.bushes[0] === 'bush' ? 0 : 0.5; // háje a vysoká tráva jsou rozlehlejší
   for (const p of plan) p.s > 0 ? scatter('bush', p.bushes, -13, 13, 3.5, 13, 1.1, 1.5 + wide) : scatter('bush', p.bushes, -13, 13, -13, -3.5, 1.1, 1.5 + wide);
   const gateRoll = r();
-  for (const gx of gateRoll < 0.3 ? [0] : gateRoll < 0.75 ? [-10, 10] : [-12, 0, 12]) add('torii', gx + between(-1.5, 1.5), between(-17, -14), 1.5);
+  for (const gx of wild ? [-13, 13] : gateRoll < 0.3 ? [0] : gateRoll < 0.75 ? [-10, 10] : [-12, 0, 12]) add('torii', gx + between(-1.5, 1.5) * (wild ? 0.5 : 1), between(-17, -14), 1.5);
   for (const p of plan) rocks(p, 99, 2.4, 11.5, 15.5); // ne až v rozích za táborem, tam by nikoho nekryly
   const trees = [];
   for (let i = 0; i < 400 && trees.length < 22; i++) {
@@ -131,7 +131,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
     if (trees.some(t => Math.hypot(t.x - x, t.z - z) < 2.5)) continue;
     trees.push({ x, z, radius: 0.45, red: r() < 0.4, size: between(0.8, 1.35) });
   }
-  if (duel) {
+  if (twin) {
     const half = features.filter(f => f.type === 'torii' ? Math.abs(f.x) > 9.5 : f.z > 0 && Math.hypot(f.x, f.z) > f.radius + 0.6);
     features.length = 0; for (const k in counters) delete counters[k];
     for (const f of half) for (const q of [f, turn(f)]) Object.assign(add(q.type, q.x, q.z, q.radius), f.kind ? { kind: f.kind } : {});
@@ -156,7 +156,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
           if (d2 < h.s * h.s * 5) { const e = k * k * (3 - 2 * k), v = (a.h + (b.h - a.h) * e) * Math.exp(-d2 / (h.s * h.s * 0.85)); if (v > best) best = v; }
         }
         // žebra a rozsochy, ať hřeben není hladký val
-        crest = Math.max(crest, best * (0.9 + 0.1 * (duel ? Math.cos : Math.sin)(x * 1.3 + z * 0.9) * Math.cos(z * 1.1 - x * 0.6)));
+        crest = Math.max(crest, best * (0.9 + 0.1 * (twin ? Math.cos : Math.sin)(x * 1.3 + z * 0.9) * Math.cos(z * 1.1 - x * 0.6)));
         continue;
       }
       const dx = x - h.x, dz = z - h.z;
@@ -182,18 +182,19 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
     return y;
   };
   // Tvrze mají vlastní náhodu, aby se ostatní na mapách nezměnilo
-  const forts = duel ? [] : placeForts({ r: rng(seed + 505), size, world: { river, riverZ, spawns: base }, features, base: ground, trees });
+  const forts = twin ? [] : placeForts({ r: rng(seed + 505), size, world: { river, riverZ, spawns: base }, features, base: ground, trees });
   forts.forEach((f, i) => { const side = sideOf(f.z), q = { id: `fort_${side}_${i + 1}`, type: 'fort', kind: f.kind, side, x: f.x, z: f.z, radius: 2.4 }; f.id = q.id; features.push(q); });
   const height = forts.length ? (x, z) => fortHeight(forts, x, z, ground) ?? ground(x, z) : ground;
   // tvrz mohla nějaký úkryt nahradit: aspoň jeden na dva bojovníky zůstane vždycky
   const extra = rng(seed + 707), need = Math.ceil(size / 2);
-  for (const s of duel ? [1] : [1, -1]) for (let i = 0; i < 500 && features.filter(f => f.type === 'boulder' && sideOf(f.z) === sideOf(s * 9)).length < need; i++) {
+  const entry = (x, z, pad) => forts.some(f => f.stairs.some(s => { const [a, b, c, e] = stairBox(f, s, 2); return Math.hypot(Math.max(a - x, 0, x - b), Math.max(c - z, 0, z - e)) < pad; })); // schody zůstanou volné
+  for (const s of twin ? [1] : [1, -1]) for (let i = 0; i < 2500 && features.filter(f => f.type === 'boulder' && sideOf(f.z) === sideOf(s * 9)).length < need; i++) {
     const x = extra() * 31 - 15.5, z = s * (3.5 + extra() * 7), rad = 0.85 + extra() * 0.4;
-    if (free(x, z, rad) && !forts.some(f => Math.hypot(f.x - x, f.z - z) < 5.5) && !trees.some(t => Math.hypot(t.x - x, t.z - z) < rad + 1.2) && !crossings.some(c => Math.hypot(c.x - x, riverZ(c.x) - z) < 4.5)) { const f = add('boulder', x, z, rad); if (duel) add('boulder', -x, -z, rad).kind = f.kind; }
+    if (free(x, z, rad) && !entry(x, z, rad + 0.5) && !forts.some(f => Math.hypot(f.x - x, f.z - z) < 5.5) && !trees.some(t => Math.hypot(t.x - x, t.z - z) < rad + 1.2) && !crossings.some(c => Math.hypot(c.x - x, riverZ(c.x) - z) < 4.5)) { const f = add('boulder', x, z, rad); if (twin) add('boulder', -x, -z, rad).kind = f.kind; }
   }
   for (const f of features) {
     if (f.type === 'boulder') solids.push({ x: f.x, z: f.z, r: f.radius });
-    if (f.type === 'torii') for (const [dx, dz, rad] of [[-1.3, 0, 0.2], [1.3, 0, 0.2], [-2.6, 1, 0.25], [2.6, 1, 0.25]]) solids.push({ x: f.x + dx, z: f.z + (duel && f.z > 0 ? -dz : dz), r: rad });
+    if (f.type === 'torii') for (const [dx, dz, rad] of [[-1.3, 0, 0.2], [1.3, 0, 0.2], [-2.6, 1, 0.25], [2.6, 1, 0.25]]) solids.push({ x: f.x + dx, z: f.z + (twin && f.z > 0 ? -dz : dz), r: rad });
   }
   for (const tr of trees) solids.push({ x: tr.x, z: tr.z, r: 0.28 * tr.size });
   nameFeatures(features);
@@ -208,7 +209,18 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
     }
     return [...pts, raw.at(-1)];
   });
-  return { seed, size, duel, theme, roads, biome: `${style.label} – ${biome.toLowerCase()}`, mountain, hills, river, riverZ, crossings, features, trees, solids, forts, ground, height };
+  const world = { seed, size, duel, even, theme, roads, biome: `${style.label} – ${biome.toLowerCase()}`, mountain, hills, river, riverZ, crossings, features, trees, solids, forts, ground, height };
+  return wild && duel === 'b' ? turnWorld(world, sideOf) : world;
+}
+
+const turn = o => ({ ...o, x: -o.x, z: -o.z, ...(o.pts ? { pts: o.pts.map(p => ({ ...p, x: -p.x, z: -p.z })) } : {}) });
+// Celé bojiště otočené o 180°: oba hráči vidí svůj tábor dole, místo i výšky jsou přitom tytéž
+function turnWorld(w, sideOf) {
+  const n = {}, back = l => l.map(turn), forts = w.forts.map(f => ({ ...turnFort(f) }));
+  const features = w.features.map(f => { const q = turn(f); q.side = f.side === 'middle' ? 'middle' : sideOf(q.z); const k = `${q.type}_${q.side}`; n[k] = (n[k] ?? 0) + 1; q.id = `${k}_${n[k]}`; if (f.type === 'torii') q.back = true; if (f.type === 'fort') forts.find((_, i) => w.forts[i].id === f.id).id = q.id; delete q.name; return q; });
+  nameFeatures(features);
+  return { ...w, features, forts, hills: back(w.hills), trees: back(w.trees), solids: back(w.solids), crossings: w.crossings.map(c => ({ ...c, x: -c.x })), river: w.river && { ...w.river, p: -w.river.p },
+    riverZ: x => -w.riverZ(-x), ground: (x, z) => w.ground(-x, -z), height: (x, z) => w.height(-x, -z), roads: w.roads.map(l => l.map(([x, z]) => [-x, -z])) };
 }
 
 function sortSolids(solids) {

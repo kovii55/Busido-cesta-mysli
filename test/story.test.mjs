@@ -33,6 +33,15 @@ const s = S.fresh(), ok = { ...S.localScene(s), theme: 'mars', mood: 'x', props:
 if (A.theme !== 'ryze' || A.props.join() !== 'stan' || A.npcs[0].role !== 'rolnik') bad('oprava', A);
 for (const x of [{}, { lines: ok.lines }, { lines: ok.lines, decision: { options: [ok.decision.options[0]] } }]) try { S.readScene(x, s); bad('prijato', x); } catch {}
 for (const x of [null, {}, { v: 1, node: 99, step: 'scene' }, { v: 1, node: 2, step: 'battle' }]) { const c = S.clean(x); if (c && c.step === 'battle') bad('ciste', c); }
+// následky úměrné zdržení: krátká výměna nepříteli čas nedá, připravený nepřítel nemá víc životů, jen stojí za kryty
+for (const [delay, want] of [[undefined, 'nic'], ['zadne', 'nic'], ['hodiny', 'pripraveni'], ['den', 'pripraveni']]) { const j = structuredClone(ok); j.local = false; j.decision.options[0].battle = { doctrine: 'kleste', twist: 'pripraveni', delay }; const t = S.readScene(j, s).decision.options[0].battle.twist; if (t !== want) bad('zdrzeni', delay, t); }
+let near = 0, men = 0;
+for (let seed = 1; seed <= 60; seed++) for (const size of [3, 5, 10]) {
+  const run = twist => { const sim = makeSim(makeWorld(seed, { size })), st = S.fresh(); st.battle = { twist, doctrine: 'kryti_a_palba', title: 'x', briefing: 'y' }; S.applyStory(sim, st); return sim; }, A = run('nic'), B = run('pripraveni');
+  if (A.units.some((u, i) => u.hp !== B.units[i].hp)) bad('zivoty', seed);
+  for (const u of B.units.filter(q => q.team === 'enemy')) { men++; if (B.world.features.some(f => f.type === 'boulder' && f.side === 'north' && Math.hypot(f.x - u.x, f.z - u.z) < f.radius + 2)) near++; if (u.z > 0 && !u.lurk) bad('moc-vpredu', seed, size, u.id, u.z); if (B.units.some(o => o !== u && Math.hypot(o.x - u.x, o.z - u.z) < 0.7)) bad('na-sobe', seed, size, u.id); }
+}
+console.log(`připravení za krytem: ${near} z ${men}`);
 s.honor = 77; S.save(s); const z = P.exportData(); S.save(null); P.importData(z); if (S.load()?.honor !== 77) bad('zaloha');
 console.log('Konce', ends, 'okolnosti', twists, 'bitvy (výhra, prohra)', stats);
 console.log('Selhání:', fail);

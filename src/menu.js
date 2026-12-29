@@ -2,6 +2,8 @@
 import * as store from './profile.js';
 import { NAMES } from './plan.js';
 import * as story from './story.js';
+import * as mini from './mini.js';
+import { createMini } from './miniui.js';
 import { newCode, cleanCode } from './net.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,8 +17,10 @@ const SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 }; // míst
 export const campOf = theme => SCENES[theme] ?? 3;
 
 export function createMenu({ root, view, start, startStory, showSettings, scene, meet, startDuel, full }) {
-  let net = { state: 'idle' }, call = null; // hledání soupeře
-  let screen = null, size = store.lastMode(), tab = 'helmet', sure = false, note = '';
+  let net = { state: 'idle' }, call = null, even = true; // hledání soupeře
+  let screen = null, size = store.lastMode(), tab = 'helmet', sure = false, note = '', buying = '';
+  const earned = () => Object.entries(store.BADGES).filter(([k]) => store.hasBadge(k)).map(([, b]) => `${b[0]} ${b[1]}`);
+  const games = createMini({ root, back: () => api.show('mini'), badges: earned, today: () => store.dayOf() });
   const api = {
     get open() { return screen !== null; },
     get live() { return ['home', 'modes', 'editor'].includes(screen); }, // jen tady je za menu vidět 3D
@@ -25,16 +29,17 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     show(s, say) {
       if (s !== 'duel') hang(); else if (say !== undefined || net.state !== 'idle') { hang(); net.say = say; }
       if (screen === null) { const keys = Object.keys(SCENES); scene(SCENES[keys[new Date().getDate() % keys.length]]); }
-      screen = s; sure = false; document.body.classList.add('menu');
+      if (buying) { buying = ''; view.setLook(store.lookOf(store.profile())); }
+      games.stop(); screen = s; sure = false; document.body.classList.add('menu');
       view.cam.mode = s === 'editor' ? 'editor' : 'lobby'; view.cam.turn = s === 'editor' ? 0.35 : 0; view.cam.weapon = store.profile().weapon;
       draw();
     },
-    hide() { call = null; net = { state: 'idle' }; screen = null; root.innerHTML = ''; document.body.classList.remove('menu'); view.cam.weapon = null; view.cam.mode = 'follow'; },
+    hide() { games.stop(); call = null; net = { state: 'idle' }; screen = null; root.innerHTML = ''; document.body.classList.remove('menu'); view.cam.weapon = null; view.cam.mode = 'follow'; },
   };
   function hang() { call?.stop(); call = null; net = { state: 'idle' }; }
   function seek(mode, code) {
     hang(); net = { state: mode, code };
-    call = meet({ mode, code, size, say: what => { net.what = what; draw(); }, fail: t => { hang(); net.say = t; draw(); }, ready: link => { call = null; net = { state: 'met' }; draw(); startDuel(link, size); } });
+    call = meet({ mode, code, size, say: what => { net.what = what; draw(); }, fail: t => { hang(); net.say = t; draw(); }, ready: link => { call = null; net = { state: 'met' }; draw(); startDuel(link, size, even); } });
     draw();
   }
   const invite = () => `${location.origin}${location.pathname}#party=${net.code}`;
@@ -45,13 +50,15 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
   const pages = {
     duel() {
       const st = net.state, chips = `<div class="chips">${Object.entries(MODES).map(([k, m]) => `<button data-dsize="${k}" class="${+k === size ? 'on' : ''}">${m[1]}</button>`).join('')}</div>`;
-      const body = st === 'host' ? `<h3>Tvoje párty (${MODES[size][1]})</h3><p>${net.what === 'host' ? 'Pošli kamarádovi tenhle kód a nech hru otevřenou:' : 'Zakládám párty…'}</p>${net.what === 'host' ? `<p class="code">${net.code}</p><button class="shout" data-copy>📋 Zkopírovat odkaz s pozvánkou</button><p class="small" id="copied"></p>` : ''}<button class="shout" data-hang>Zrušit</button>`
+      const body = st === 'host' ? `<h3>Tvoje párty (${MODES[size][1]}, ${even ? 'souměrná' : 'různorodá'} mapa)</h3><p>${net.what === 'host' ? 'Pošli kamarádovi tenhle kód a nech hru otevřenou:' : 'Zakládám párty…'}</p>${net.what === 'host' ? `<p class="code">${net.code}</p><button class="shout" data-copy>📋 Zkopírovat odkaz s pozvánkou</button><p class="small" id="copied"></p>` : ''}<button class="shout" data-hang>Zrušit</button>`
         : st === 'join' ? `<p>Připojuji se k párty <b>${esc(net.code)}</b>…</p><button class="shout" data-hang>Zrušit</button>`
         : st === 'random' ? `<p>Hledám soupeře na ${MODES[size][1]}…</p><p class="small">Najdu jen toho, kdo má tohle hledání otevřené ve stejnou chvíli a stejně velkou bitvu. Nech hru otevřenou.</p><button class="shout" data-hang>Zrušit</button>`
         : st === 'met' ? '<p>Soupeř nalezen, připravuji bojiště…</p>'
-        : `${net.say ? `<p class="hint">${esc(net.say)}</p>` : ''}${chips}<button class="seal" data-host>Založit párty</button>
-          <p class="small">Máš kód od kamaráda? Velikost bitvy určí on.</p><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-join>Připojit se</button></div>
+        : `${net.say ? `<p class="hint">${esc(net.say)}</p>` : ''}${chips}<div class="chips"><button data-even="1" class="${even ? 'on' : ''}">⚖️ Souměrná mapa</button><button data-even="" class="${even ? '' : 'on'}">🏞 Různorodá mapa</button></div>
+          <p class="small">${even ? 'Obě strany mají přesně stejný terén, nikdo nemá výhodu.' : 'Každá strana má jiný terén a jiný počet úkrytů, někdy i tvrz. Jedna strana může mít trochu výhodu.'}</p><button class="seal" data-host>Založit párty</button>
+          <p class="small">Máš kód od kamaráda? Velikost bitvy i mapu určí on.</p><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-join>Připojit se</button></div>
           <button class="seal" data-random>Náhodný soupeř</button>
+          <p class="small">Mapu určí ten, kdo začal hledat dřív.</p>
           <p class="small">Hraje se přímo mezi oběma zařízeními, takže se dozvědí svoji IP adresu. Jméno ani zprávy se neposílají.</p>`;
       return `<div class="page">${back('Proti hráči')}${body}</div>`;
     },
@@ -74,10 +81,10 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
           <div class="grid"><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
     },
     modes() {
-      const soon = (i, n, t) => `<button class="big-mode" disabled><span class="ico">${i}</span><span><b>${n}</b><small>${t}</small></span><em>Brzy</em></button>`;
       return `<div class="sheet mbot">${back('Vyber režim')}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === size ? ' on' : ''}" data-size="${k}"><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join('')}
         <button class="big-mode" data-go="duel"><span class="ico">🤝</span><span><b>Proti hráči</b><small>S kamarádem přes kód, nebo náhodný soupeř.</small></span></button>
-        <button class="big-mode" data-go="story"><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>${soon('🧩', 'Minihry', 'Krátký trénink paměti, logiky a znalostí.')}</div>`;
+        <button class="big-mode" data-go="story"><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>
+        <button class="big-mode" data-go="mini"><span class="ico">🧩</span><span><b>Minihry</b><small>Krátký trénink paměti, logiky a znalostí s odměnami.</small></span></button></div>`;
     },
     stats() {
       const l = store.battles(), r = store.rank(l);
@@ -99,19 +106,20 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
         <p class="small">Výhra čest přidá, prohra ubere, a když jí ubude moc, hodnost klesne. Čím vyšší hodnost, tím méně dá výhra a tím víc bolí prohra. Lepší Paměť a Logika zvyšují zisk a zmírňují ztrátu. Ašigaru o nic nepřichází. Odemčený vzhled ti zůstane.</p>
         <h3>Zlepšení</h3><p class="small">Průměr všech bitev od posledního vynulování.</p>${store.CATS.map(box).join('')}<button class="shout" data-reset>${sure ? 'Opravdu začít počítat od nuly?' : 'Vynulovat zlepšení'}</button>
         <h3>Postup</h3><p class="small">Dnešní průměr násobený součtem průměrů z předchozích dnů, dokud řada není přerušená.</p>${store.CATS.map(prog).join('')}
+        <h3>Minihry</h3><div class="stat">${Object.entries(mini.GAMES).map(([k, g]) => { const m = mini.load(); return `<p>${g.icon} <b>${g.name}</b> <span class="small">úroveň ${mini.levelOf(m, k)}, ${m.rounds[k] ? `nejlíp ${m.best[k]} %, odehraných kol ${m.rounds[k]}` : 'zatím nehráno'}</span></p>`; }).join('')}</div>
         <h3>Odznaky</h3><div class="badges">${Object.entries(store.BADGES).map(([k, [i, n, t]]) => `<div class="${store.hasBadge(k, l) ? '' : 'off'}"><span>${i}</span><b>${n}</b><small>${t}</small></div>`).join('')}</div>
         <h3>Poslední bitvy</h3>${l.length ? `<table>${l.slice(-12).reverse().map(b => `<tr><td>${+b.d.slice(8)}. ${+b.d.slice(5, 7)}.</td><td>${b.story ? '📜 ' : ''}${b.size} na ${b.size}</td><td>${b.win === null ? '' : b.win ? 'výhra' : 'prohra'}</td><td>P ${pct(b.memory)}</td><td>L ${pct(b.logic)}</td><td>${b.top ? '−50 %' : ''}</td></tr>`).join('')}</table>` : '<p class="small">Zatím žádná.</p>'}</div>`;
     },
     editor() {
       const p = store.profile(), l = store.battles(), part = store.PARTS[tab];
-      return `<div class="mtop slim">${back('Velitel')}</div><div class="mbot sheet"><p class="small">Otáčej postavou tažením prstu.</p>
+      return `<div class="mtop slim">${back('Velitel')}</div><div class="mbot sheet"><p class="small">Otáčej postavou tažením prstu. 🪙 ${mini.load().mon} mon z miniher.</p>
         <label>Jméno<input id="nm" maxlength="18" value="${esc(p.name)}" placeholder="Velitel"></label>
         <div class="chips tabs2">${Object.entries(store.PARTS).map(([k, q]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${q.name}</button>`).join('')}</div>
-        <div class="opts">${Object.entries(part.of).map(([k, [n, color, need]]) => { const lock = store.lockOf(need, l); return `<button data-opt="${k}" class="${p[tab] === k ? 'on' : ''}" ${lock ? 'disabled' : ''}>${color ? `<i style="background:${color}"></i>` : ''}${n}${lock ? `<small>🔒 ${lock}</small>` : ''}</button>`; }).join('')}</div>
+        <div class="opts">${Object.entries(part.of).map(([k, [n, color, need]]) => { const lock = store.lockOf(need, l, tab, k), price = lock ? store.priceOf(need) : 0; return `<button ${price ? `data-buy="${k}"` : `data-opt="${k}"`} class="${p[tab] === k ? 'on' : ''}" ${lock && !price ? 'disabled' : ''}>${color ? `<i style="background:${color}"></i>` : ''}${n}${price ? `<small>${buying === tab + k ? mini.load().mon >= price ? `Koupit za ${price} mon?` : `Chybí ti ${price - mini.load().mon} mon` : `🪙 ${price} mon`}</small>` : lock ? `<small>🔒 ${lock}</small>` : ''}</button>`; }).join('')}</div>
         ${note ? `<p class="small">${esc(note)}</p>` : ''}</div>`;
     },
     mini() {
-      return `<div class="page">${back('Minihry')}${[['🧠', 'Paměť', 'Zapamatuj si rozestavení a poslechni si hlášení.'], ['♟️', 'Logika', 'Krátké taktické hádanky.'], ['📚', 'Znalosti', 'Japonsko, zbraně a období Sengoku.'], ['🔀', 'Kombinovaný režim', 'Od každého trochu.']].map(([i, n, t]) => `<div class="big-mode soon"><span class="ico">${i}</span><span><b>${n}</b><small>${t}</small></span><em>Brzy</em></div>`).join('')}</div>`;
+      return `<div class="page">${back('Minihry')}${games.overview()}</div>`;
     },
     data() {
       return `<div class="page">${back('Nastavení')}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
@@ -128,14 +136,22 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     root.dataset.last = screen;
     const on = (q, fn) => root.querySelectorAll(q).forEach(b => b.onclick = () => fn(b));
     on('[data-go]', b => { note = ''; api.show(b.dataset.go); });
+    on('[data-mini]', b => games.start(b.dataset.mini));
     on('[data-play]', () => start(size)); on('[data-story]', startStory);
     on('[data-restart]', () => { if (!sure) { sure = true; return draw(); } sure = false; story.save(null); draw(); });
     on('[data-size]', b => { size = +b.dataset.size; store.saveMode(size); api.show('home'); });
     on('[data-reset]', () => { if (!sure) { sure = true; return draw(); } sure = false; store.resetImprovement(); draw(); });
-    on('[data-tab]', b => { tab = b.dataset.tab; view.cam.turn = ['back', 'mon', 'monColor'].includes(tab) ? Math.PI + 0.35 : 0.35; draw(); });
-    on('[data-opt]', b => { const p = store.profile(); p[tab] = b.dataset.opt; store.saveProfile(p); view.cam.weapon = p.weapon; view.setLook(store.lookOf(p)); draw(); });
+    on('[data-buy]', b => { // první ťuknutí ukáže na postavě, jak to vypadá, druhé koupí
+      const k = b.dataset.buy, price = store.priceOf(store.PARTS[tab].of[k][2]);
+      if (buying !== tab + k) { buying = tab + k; view.setLook(store.lookOf({ ...store.profile(), [tab]: k })); return draw(); }
+      if (!mini.buy(store.goods(tab, k), price)) return;
+      buying = ''; const p = store.profile(); p[tab] = k; store.saveProfile(p); view.setLook(store.lookOf(p)); draw();
+    });
+    on('[data-tab]', b => { buying = ''; view.setLook(store.lookOf(store.profile())); tab = b.dataset.tab; view.cam.turn = ['back', 'mon', 'monColor'].includes(tab) ? Math.PI + 0.35 : 0.35; draw(); });
+    on('[data-opt]', b => { buying = ''; const p = store.profile(); p[tab] = b.dataset.opt; store.saveProfile(p); view.cam.weapon = p.weapon; view.setLook(store.lookOf(p)); draw(); });
     on('[data-ai]', showSettings); on('[data-full]', full);
     on('[data-dsize]', b => { size = +b.dataset.dsize; draw(); });
+    on('[data-even]', b => { even = !!b.dataset.even; draw(); });
     on('[data-host]', () => seek('host', newCode())); on('[data-random]', () => seek('random'));
     on('[data-hang]', () => { hang(); draw(); });
     on('[data-join]', () => { const c = cleanCode(root.querySelector('#code').value); if (c.length === 6) seek('join', c); else { net.say = 'Kód má šest znaků.'; draw(); } });

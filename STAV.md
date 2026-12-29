@@ -167,16 +167,26 @@ s nastavitelným odstupem 2–10 m).
 - Karta: „Všichni“ a „Zrušit označení“ mají vlastní řádek pod jmény.
 - Zkoušky: `test/scout.test.mjs`.
 
+## Verze 3.1 – souboj s vlastními mapami, záložní AI, dostřel, minihry
+- Souboj hráčů: `makeWorld(seed, { duel, even })`. `even: false` = různorodá mapa (jiný terén, počty úkrytů i tvrze); host ji vidí normálně, soupeř otočenou o 180° (`turnWorld`, `turnFort`). Volbu posílá zakladatel ve zprávě `start`.
+- Rytmus souboje: první rozkaz celému týmu, pauzy jen za sebe, celému týmu nejvýš `SHOUTS`× jako proti počítači. Bez průzkumu a otázek. Každý hráč používá svoje klíče k AI, klíče se neposílají.
+- AI: `PROVIDERS` v ai.js (Gemini, OpenRouter, Groq, ChatGPT, jiné). `runners` střídá firmy, `callTacticalAI` se po 0,3 trpělivosti nebo po chybě ptá další a bere první použitelnou odpověď. Přetížení a vyčerpání si pamatuje v `resting`. Dotazy jsou samostatné, přepnutím se kontext neztratí.
+- Příběh: okolnost „pripraveni“ už nedává životy, nepřátelé začínají za kryty (`digIn`). U AI platí jen s `delay` hodiny nebo den, jinak se zruší.
+- Vystřelit do porostu: `reach` v planner.js kreslí dostřel označených a barví porosty (zelená, žlutá, oranžová), `shotWarnings` upozorní na chůzi dopředu a na překážku.
+- Minihry: `mini.js` (úlohy s jediným řešením, úrovně, mince mon, výhody), `quiz.js` (otázky), `miniui.js` (obrazovky). Výhody `PERKS` se používají před bitvou proti počítači. Mince kupují vzhled (`mon:40` v profile.js). Body cti dávají dál jen bitvy.
+- Balvan už nestojí před schody tvrze.
+- Zkoušky: `test/mini.test.mjs`, rozšířené `ai`, `duel`, `story`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
 
 ## Další krok (popis od hráče, příloha „hlavní menu a příběh“)
 1. Příběh (hráč ho odložil, teď je na řadě funkčnost bitvy)
-2. Minihry (paměť, logika, znalosti); brnění v boji; ikona a manifest na plochu
+2. Brnění v boji; další druhy úloh do miniher podle ohlasu hráče
 3. Doladit obtížnost otázek a 10 na 10 podle zkušeností se skutečným Gemini
 
 ## Známé meze
 Keř + obchvat: offline parser rozumí běžným obratům, ne libovolné větě.
 ## Fáze 2
-Minihry, editor vzhledu, širší statistiky.
+Širší statistiky, balíček pro Google Play.

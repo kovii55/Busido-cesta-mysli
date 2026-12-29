@@ -1,4 +1,5 @@
 import { clean } from './story.js';
+import * as mini from './mini.js';
 // Uložený postup hráče: vzhled Velitele, výsledky bitev, hodnost, odznaky, grafy a záloha. API klíč sem nepatří.
 const K = { look: 'busido.velitel', battles: 'busido.bitvy', reset: 'busido.zlepseni.od', mode: 'busido.rezim', old: 'busido.pamet', ideas: 'busido.napady', story: 'busido.pribeh' };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -78,27 +79,34 @@ export const BADGES = {
   pet: ['🖐', 'Velitel pětice', 'Vyhraj 5 na 5', l => l.some(b => b.win && b.size === 5)],
   deset: ['🏯', 'Vojevůdce', 'Vyhraj 10 na 10', l => l.some(b => b.win && b.size === 10)],
   poctivy: ['🙈', 'Bez pohledu shora', '5 bitev bez pohledu shora', l => l.filter(b => !b.top).length >= 5],
+  hlidka: ['🌙', 'Noční hlídka', 'Paměť v minihrách na úrovni 5', () => mini.load().lvl.pamet >= 5],
+  rada: ['🧩', 'Hlava rady', 'Logika v minihrách na úrovni 5', () => mini.load().lvl.logika >= 5],
+  ucenec: ['📚', 'Učenec', 'Znalosti v minihrách na úrovni 5', () => mini.load().lvl.znalosti >= 5],
+  mistr: ['🎓', 'Zkouška mistra', 'Zkouška mistra bez jediné chyby', () => mini.load().best.mix === 100],
   tyden: ['📅', 'Vytrvalec', 'Hraj 7 dní po sobě', l => streak(l) >= 7],
 };
 export const hasBadge = (id, l = battles()) => BADGES[id][3](l);
 
 // --- vzhled Velitele ---
-export const PALETTE = { cervena: ['Karmínová', '#8e2226'], cerna: ['Lakovaná černá', '#23201f'], modra: ['Tmavě modrá', '#253a5e'], bronz: ['Bronzová', '#8a5a2b', 'rank:1'], mech: ['Mechová', '#4a5c33', 'rank:1'], fialova: ['Fialová', '#5a3266', 'badge:pamet3'], bila: ['Sněhová', '#d8d0c2', 'badge:sto'] };
-export const LACES = { zlata: ['Zlatá', '#e0b45a'], bila: ['Bílá', '#efe6d3'], cervena: ['Červená', '#c8323a'], tyrkys: ['Tyrkysová', '#63b8ad', 'badge:krev'], ruzova: ['Sakurová', '#f0a0b6', 'badge:logika3'] };
+export const PALETTE = { cervena: ['Karmínová', '#8e2226'], cerna: ['Lakovaná černá', '#23201f'], modra: ['Tmavě modrá', '#253a5e'], bronz: ['Bronzová', '#8a5a2b', 'rank:1'], mech: ['Mechová', '#4a5c33', 'rank:1'], fialova: ['Fialová', '#5a3266', 'badge:pamet3'], bila: ['Sněhová', '#d8d0c2', 'badge:sto'], nefrit: ['Nefritová', '#3d7d68', 'mon:40'], pulnoc: ['Půlnoční', '#2a2352', 'mon:70'], zlato: ['Zlatá', '#b68a34', 'mon:180'] };
+export const LACES = { zlata: ['Zlatá', '#e0b45a'], bila: ['Bílá', '#efe6d3'], cervena: ['Červená', '#c8323a'], tyrkys: ['Tyrkysová', '#63b8ad', 'badge:krev'], ruzova: ['Sakurová', '#f0a0b6', 'badge:logika3'], stribro: ['Stříbrná', '#c4ccd2', 'mon:30'], jantar: ['Jantarová', '#e2862a', 'mon:50'] };
 export const PARTS = {
   helmet: { name: 'Přilba', of: { kasa: ['Kasa (klobouk)'], kabuto: ['Kabuto'], celenka: ['Čelenka'], rohata: ['Kabuto s límcem', '', 'rank:2'] } },
-  crest: { name: 'Hřeben (maedate)', of: { none: ['Žádný'], srpek: ['Srpek měsíce'], kriz: ['Kříž'], rohy: ['Rohy', '', 'badge:krev'], vejir: ['Vějíř', '', 'badge:pamet3'], slunce: ['Slunce', '', 'badge:deset'] } },
+  crest: { name: 'Hřeben (maedate)', of: { none: ['Žádný'], srpek: ['Srpek měsíce'], kriz: ['Kříž'], rohy: ['Rohy', '', 'badge:krev'], vejir: ['Vějíř', '', 'badge:pamet3'], slunce: ['Slunce', '', 'badge:deset'], plamen: ['Plamen', '', 'mon:80'], vazka: ['Vážka', '', 'mon:120'] } },
   armor: { name: 'Zbroj (dó)', of: PALETTE },
   lace: { name: 'Šňůrování', of: LACES },
   back: { name: 'Záda', of: { none: ['Nic'], plast: ['Plášť'], prapor: ['Praporec', '', 'badge:pet'] } },
-  mon: { name: 'Znak klanu (mon)', of: { kruh: ['Kruh'], supiny: ['Tři šupiny'], kvet: ['Květ'], kriz: ['Kříž'], vlna: ['Pruhy', '', 'badge:poctivy'], hvezda: ['Hvězda', '', 'badge:tyden'] } },
+  mon: { name: 'Znak klanu (mon)', of: { kruh: ['Kruh'], supiny: ['Tři šupiny'], kvet: ['Květ'], kriz: ['Kříž'], vlna: ['Pruhy', '', 'badge:poctivy'], hvezda: ['Hvězda', '', 'badge:tyden'], sipy: ['Zkřížené šípy', '', 'mon:60'] } },
   monColor: { name: 'Barva znaku', of: LACES },
   weapon: { name: 'Zbraň do menu', of: { katana: ['Katana'], jari: ['Jari'], naginata: ['Naginata'], odaci: ['Ó-dači'], kanabo: ['Kanabó'], jumi: ['Jumi'], teppo: ['Teppó'] } },
 };
 const DEFAULT = { name: '', helmet: 'kasa', crest: 'none', armor: 'cervena', lace: 'zlata', back: 'none', mon: 'kruh', monColor: 'zlata', weapon: 'katana' };
-export function lockOf(need, l = battles()) { // null = odemčeno, jinak podmínka slovy
+export const priceOf = need => need?.startsWith('mon:') ? +need.slice(4) : 0;
+export const goods = (part, opt) => `${part === 'monColor' ? 'lace' : part}.${opt}`; // barva šňůr platí i pro znak
+export function lockOf(need, l = battles(), part = '', opt = '') { // null = odemčeno, jinak podmínka slovy
   if (!need) return null;
   const [kind, v] = need.split(':');
+  if (kind === 'mon') return mini.load().own.includes(goods(part, opt)) ? null : `${v} mon`;
   if (kind === 'rank') return rank(l).best >= +v ? null : `Hodnost ${RANKS[+v][1]}`;
   return hasBadge(v, l) ? null : BADGES[v][2];
 }
@@ -116,7 +124,7 @@ export const recentIdeas = () => read(K.ideas, []);
 export const saveIdeas = l => write(K.ideas, [...recentIdeas(), ...l].slice(-24));
 
 // --- záloha ---
-export const exportData = () => JSON.stringify({ hra: 'BUŠIDÓ: Cesta mysli', verze: 1, vytvoreno: new Date().toISOString(), velitel: read(K.look, null), bitvy: battles(), zlepseniOd: read(K.reset, 0), rezim: lastMode(), pribeh: read(K.story, null) }, null, 1);
+export const exportData = () => JSON.stringify({ hra: 'BUŠIDÓ: Cesta mysli', verze: 1, vytvoreno: new Date().toISOString(), velitel: read(K.look, null), bitvy: battles(), zlepseniOd: read(K.reset, 0), rezim: lastMode(), pribeh: read(K.story, null), minihry: mini.load() }, null, 1);
 export function importData(text) {
   let j;
   try { j = JSON.parse(text); } catch { throw new Error('Soubor není platná záloha (JSON).'); }
@@ -126,6 +134,7 @@ export function importData(text) {
   write(K.battles, list.slice(-1000));
   write(K.reset, Math.max(0, Math.min(list.length, Number(j.zlepseniOd) || 0)));
   if (j.velitel && typeof j.velitel === 'object') { const p = { ...DEFAULT }; for (const k in DEFAULT) if (typeof j.velitel[k] === 'string') p[k] = j.velitel[k].slice(0, 24); write(K.look, p); }
+  if (j.minihry) mini.save(mini.clean(j.minihry));
   const tale = clean(j.pribeh); if (tale) write(K.story, tale);
   return list.length;
 }

@@ -34,6 +34,7 @@ function emblem(kind, color) {
   if (kind === 'kvet') return [0, 1, 2, 3, 4].map(i => at(disc(0.055, 10), Math.sin(i * 1.257) * 0.085, Math.cos(i * 1.257) * 0.085)).concat([at(disc(0.035, 8))]);
   if (kind === 'kriz') return [at(strip(0.08, 0.3)), at(strip(0.3, 0.08))];
   if (kind === 'vlna') return [-0.09, 0, 0.09].map(d => at(strip(0.28, 0.05), 0, d));
+  if (kind === 'sipy') return [-1, 1].flatMap(s => [at(strip(0.035, 0.3), 0, 0, s * Math.PI / 4), at(new THREE.CircleGeometry(0.05, 3), s * -0.115, 0.115, Math.PI / 2 + s * Math.PI / 4)]);
   if (kind === 'hvezda') return [0, 1, 2].map(i => at(strip(0.05, 0.32), 0, 0, i * Math.PI / 3));
   return [at(new THREE.RingGeometry(0.085, 0.14, 22)), at(disc(0.045, 12))];
 }
@@ -137,6 +138,11 @@ export function makeFigure(look, { ink = false } = {}) {
     }
   }
   if (look.crest === 'vejir') for (let i = -2; i <= 2; i++) parts.push([cyl(0.052, 0.012, 0.3, 4), i % 2 ? '#c8323a' : gold, Math.sin(i * 0.36) * 0.15, by - 0.03 + Math.cos(i * 0.36) * 0.15, cz + Math.abs(i) * 0.002, 0, 0, -i * 0.36, 1, 1, 0.22]);
+  if (look.crest === 'plamen') for (const [x, h, w, lean] of [[0, 0.34, 0.05, 0], [-0.075, 0.24, 0.042, 0.3], [0.075, 0.24, 0.042, -0.3], [-0.13, 0.15, 0.034, 0.65], [0.13, 0.15, 0.034, -0.65]]) parts.push([new THREE.ConeGeometry(w, h, 7), x ? gold : '#c8323a', x, by - 0.02 + h / 2 - Math.abs(x) * 0.15, cz + (x ? 0 : 0.006), 0, 0, lean, 1, 1, 0.35]);
+  if (look.crest === 'vazka') { // vážka couvat neumí, proto ji samurajové nosili pro štěstí
+    parts.push([cyl(0.017, 0.01, 0.26, 6), gold, 0, by + 0.09, cz], [ball(0.032, 8), gold, 0, by + 0.235, cz], [ball(0.016, 6), '#c8323a', -0.022, by + 0.25, cz + 0.018], [ball(0.016, 6), '#c8323a', 0.022, by + 0.25, cz + 0.018]);
+    for (const s of [-1, 1]) for (const [y, a, len] of [[0.19, 0.22, 0.2], [0.14, -0.12, 0.17]]) parts.push([ball(1, 10), '#e9dcb8', s * (0.02 + Math.cos(a) * len / 2), by + y + Math.sin(a) * len / 2, cz, 0, 0, s * a, len / 2, 0.026, 0.006]);
+  }
   if (look.crest === 'slunce') { const y = by + 0.17; parts.push([cyl(0.1, 0.1, 0.022, 20), gold, 0, y, cz, Math.PI / 2]); for (let i = 0; i < 12; i++) parts.push([new THREE.ConeGeometry(0.022, 0.09, 4), gold, Math.sin(i * 0.5236) * 0.142, y + Math.cos(i * 0.5236) * 0.142, cz, 0, 0, -i * 0.5236, 1, 1, 0.45]); }
   const flag = look.back === 'prapor', cape = look.back === 'plast', ink2 = look.monColor === L ? A : look.monColor;
   if (cape) parts.push([cyl(0.3, 0.5, 1.02, 14, 1), L, 0, 0.83, -0.16, 0.12, 0, 0, 0.95, 1, 0.62], [box(0.5, 0.05, 0.1), L, 0, 1.33, -0.17]);

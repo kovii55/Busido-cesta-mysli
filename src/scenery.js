@@ -276,7 +276,7 @@ export function buildScenery(w, r, group) {
       for (const s of [-2.6, 2.6]) {
         const l = new THREE.Group(), st = lambert(L.stone);
         l.add(mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.8, 6), st, 0, 0.4, 0), mesh(new THREE.BoxGeometry(0.42, 0.34, 0.42), new THREE.MeshBasicMaterial({ color: '#ffc873' }), 0, 0.97, 0), mesh(new THREE.ConeGeometry(0.48, 0.3, 4), st, 0, 1.29, 0));
-        place(shade(l), f.x + s, f.z + 1);
+        place(shade(l), f.x + s, f.z + (f.back || (w.duel && w.even && f.z > 0) ? -1 : 1));
       }
     }
   }
