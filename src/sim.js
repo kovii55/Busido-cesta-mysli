@@ -960,15 +960,15 @@ function coverSpot(sim, u, f) {
   const guns = threats(sim).length ? threats(sim) : [{ x: f.x - Math.sin(a) * 12, z: f.z - Math.cos(a) * 12 }];
   const mates = alive(sim, u.team).filter(o => o !== u && o.hide).map(o => o.hide);
   // volné místo, které balvan opravdu kryje před co nejvíce střelci
-  let pick = null, best = 0;
+  let pick = null, best = -1;
   const here = mates.filter(m => m.id === f.id).length; // za společným balvanem se mačkají v řadách za sebou
-  for (const rad of [0.75, 0.95, 1.2, 1.5, ...(here > 1 ? [1.9, 2.3, 2.7, 3.1, 3.5, 3.9] : [])]) {
+  for (const rad of [0.75, 0.95, 1.2, 1.5, ...(here ? [1.9, 2.3, 2.7, 3.1, 3.5, 3.9].slice(0, here > 1 ? 6 : 3) : [])]) {
     for (const off of [0, 0.45, -0.45, 0.25, -0.25, 0.65, -0.65]) {
       const rr = f.radius + rad, p = { x: f.x + Math.sin(a + off) * rr, z: f.z + Math.cos(a + off) * rr };
       if (!walkable(sim.grid, p.x, p.z) || mates.some(m => dist(m, p) <= (here > 1 ? 0.9 : 1.05))) continue;
       // s rezervou: kryté musí být i místo o kousek vedle
       const sx = Math.cos(a + off) * 0.25, sz = -Math.sin(a + off) * 0.25;
-      const covered = guns.filter(g => blockedBy(sim, g, p) && blockedBy(sim, g, { x: p.x + sx, z: p.z + sz }) && blockedBy(sim, g, { x: p.x - sx, z: p.z - sz })).length;
+      const covered = guns.reduce((n, g) => n + (!blockedBy(sim, g, p) ? 0 : blockedBy(sim, g, { x: p.x + sx, z: p.z + sz }) && blockedBy(sim, g, { x: p.x - sx, z: p.z - sz }) ? 1 : 0.5), 0); // napůl krytý je lepší než nekrytý
       if (covered > best) { pick = p; best = covered; }
     }
     if (best === guns.length) break;

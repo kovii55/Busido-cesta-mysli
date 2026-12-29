@@ -112,7 +112,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
   const plan = sides.map(s => ({ s, left: roll(least, most), lean: (lay() - 0.5) * 15, wide: 5 + lay() * 10, bushes: roll(size > 5 ? 3 : 2, size > 5 ? 6 : 5) }));
   const rocks = (p, n, z0, z1, xMax) => {
     for (let i = 0; i < 500 && n > 0 && p.left > 0; i++) {
-      const x = i < 250 ? p.lean + (lay() + lay() - 1) * p.wide : (lay() - 0.5) * 2 * xMax, z = p.s * (z0 + lay() * (z1 - z0)), rad = 0.8 + lay() * 0.7;
+      const x = i < 250 ? p.lean + (lay() + lay() - 1) * p.wide : (lay() - 0.5) * 2 * xMax, z = p.s * (z0 + lay() * (z1 - z0)), rad = 0.95 + lay() * 0.55;
       if (Math.abs(z) > 10.5 && Math.abs(x) < 11) continue; // tábory zůstanou volné, tým se v nich řadí
       if (Math.abs(x) < xMax && free(x, z, rad)) { add('boulder', x, z, rad); n--; p.left--; }
     }
@@ -122,7 +122,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
   for (const p of plan) p.s > 0 ? scatter('bush', p.bushes, -13, 13, 3.5, 13, 1.1, 1.5 + wide) : scatter('bush', p.bushes, -13, 13, -13, -3.5, 1.1, 1.5 + wide);
   const gateRoll = r();
   for (const gx of gateRoll < 0.3 ? [0] : gateRoll < 0.75 ? [-10, 10] : [-12, 0, 12]) add('torii', gx + between(-1.5, 1.5), between(-17, -14), 1.5);
-  for (const p of plan) rocks(p, 99, 2.6, 15.5, 17);
+  for (const p of plan) rocks(p, 99, 2.4, 11.5, 15.5); // ne až v rozích za táborem, tam by nikoho nekryly
   const trees = [];
   for (let i = 0; i < 400 && trees.length < 22; i++) {
     const x = between(-19, 19), z = between(-19, 19);
@@ -188,7 +188,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null } = {}) { /
   // tvrz mohla nějaký úkryt nahradit: aspoň jeden na dva bojovníky zůstane vždycky
   const extra = rng(seed + 707), need = Math.ceil(size / 2);
   for (const s of duel ? [1] : [1, -1]) for (let i = 0; i < 500 && features.filter(f => f.type === 'boulder' && sideOf(f.z) === sideOf(s * 9)).length < need; i++) {
-    const x = extra() * 33 - 16.5, z = s * (3.5 + extra() * 12), rad = 0.85 + extra() * 0.4;
+    const x = extra() * 31 - 15.5, z = s * (3.5 + extra() * 7), rad = 0.85 + extra() * 0.4;
     if (free(x, z, rad) && !forts.some(f => Math.hypot(f.x - x, f.z - z) < 5.5) && !trees.some(t => Math.hypot(t.x - x, t.z - z) < rad + 1.2) && !crossings.some(c => Math.hypot(c.x - x, riverZ(c.x) - z) < 4.5)) { const f = add('boulder', x, z, rad); if (duel) add('boulder', -x, -z, rad).kind = f.kind; }
   }
   for (const f of features) {
