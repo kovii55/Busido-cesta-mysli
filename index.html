@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-wpugmXcXoGfTRtqV/Da7FR1jHZk3v0V2uCECHGsCOhk=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-dhwnHiadwnt+Al5r16kulnZc0UoyIB/ihpO4tsH7U3E=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -15934,7 +15934,18 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
   const man2 = (id) => P2?.men.find((m) => m.id === id), linked2 = (m) => m?.links.some((l) => l.open), sort = () => {
     P2.men.sort((a, b) => a.o - b.o);
     P2.other = P2.men[0] ?? null;
+    label();
   };
+  function label() {
+    const seen = {};
+    P2.name = tidyText(me().name).slice(0, 18) || "Velitel";
+    for (const m of [P2, ...P2.men].sort((a, b) => a.o - b.o)) {
+      const base = m === P2 ? P2.name : m.raw ?? m.name;
+      if (!base) continue;
+      const n = seen[base] = (seen[base] ?? 0) + 1;
+      m.name = n > 1 ? `${base.slice(0, 15)} ${n}` : base;
+    }
+  }
   const line2 = (text) => {
     P2.chat.push({ sys: text });
     P2.chat = P2.chat.slice(-60);
@@ -16115,7 +16126,7 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
       if (P2.quick) q.o = link.host ? 1 : 0;
       P2.men.push(q);
     } else if (!atDoor && Number.isInteger(m.o)) q.o = m.o;
-    Object.assign(q, { name: tidyText(m.n).slice(0, 18) || "Velitel", points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? "") ? m.t : "", look: m.l && typeof m.l === "object" ? m.l : null, busy: m.w === 1, heard: now() });
+    Object.assign(q, { raw: tidyText(m.n).slice(0, 18) || "Velitel", points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? "") ? m.t : "", look: m.l && typeof m.l === "object" ? m.l : null, busy: m.w === 1, heard: now() });
     const fresh3 = !!link && !q.links.includes(link);
     if (fresh3) {
       for (const l of q.links) if (!l.open) l.close();
@@ -16307,7 +16318,7 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
     o: () => P2?.o ?? 0,
     men: () => P2?.men ?? [],
     man: man2,
-    name: () => tidyText(me().name).slice(0, 18) || "Velitel",
+    name: () => P2?.name ?? "Velitel",
     cast: (m) => cast2(m),
     post: post2,
     free: () => !!P2 && !P2.game && !busy2(),
@@ -17314,7 +17325,7 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
     const leave = '<button class="shout leave" data-pp="leave">🚪 Odejít z party</button>';
     if (!p.other) return `${top}${wait ? `<p>${wait}</p>` : `<p>Pošli kamarádům kód a nech hru otevřenou. Do party se vejde až ${party2.MAX} hráčů:</p>${codeBox(p)}${signed() ? `<h3>Pozvat přítele</h3>${friendRows(social.friends().filter((f) => f.state !== "pryc")) || '<p class="small">Nikdo z přátel teď není ve hře.</p>'}` : ""}${talk()}`}${leave}`;
     const add = signed() ? p.men.filter((m) => m.tag && !social.knows(m.tag)).map((m) => `<button class="shout" data-friend="${m.tag}">➕ Přidat do přátel: ${esc2(m.name)}</button>`).join("") : "";
-    const list2 = p.men.length < 2 ? `<div class="duo">${who2(me())}<span>⚔️</span>${who2(p.other)}</div>` : `<div class="crew">${who2(me())}${p.men.map((m) => who2({ ...m, name: `${m.busy ? "⚔️ " : ""}${m.name}` })).join("")}</div>`;
+    const mine = { ...me(), name: `${p.name ?? me().name} (ty)` }, list2 = p.men.length < 2 ? `<div class="duo">${who2(mine)}<span>⚔️</span>${who2(p.other)}</div>` : `<div class="crew">${who2(mine)}${p.men.map((m) => who2({ ...m, name: `${m.busy ? "⚔️ " : ""}${m.name}` })).join("")}</div>`;
     const call = party2.size < party2.MAX && signed() ? friendRows(social.friends().filter((f) => f.state !== "pryc" && f.state !== "party").slice(0, 5)) : "";
     return `${top}${list2}<div class="stat">${terms2()}</div><h3>Chat</h3>${talk()}<p class="small">Kód party: <b>${p.code}</b> · ${party2.size} z ${party2.MAX} hráčů</p><div class="chips"><button data-pp="copy">📋 Zkopírovat pozvánku</button></div><p class="small" id="copied"></p>${call ? `<h3>Pozvat přítele</h3>${call}` : ""}${add}${leave}`;
   }

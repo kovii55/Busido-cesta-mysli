@@ -66,7 +66,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
     const leave = '<button class="shout leave" data-pp="leave">🚪 Odejít z party</button>';
     if (!p.other) return `${top}${wait ? `<p>${wait}</p>` : `<p>Pošli kamarádům kód a nech hru otevřenou. Do party se vejde až ${party.MAX} hráčů:</p>${codeBox(p)}${signed() ? `<h3>Pozvat přítele</h3>${friendRows(social.friends().filter(f => f.state !== 'pryc')) || '<p class="small">Nikdo z přátel teď není ve hře.</p>'}` : ''}${talk()}`}${leave}`;
     const add = signed() ? p.men.filter(m => m.tag && !social.knows(m.tag)).map(m => `<button class="shout" data-friend="${m.tag}">➕ Přidat do přátel: ${esc(m.name)}</button>`).join('') : '';
-    const list = p.men.length < 2 ? `<div class="duo">${who(me())}<span>⚔️</span>${who(p.other)}</div>` : `<div class="crew">${who(me())}${p.men.map(m => who({ ...m, name: `${m.busy ? '⚔️ ' : ''}${m.name}` })).join('')}</div>`;
+    const mine = { ...me(), name: `${p.name ?? me().name} (ty)` }, list = p.men.length < 2 ? `<div class="duo">${who(mine)}<span>⚔️</span>${who(p.other)}</div>` : `<div class="crew">${who(mine)}${p.men.map(m => who({ ...m, name: `${m.busy ? '⚔️ ' : ''}${m.name}` })).join('')}</div>`;
     const call = party.size < party.MAX && signed() ? friendRows(social.friends().filter(f => f.state !== 'pryc' && f.state !== 'party').slice(0, 5)) : '';
     return `${top}${list}<div class="stat">${terms()}</div><h3>Chat</h3>${talk()}<p class="small">Kód party: <b>${p.code}</b> · ${party.size} z ${party.MAX} hráčů</p><div class="chips"><button data-pp="copy">📋 Zkopírovat pozvánku</button></div><p class="small" id="copied"></p>${call ? `<h3>Pozvat přítele</h3>${call}` : ''}${add}${leave}`;
   }

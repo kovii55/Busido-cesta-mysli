@@ -18,7 +18,9 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
   let P = null, note = '', seq = 0, lastSaid = 0, search = null, beat = 0;
   const tell = (what = '') => changed(what);
   const blank = o => ({ code: '', id: net.newCode() + net.newCode(), o: 0, token: net.newCode() + net.newCode(), quick: false, state: 'opening', men: [], other: null, chat: [], unread: 0, pen: null, cond: { q: 'duel', ...cond() }, offer: null, agreed: null, game: null, door: null, nest: null, dials: {}, tries: 0, get host() { return !!this.door; }, ...o });
-  const man = id => P?.men.find(m => m.id === id), linked = m => m?.links.some(l => l.open), sort = () => { P.men.sort((a, b) => a.o - b.o); P.other = P.men[0] ?? null; };
+  const man = id => P?.men.find(m => m.id === id), linked = m => m?.links.some(l => l.open), sort = () => { P.men.sort((a, b) => a.o - b.o); P.other = P.men[0] ?? null; label(); };
+  // Dva stejní „Velitelé“ se musí poznat: další v pořadí dostanou číslo, u všech stejné
+  function label() { const seen = {}; P.name = tidyText(me().name).slice(0, 18) || 'Velitel'; for (const m of [P, ...P.men].sort((a, b) => a.o - b.o)) { const base = m === P ? P.name : m.raw ?? m.name; if (!base) continue; const n = seen[base] = (seen[base] ?? 0) + 1; m.name = n > 1 ? `${base.slice(0, 15)} ${n}` : base; } }
   const line = text => { P.chat.push({ sys: text }); P.chat = P.chat.slice(-60); };
 
   // --- posílání: přímo, nebo přes někoho, kdo na něj vidí ---
@@ -86,7 +88,7 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
       q.o = atDoor ? top + 1 : Number.isInteger(m.o) ? m.o : top + 1; if (P.quick) q.o = link.host ? 1 : 0;
       P.men.push(q);
     } else if (!atDoor && Number.isInteger(m.o)) q.o = m.o;
-    Object.assign(q, { name: tidyText(m.n).slice(0, 18) || 'Velitel', points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? '') ? m.t : '', look: m.l && typeof m.l === 'object' ? m.l : null, busy: m.w === 1, heard: now() });
+    Object.assign(q, { raw: tidyText(m.n).slice(0, 18) || 'Velitel', points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? '') ? m.t : '', look: m.l && typeof m.l === 'object' ? m.l : null, busy: m.w === 1, heard: now() });
     const fresh = !!link && !q.links.includes(link);
     if (fresh) { for (const l of q.links) if (!l.open) l.close(); q.links.push(link); q.lost = null; }
     if (P.quick && link && !link.host && typeof m.r === 'string') P.token = m.r;
@@ -142,7 +144,7 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
   }
   function start(q, c) { const seed = Math.floor(Math.random() * 1e9); post(q.id, { k: 'start', ...c, seed }); go(q, c, seed); }
   function go(q, c, seed) { clear(); P.cond = { ...P.cond, ...c }; const { q: _, ...rest } = c; begin(channel(q), rest, seed); tell(); }
-  const cup = createCupNet({ now, newCode: () => net.newCode(), id: () => P?.id, o: () => P?.o ?? 0, men: () => P?.men ?? [], man, name: () => tidyText(me().name).slice(0, 18) || 'Velitel', cast: m => cast(m), post, free: () => !!P && !P.game && !busy(), watching, tell, cutOff: () => !P || !['on', 'wait'].includes(P.state) || globalThis.navigator?.onLine === false,
+  const cup = createCupNet({ now, newCode: () => net.newCode(), id: () => P?.id, o: () => P?.o ?? 0, men: () => P?.men ?? [], man, name: () => P?.name ?? 'Velitel', cast: m => cast(m), post, free: () => !!P && !P.game && !busy(), watching, tell, cutOff: () => !P || !['on', 'wait'].includes(P.state) || globalThis.navigator?.onLine === false,
     begin: (q, c, seed) => { clear(); begin(channel(q), c, seed); tell(); } });
 
   const penned = () => P.pen && now() - P.pen.t <= IDLE ? P.pen : null;
