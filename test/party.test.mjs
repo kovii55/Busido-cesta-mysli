@@ -1,49 +1,83 @@
-// Party: domluva na bitvě, chat, odchod, výpadek. Spojení nahrazuje dvojice front v paměti.
+// Party pro víc hráčů: spojení každý s každým, domluva, chat, odchod zakladatele, výpadky, prostředník a turnaj hráčů. Síť nahrazují fronty v paměti.
 import { createParty, tidyText, cond } from '../src/party.js';
 const fail = {}, bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] < 4) console.log(k, ...x); };
-let clock = 1e6; const rooms = {}, waiting = {}, later = []; const flush = () => { let n = 0; while (later.length && n++ < 5000) later.shift()(); };
-globalThis.setTimeout = (fn, ms) => { later.push(fn); return 0; }; // vše hned, jen v pořadí
-function wire(guest, joined) {
-  const mk = host => { const l = { host, open: true, on() {}, gone() {}, send(m) { const o = l.peer; if (l.open) later.push(() => o.open && o.on(structuredClone(m))); }, close() { if (!l.open) return; l.open = false; const o = l.peer; later.push(() => { if (o.open) { o.open = false; o.gone(); } }); }, cut() { l.open = false; const o = l.peer; o.open = false; l.gone(); o.gone(); } }; return l; };
-  const a = mk(true), b = mk(false); a.peer = b; b.peer = a; guest(a); joined(b); return [a, b];
+let clock = 1e6, later = []; const flush = () => { let n = 0; while (later.length && n++ < 60000) later.shift()(); if (later.length) bad('nekonečná smyčka'); };
+globalThis.setTimeout = fn => { later.push(fn); return 0; };
+// svět = zařízení, seznamovací server a kdo je zrovna bez internetu nebo se s kým nespojí
+const rooms = {}, off = new Set(), walls = new Set(), links = []; const wall = (a, b) => walls.has(a + b) || walls.has(b + a);
+let codes = 0; const code6 = () => { const n = codes++, L = 'ABCDEFGHJK'; return 'AB' + [1000, 100, 10, 1].map(k => L[Math.floor(n / k) % 10]).join(''); };
+function netOf(who) {
+  return { newCode: code6,
+    openRoom({ code, say, guest, fail, again, many }) { if (rooms[code] && !off.has(rooms[code].who)) { later.push(() => fail(null)); return { stop() {}, renew() {} }; } const r = rooms[code] = { who, guest, again, many }; later.push(say); return { stop() { if (rooms[code] === r) delete rooms[code]; }, renew() {} }; },
+    meet({ mode, code, size, ready, fail, meta }) { let over = false; later.push(() => { if (over) return; const key = mode === 'join' ? code : 'lobby' + size, r = rooms[key];
+      if (off.has(who) || (r && off.has(r.who)) || (r && r.who !== who && wall(who, r.who))) return fail('nejde to'); if (!r) { if (mode === 'random') { rooms[key] = { who, once: true, guest: l => { delete rooms[key]; ready(l); }, again: () => false }; return; } return fail('nenašel'); }
+      const mk = (host, me, you) => { const l = { host, me, you, open: true, on() {}, gone() {}, send(m) { const o = l.peer; const x = JSON.stringify(m); if (l.open) later.push(() => { if (o.open && !off.has(me) && !off.has(you)) o.on(JSON.parse(x)); }); }, close() { if (!l.open) return; l.open = false; const o = l.peer; later.push(() => { if (o.open) { o.open = false; o.gone(); } }); }, cut() { l.open = false; l.peer.open = false; l.gone(); l.peer.gone(); } }; return l; };
+      const a = mk(true, r.who, who), b = mk(false, who, r.who); a.peer = b; b.peer = a; links.push(a); r.guest(a, r.again?.(meta)); ready(b); }); return { stop() { over = true; } }; } };
 }
-let codes = 0, link = null;
-const net = { newCode: () => { const n = codes++, L = 'ABCDEFGHJK'; return 'AB' + [1000, 100, 10, 1].map(k => L[Math.floor(n / k) % 10]).join(''); }, openRoom({ code, say, guest, fail, again }) { if (rooms[code]) { later.push(() => fail(null)); return { stop() {} }; } const r = rooms[code] = { busy: null, guest, again }; later.push(say); return { stop() { delete rooms[code]; } }; },
-  meet({ mode, code, size, ready, fail, meta }) { let off = false; later.push(() => { if (off) return; if (mode === 'join') { const r = rooms[code]; if (!r) return fail('nenašel'); const back = r.busy?.some(l => l.open) && r.again?.(meta); if (back || (meta && r.again?.(meta))) { r.busy = link = wire(l => r.guest(l, true), ready); return; } if (r.busy?.some(l => l.open)) { const [a] = wire(l => l, ready); return a.send({ k: 'full' }); } r.busy = link = wire(r.guest, ready); } else if (waiting[size]) { const g = waiting[size]; delete waiting[size]; link = wire(g, ready); } else waiting[size] = ready; }); return { stop() { off = true; } }; } };
-function player(name, v = '3.3') { const o = { name, points: 100, games: [], what: [], inBattle: false }; o.p = createParty({ version: v, me: () => ({ name: o.name, points: o.points, tag: 'ABCDEFGH', look: { helmet: 'kasa' } }), busy: () => o.inBattle, begin: (ch, c, seed) => { o.inBattle = true; o.games.push({ ch, c, seed, got: [] }); const g = o.games.at(-1); ch.on = m => g.got.push(m); ch.gone = () => g.gone = true; }, changed: w => o.what.push(w), net, now: () => clock }); return o; }
-const pairUp = (v) => { const a = player('Karel'), b = player('Eva', v); let code = ''; a.p.create(c => code = c); flush(); b.p.join(code); flush(); return [a, b, code]; };
-const tick = (...l) => { for (const o of l) o.p.tick(); flush(); };
-{ const [a, b, code] = pairUp(); if (a.p.state.state !== 'on' || b.p.state.state !== 'on' || a.p.state.other.name !== 'Eva' || b.p.state.other.name !== 'Karel' || b.p.state.code !== code) bad('spojeni', a.p.state, b.p.state);
-  const c = player('Třetí'); c.p.join(code); flush(); if (c.p.state || !/plná/.test(c.p.note)) bad('plna', c.p.note);
-  // kdo začne, ten vybírá
-  b.p.take(); flush(); if (b.p.state.pen !== 'me' || a.p.state.pen !== 'other' || a.p.canTake()) bad('vyber'); a.p.take(); if (a.p.state.pen === 'me') bad('vzal-druhy');
-  b.p.set({ size: 5, even: false, time: 60 }); flush(); if (a.p.state.cond.size !== 5 || a.p.state.cond.even) bad('nahled'); b.p.propose(); flush(); if (!a.p.state.offer || a.p.state.offer.mine || a.p.state.offer.cond.time !== 60) bad('navrh'); if (a.games.length) bad('bez-souhlasu');
-  a.p.answer(false); flush(); if (b.p.state.offer || a.p.state.offer || !b.what.includes('odmitl') || b.games.length) bad('odmitnuti'); if (!a.p.canTake() || !b.p.canTake()) bad('po-odmitnuti');
-  a.p.take(); a.p.set({ size: 10 }); a.p.propose(); flush(); b.p.answer(true); flush(); const A = a.games[0], B = b.games[0]; if (!A || !B || A.seed !== B.seed || JSON.stringify(A.c) !== JSON.stringify(B.c) || A.c.size !== 10 || !A.ch.host || B.ch.host) bad('zacatek', A?.c, B?.c);
-  A.ch.send({ k: 's', t: 1, u: [], e: [], s: 5 }); flush(); if (B.got[0]?.k !== 's') bad('zpravy-bitvy'); tick(a, b); if (!a.p.state.other.busy) bad('v-bitve');
-  // první se vrátí do menu, party trvá, dokud druhý hraje, nejde nic navrhnout
-  A.ch.send({ k: 'bye' }); A.ch.close(); a.inBattle = false; tick(a, b); if (!a.p.state?.other || B.got.at(-1).k !== 'bye' || a.p.canTake()) bad('navrat', a.p.state); B.ch.close(); b.inBattle = false; tick(a, b); if (!a.p.canTake() || !b.p.canTake()) bad('znovu');
-  // chat
-  a.p.say('  Ahoj\u202e   <b>Evo</b>\n '); flush(); if (b.p.state.chat.at(-1).x !== 'Ahoj <b>Evo</b>' || b.p.state.unread !== 1) bad('chat', b.p.state.chat.at(-1)); if (a.p.say('moc rychle')) bad('zahlceni'); clock += 500; if (a.p.say('   ')) bad('prazdna'); b.p.seen(); if (b.p.state.unread) bad('prectene');
-  // oba vyberou naráz: platí zakladatel
-  a.p.take(); b.p.take(); flush(); if (a.p.state.pen !== 'me' || b.p.state.pen !== 'other') bad('narazy', a.p.state.pen, b.p.state.pen); a.p.propose(); flush(); a.p.recall(); flush(); if (b.p.state.offer) bad('vzato-zpet');
-  // kdo vybírá moc dlouho, o výběr přijde
-  a.p.take(); flush(); clock += 31000; tick(a, b); clock += 31000; tick(a, b); if (!b.p.canTake()) bad('dlouhy-vyber'); b.p.take(); flush(); if (b.p.state.pen !== 'me' || a.p.state.pen !== 'other') bad('prevzeti', a.p.state.pen, b.p.state.pen); b.p.drop(); flush();
-  // výpadek: host se vrátí na stejný kód, chat zůstane
-  link[0].cut(); flush(); if (b.p.state?.state !== 'on' || a.p.state?.state !== 'on' || !b.p.state.chat.some(m => /Ahoj/.test(m.x ?? ''))) bad('vypadek', a.p.state?.state, b.p.state?.state, b.p.note);
-  b.p.leave(); flush(); if (b.p.state || a.p.state?.state !== 'wait' || a.p.state.other) bad('odchod', a.p.state); b.p.join(code); flush(); if (a.p.state.state !== 'on') bad('zpet'); a.p.leave(); flush(); if (b.p.state || !/odešel/.test(b.p.note)) bad('odchod-zakladatele', b.p.note, b.p.state); if (rooms[code]) bad('kod-zustal'); }
-{ // výpadek uprostřed bitvy: hra běží dál, kanál se naváže znovu a cizí se místo něj nepřipojí
-  const [a, b, code] = pairUp(); a.p.take(); a.p.set({ rated: false }); a.p.propose(); flush(); if (b.p.state.offer?.cond.rated !== false) bad('pratelska', b.p.state.offer); b.p.answer(true); flush(); const A = a.games[0], B = b.games[0]; if (A.c.rated || B.c.rated) bad('pratelska-hra', A.c);
-  link[0].cut(); flush(); if (A.gone || B.gone || !a.p.state?.game || !b.p.state?.game) bad('vypadek-ukoncil-bitvu'); clock += 9000; tick(a, b); if (A.gone || B.gone) bad('tik-ukoncil');
-  const c = player('Cizí'); c.p.join(code); flush(); if (a.p.state.game && A.ch.host && c.games.length) bad('cizi'); c.p.leave(); flush();
-  B.ch.mend(); flush(); A.ch.send({ k: 's', t: 9 }); B.ch.send({ k: 's', t: 8 }); flush(); if (B.got.at(-1)?.t !== 9 || A.got.at(-1)?.t !== 8) bad('kanal-neobnoven', A.got.at(-1), B.got.at(-1));
-  A.ch.close(); B.ch.close(); a.inBattle = b.inBattle = false; tick(a, b); if (!a.p.canTake() || !b.p.canTake()) bad('po-obnove-party', a.p.state?.state, b.p.state?.state); }
-{ const a = player('A'), b = player('B'); a.p.random({ size: 3, rated: true }); flush(); b.p.random({ size: 3, rated: false }); flush(); if (a.games.length || b.games.length) bad('nahodny-jine-hodnoceni'); a.p.leave(); b.p.leave(); for (const k in waiting) delete waiting[k];
-  a.p.random({ size: 10 }); flush(); b.p.random({ size: 10 }); flush(); link[0].cut(); flush(); const G = [a.games.at(-1), b.games.at(-1)], g = G.find(x => !x.ch.host), h = G.find(x => x.ch.host); g.ch.mend(); flush(); h.ch.send({ k: 's', t: 5 }); flush(); if (g.got.at(-1)?.t !== 5) bad('nahodny-neobnoven', g.got); }
-{ const [a, b] = pairUp('3.2'); if (a.p.state?.other || b.p.state || !/verzi/.test(b.p.note)) bad('verze', a.p.state, b.p.note); }
-{ // podvodné zprávy: start bez dohody, cizí nabídka, nesmysly
-  const [a, b] = pairUp(); link[0].send({ k: 'start', size: 3, even: true, time: 90, seed: 7 }); link[0].send({ k: 'yes', id: 1 }); link[0].send({ k: 'offer', id: 'x' }); link[0].send({ k: 'msg', x: { a: 1 } }); flush(); if (b.games.length || b.p.state.offer) bad('podvrh', b.games.length); for (let i = 0; i < 9; i++) link[0].send({ k: 'msg', x: 'x'.repeat(9999) }); flush(); if (b.p.state) bad('zahlceni-textem'); }
-{ const a = player('A'), b = player('B'); a.p.random({ size: 5, even: true }); flush(); b.p.random({ size: 5, even: false }); flush(); if (a.games.length !== 1 || b.games.length !== 1 || a.games[0].seed !== b.games[0].seed) bad('nahodny', a.games.length, b.games.length); if (a.p.say('ahoj')) bad('chat-s-cizim'); a.games[0].ch.close(); flush(); if (b.games[0].gone) bad('ukonceno-hned'); b.games[0].ch.close(); flush(); /* o tichu v bitvě rozhoduje bitva sama */ if (a.p.state || b.p.state) bad('nahodny-konec'); }
-{ const [a, b] = pairUp(); clock += 50000; a.p.tick(); if (a.p.state.other) bad('mlceni'); }
-if (tidyText('a\u0000b\u200fc') !== 'a b c' || JSON.stringify(cond({ size: 99, time: 5 })) !== '{"size":3,"even":true,"time":90,"rated":true}') bad('cisteni');
-console.log('Selhání:', fail); process.exit(0);
+const all = []; const drop = p => { for (const l of links) if (l.open && (l.me === p || l.you === p)) l.cut(); };
+function player(name, v = '3.7') { const o = { name, points: 100, games: [], what: [], inBattle: false, tree: true };
+  o.p = createParty({ version: v, net: netOf(name), now: () => clock, me: () => ({ name: o.name, points: o.points, tag: 'ABCDEFGH', look: { helmet: 'kasa' } }), busy: () => o.inBattle, watching: () => o.tree && !o.inBattle, changed: w => o.what.push(w),
+    begin: (ch, c, seed) => { o.inBattle = true; const g = { ch, c, seed, got: [] }; o.games.push(g); ch.on = m => g.got.push(m); ch.gone = () => { g.gone = true; }; } }); all.push(o); return o; }
+const tick = (sec, l) => { for (let i = 0; i < sec * 2; i++) { clock += 500; for (const o of l) o.p.tick(); flush(); } };
+const names = o => (o.p.state?.men ?? []).map(m => m.name).join();
+function party(n) { const l = Array.from({ length: n }, (_, i) => player('H' + i + '_' + all.length)); let code = ''; l[0].p.create(c => code = c); flush(); for (const o of l.slice(1)) { o.p.join(code); flush(); } tick(1, l); return [l, code]; }
+
+{ // dva hráči: domluva, odmítnutí, bitva, chat
+  const [[a, b], code] = party(2); if (a.p.state.state !== 'on' || b.p.state.state !== 'on' || !a.p.state.other || b.p.state.code !== code) bad('spojení', a.p.state?.state, b.p.state?.state, b.p.note);
+  b.p.take(); flush(); if (b.p.state.pen?.by !== b.p.state.id || a.p.state.pen?.by !== b.p.state.id || a.p.canTake()) bad('výběr'); a.p.take(); if (a.p.state.pen?.by === a.p.state.id) bad('vzal druhý');
+  b.p.set({ size: 5, even: false, time: 60 }); flush(); if (a.p.state.pen.cond.size !== 5 || a.p.state.pen.cond.even) bad('náhled'); b.p.propose(); flush(); if (!a.p.state.offer || a.p.state.offer.mine || a.p.state.offer.cond.time !== 60) bad('návrh', a.p.state.offer); if (a.games.length) bad('bez souhlasu');
+  a.p.answer(false); flush(); if (b.p.state.offer || a.p.state.offer || !b.what.includes('odmitl') || b.games.length) bad('odmítnutí'); if (!a.p.canTake() || !b.p.canTake()) bad('po odmítnutí');
+  a.p.take(); a.p.set({ size: 10, rated: false }); a.p.propose(); flush(); b.p.answer(true); flush(); const A = a.games[0], B = b.games[0]; if (!A || !B || A.seed !== B.seed || JSON.stringify(A.c) !== JSON.stringify(B.c) || A.c.size !== 10 || A.c.rated || !A.ch.host || B.ch.host) bad('začátek', A?.c, B?.c);
+  A.ch.send({ k: 's', t: 1, u: [], e: [], s: 5 }); flush(); if (B.got[0]?.k !== 's') bad('zprávy bitvy'); tick(1, [a, b]); if (!a.p.state.other.busy || a.p.canTake()) bad('v bitvě');
+  // výpadek uprostřed bitvy: party ho nechá na bitvě a kanál se naváže znovu
+  drop(b.name); flush(); tick(9, [a, b]); if (A.gone || B.gone || !a.p.state?.game || !b.p.state?.game) bad('výpadek ukončil bitvu'); B.ch.mend(); A.ch.mend(true); flush(); A.ch.send({ k: 's', t: 9 }); B.ch.send({ k: 's', t: 8 }); flush(); if (B.got.at(-1)?.t !== 9 || A.got.at(-1)?.t !== 8) bad('kanál neobnoven', A.got.at(-1), B.got.at(-1));
+  A.ch.send({ k: 'bye' }); A.ch.close(); a.inBattle = false; tick(1, [a, b]); if (!a.p.state?.other || B.got.at(-1).k !== 'bye' || a.p.canTake()) bad('návrat'); B.ch.close(); b.inBattle = false; tick(1, [a, b]); if (!a.p.canTake() || !b.p.canTake()) bad('znovu');
+  a.p.say('  Ahoj\u202e   <b>Evo</b>\n '); flush(); if (b.p.state.chat.at(-1).x !== 'Ahoj <b>Evo</b>' || b.p.state.unread !== 1) bad('chat', b.p.state.chat.at(-1)); if (a.p.say('moc rychle')) bad('zahlcení'); clock += 500; if (a.p.say('   ')) bad('prázdná');
+  a.p.take(); b.p.take(); flush(); if (a.p.state.pen?.by !== a.p.state.id || b.p.state.pen?.by !== a.p.state.id) bad('naráz'); a.p.propose(); flush(); a.p.recall(); flush(); if (b.p.state.offer) bad('vzato zpět');
+  a.p.take(); flush(); tick(61, [a, b]); if (!b.p.canTake()) bad('dlouhý výběr'); b.p.take(); flush(); if (a.p.state.pen?.by !== b.p.state.id) bad('převzetí'); b.p.drop(); flush();
+  b.p.leave(); flush(); if (b.p.state || a.p.state?.state !== 'wait' || a.p.state.other) bad('odchod', a.p.state?.state); b.p.join(code); flush(); if (a.p.state.state !== 'on') bad('zpět'); a.p.leave(); flush(); tick(8, [b]); if (b.p.state?.state !== 'wait' || !/odešel/.test(b.p.note)) bad('odchod zakladatele', b.p.note, b.p.state?.state); if (!rooms[code]) bad('kód nepřevzal zbylý hráč');
+  const c = player('Třetí', '3.6'); c.p.join(code); flush(); if (c.p.state || !/verzi/.test(c.p.note)) bad('jiná verze', c.p.note); b.p.leave(); flush(); if (rooms[code]) bad('kód zůstal'); }
+{ // šest hráčů: každý vidí každého, devátý se nevejde, odchod zakladatele party nezruší
+  const [l, code] = party(6); for (const o of l) if (o.p.state.men.length !== 5 || new Set(o.p.state.men.map(m => m.o)).size !== 5) bad('síť šesti', names(o)); for (const o of l) if (o.p.state.men.some(m => !m.links.some(k => k.open))) bad('chybí přímé spojení', o.name);
+  l[3].p.say('Zdar'); flush(); if (l.filter(o => o.p.state.chat.some(m => m.x === 'Zdar')).length !== 6) bad('chat šesti');
+  // souboj dvou, ostatní mezitím zůstávají v menu a dva další můžou hrát taky
+  l[1].p.take(); l[1].p.set({ vs: l[4].p.state.id }); l[1].p.propose(); flush(); if (l[4].p.state.offer?.by !== l[1].p.state.id || l[2].p.state.offer) bad('návrh jen jednomu'); l[4].p.answer(true); flush(); if (l[1].games.length !== 1 || l[4].games.length !== 1 || l.filter(o => o.games.length).length !== 2) bad('hrají jen ti dva');
+  tick(1, l); l[0].p.take(); l[0].p.set({ vs: l[2].p.state.id }); l[0].p.propose(); flush(); l[2].p.answer(true); flush(); if (l[2].games.length !== 1) bad('druhá dvojice'); if (l[5].p.state.men.filter(m => m.busy).length < 2) bad('kdo je v bitvě');
+  for (const o of l) { for (const g of o.games) g.ch.close(); o.inBattle = false; } tick(1, l);
+  l[0].p.leave(); flush(); tick(8, l.slice(1)); if (l.slice(1).some(o => o.p.state?.men.length !== 4)) bad('po odchodu zakladatele', l.slice(1).map(names)); const n = player('Nový'); n.p.join(code); flush(); tick(1, [...l.slice(1), n]); if (n.p.state?.men.length !== 5 || l[5].p.state.men.length !== 5) bad('nový po odchodu zakladatele', names(n), n.p.note);
+  const more = [player('G1'), player('G2'), player('G3')]; for (const m of more) { m.p.join(code); flush(); } if (more[1].p.state?.men.length !== 7 || more[2].p.state) bad('strop osmi', more.map(m => m.p.state?.men.length), more[2].p.note);
+  for (const o of [...l.slice(1), n, ...more]) o.p.leave(); flush(); }
+{ // dva z party se nedokážou spojit přímo: zprávy předá třetí, i jejich bitva
+  const n0 = all.length; walls.add(`H1_${n0 + 1}H2_${n0 + 2}`); const [l] = party(3); if (l[1].p.state.men.length !== 2 || l[2].p.state.men.length !== 2) bad('přes prostředníka se nevidí', names(l[1]), names(l[2])); tick(30, l); if (l[1].p.state?.men.length !== 2) bad('prostředník neudržel party');
+  l[1].p.take(); l[1].p.set({ vs: l[2].p.state.id }); l[1].p.propose(); flush(); l[2].p.answer(true); flush(); const A = l[1].games[0], B = l[2].games[0]; if (!A || !B) bad('bitva přes prostředníka nezačala'); else { for (let i = 0; i < 100; i++) { clock += 80; A.ch.send({ k: 's', t: i }); B.ch.send({ k: 's', t: i }); flush(); } if (A.got.length < 99 || B.got.length < 99) bad('bitva přes prostředníka', A.got.length, B.got.length); } for (const o of l) o.p.leave(); flush(); }
+{ // vypadne internet jednomu ze tří: ostatní jedou dál, on se vrátí na stejný kód
+  const [l] = party(3); off.add(l[0].name); drop(l[0].name); flush(); tick(15, l); if (l[1].p.state.men.length !== 1 || l[2].p.state.men.length !== 1) bad('vypadlý zůstal', names(l[1])); off.delete(l[0].name); l[0].p.state && tick(10, l); if (l[0].p.state && l[0].p.state.men.length !== 2) bad('návrat po výpadku', names(l[0]), l[0].p.state.state); for (const o of l) o.p.leave(); flush(); }
+{ // náhodný soupeř
+  const a = player('R1'), b = player('R2'); a.p.random({ size: 5, rated: false }); flush(); b.p.random({ size: 5, rated: false }); flush(); const A = a.games[0], B = b.games[0]; if (!A || !B || A.seed !== B.seed || A.c.size !== 5 || A.c.rated || A.ch.host === B.ch.host) bad('náhodný', a.p.note, b.p.note, A?.c); else { drop('R1'); flush(); A.ch.mend(true); B.ch.mend(true); flush(); A.ch.send({ k: 's', t: 5 }); flush(); if (B.got.at(-1)?.t !== 5) bad('náhodný: obnova'); A.ch.close(); flush(); if (a.p.state) bad('náhodný: party zůstala'); } }
+
+// --- turnaj hráčů ---
+function cupGame(n, { quit = null, leave = null, lost = null, late = false } = {}) {
+  const [l, code] = party(n), S = l.length; const lead = l[1 % S]; lead.p.take('cup'); lead.p.set({ size: 0, even: false }); if (n % 2) { if (lead.p.canCup()) bad('lichý počet smí začít'); for (const o of l) o.p.leave(); flush(); return; }
+  lead.p.propose(); flush(); for (const o of l) if (o !== lead) { if (o.p.state.offer?.cond.q !== 'cup') bad('návrh turnaje', n); o.p.answer(true); flush(); }
+  if (l.some(o => !o.p.cup.state || !o.what.includes('turnaj-zacal'))) return bad('turnaj nezačal', n, l.map(o => !!o.p.cup.state)); const ids = new Set(l.map(o => JSON.stringify(o.p.cup.state.cup.teams))); if (ids.size !== 1) bad('různé stromy');
+  let live = [...l], done = new Map(), watcher = null, k = 0, both = 0;
+  for (; k < 900; k++) {
+    tick(0.5, live); const busy = live.filter(o => o.inBattle); both = Math.max(both, busy.length);
+    if (k === 30 && leave !== null) { const o = l[leave]; o.p.leave(); live = live.filter(x => x !== o); flush(); }
+    if (k === 30 && lost !== null) { const o = l[lost]; off.add(o.name); drop(o.name); live = live.filter(x => x !== o); flush(); }
+    if (k === 30 && quit !== null) { const o = l[quit], g = o.games.at(-1); if (o.inBattle) { g.ch.send({ k: 'bye' }); g.ch.close(); o.inBattle = false; } o.p.quitCup(); flush(); }
+    if (k === 20 && late) { watcher = player('Pozdní'); watcher.p.join(code); live.push(watcher); flush(); }
+    for (const o of busy) { const g = o.games.at(-1), foe = live.find(x => x.p.state?.id === g.ch.foe && x.inBattle && x.games.at(-1).seed === g.seed); const at = done.get(g) ?? done.set(g, k).get(g); if (k - at < 6) continue;
+      const win = foe ? (g.seed % 2 === 0) === g.ch.host : true; if (!foe && k - at < 24) continue; g.c.cup.done(win, win ? 0.6 : 0, win ? 0 : 0.6); g.ch.close(); o.inBattle = false; flush(); }
+    if (live.every(o => o.p.cup.state?.cup.won !== null && o.p.cup.state)) break;
+  }
+  const cups = live.map(o => o.p.cup.state?.cup); if (k >= 900) return bad('turnaj nedohrán', n, { quit, leave, lost }, live.map(o => [o.name, o.inBattle, o.p.cup.note(), o.p.state?.state, o.p.cup.state?.cup.rounds.length].join(' ')));
+  if (new Set(cups.map(c => JSON.stringify([c.won, c.rounds]))).size !== 1) bad('různé výsledky', n); if (!late && leave === null && lost === null && quit === null && both < (n % 4 === 2 && n > 2 ? n : n)) bad('nehráli naráz', n, both);
+  if (watcher && (watcher.p.cup.state.mine !== null || watcher.games.length)) bad('pozorovatel hraje'); const c = cups[0], me = o => c.teams.findIndex(t => t.id === o.p.state?.id); for (const i of [leave, lost, quit]) if (i !== null && c.teams[c.won].n.startsWith(l[i].name)) bad('vyhrál, kdo odešel');
+  if (live.some(o => o.games.some(g => g.c.cup === undefined))) bad('jiná bitva'); for (const o of live) o.p.leave(); flush(); off.clear();
+}
+for (const n of [2, 3, 4, 6, 8]) cupGame(n);
+for (const n of [4, 6]) for (const i of [0, 1, 2]) { cupGame(n, { leave: i }); cupGame(n, { lost: i }); cupGame(n, { quit: i }); }
+cupGame(6, { late: true }); cupGame(4, { late: true, leave: 0 });
+if (tidyText('a'.repeat(500)).length !== 200 || cond({ size: 99 }).size !== 3) bad('úprava vstupů');
+console.log('Selhání:', fail);

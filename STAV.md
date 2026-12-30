@@ -233,6 +233,16 @@ s nastavitelným odstupem 2–10 m).
 - Tate: zepředu ubere třetinu rány nablízko (dřív polovinu) a 70 % střely (dřív 90 %), zranění 15 (dřív 12).
 - Zkoušky: nová `rada`.
 
+## Verze 3.7 – Turnaj proti botům, Turnaj hráčů, party až pro 8 hráčů
+- `cup.js`: čistá logika stromu (`newCup`, `record`, `playBots`, `matchOf`, `standings`, `safeCup`). Sudý počet = vyřazovací dvojice, lichý = každý s každým a vypadne ten s nejméně výhrami (při shodě rozhodnou zbylé životy, pak los). Ze stejných výsledků vyjde všem stejný strom.
+- `cupui.js`: nastavení turnaje proti botům, kreslení stromu (`drawTree`), odhalování výsledků zleva doprava, pohár. Rozehraný turnaj proti botům je v localStorage `busido.turnaj`.
+- Zápas turnaje v main.js je `bout`. Body cti se nemění (`cup: true` u uložené bitvy, `honorFor` vrací 0) a z turnajů nejsou odznaky; Logika a Paměť se do Pokroku počítají. Proti botům je krátký průzkum (`arranged` v memory.js: dvě hlášení, nikdo neskrytý), souměrná mapa je `mirror` v makeWorld.
+- `party.js` přepsaná: 2 až 8 hráčů, každý spojený s každým. Kód party drží nejstarší přítomný člen (`keeper`), po jeho odchodu ho převezme další. Každý má osobní vrátka (`nest`) s klíčem party, přes ně se spojení navazuje a po výpadku obnovuje. Kde přímé spojení nejde, předá zprávy jiný člen (`via`). Po úplném výpadku se hráč tři minuty zkouší vrátit na stejný kód (`seek`).
+- Souboj ve víc lidech: kdo vybírá, vybere i soupeře (`vs`), ostatní zatím můžou hrát spolu.
+- `cupnet.js`: turnaj hráčů. Strom má u sebe každý, výsledky potvrzuje nejstarší přítomný člen (`chief`, `decide`). Zápas začne, až mají oba otevřený strom (`cupg`). Kdo chybí déle než 8 sekund po vyřazení z party nebo turnaj opustí, prohrává. Na strom se po bitvě vrátí každý sám nejpozději za 45 sekund.
+- V party jde z režimů vybrat jen Proti hráči a Turnaj hráčů.
+- Zkoušky: nová `cup`, přepsaná `party` (šest hráčů, prostředník, odchod zakladatele, výpadky, turnaje 2 až 8 hráčů).
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

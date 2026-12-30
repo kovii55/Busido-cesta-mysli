@@ -20,7 +20,8 @@ function makeLink(conn, host, quit) {
 }
 // Party s kódem: zakladatel ji drží otevřenou, takže se dá přijít kdykoli a po výpadku se vrátit na stejný kód.
 // again(meta) = je to ten samý hráč, kterému vypadlo spojení? Jeho nový kanál nahradí starý.
-export function openRoom({ code, say, guest, fail, again = () => false }) {
+// many = smí se připojit víc hráčů (party pro víc lidí a osobní vrátka)
+export function openRoom({ code, say, guest, fail, again = () => false, many = false }) {
   let peer = null, over = false, busy = null, ready = false, timer = 0;
   const stop = () => { over = true; clearInterval(timer); setTimeout(() => { try { peer?.destroy(); } catch {} }, 350); };
   peer = new Peer(PRE + code, OPTS);
@@ -28,7 +29,7 @@ export function openRoom({ code, say, guest, fail, again = () => false }) {
   peer.on('connection', c => c.on('open', () => {
     if (over) return c.close();
     const back = again(c.metadata);
-    if (busy && !back) { try { c.send({ k: 'full' }); } catch {} setTimeout(() => c.close(), 1500); return; }
+    if (busy && !back && !many) { try { c.send({ k: 'full' }); } catch {} setTimeout(() => c.close(), 1500); return; }
     busy = c; guest(makeLink(c, true, () => { if (busy === c) busy = null; }), back);
   }));
   peer.on('error', e => { if (over || e.type === 'peer-unavailable' || ready) return; stop(); fail(e.type === 'unavailable-id' ? null : WHY[e.type] ?? 'Party se nepovedlo založit.'); });

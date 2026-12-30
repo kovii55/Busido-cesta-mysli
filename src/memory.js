@@ -1,6 +1,6 @@
 // Paměť: hra vede seznam ověřených faktů, AI z nich skládá těžké otázky a hodnotí volné odpovědi.
 // Bez AI (nebo když selže) poslouží otázky a kontrola klíčových slov přímo odsud.
-import { WEAPONS, DOCTRINES, who, nearestPlace, isGun, spySpots, placeSpy, setDoctrine, formationIn } from './sim.js';
+import { WEAPONS, DOCTRINES, who, nearestPlace, isGun, spySpots, placeSpy, setDoctrine, formationIn, setClan } from './sim.js';
 import { ALLIES, NAMES, STEMS } from './plan.js';
 import { shapeName, SQUADS } from './formations.js';
 import { plain } from './places.js';
@@ -114,6 +114,12 @@ export function reconFor(sim, kind, backdrop, guests = []) {
   const men = ALLIES.filter(id => id !== 'velitel').map(id => NAMES[id]), local = LOCALS[backdrop] ?? LOCALS.tabor;
   return { kind, backdrop, friends: guests, who: [...new Set(kind === 'zvedove' ? ['Zvěd', 'Druhý zvěd', ...local, ...guests, ...men.slice(0, 2)] : [...men, ...guests])] };
 }
+// Domluvený zápas turnaje: oba týmy nastoupily zároveň, na prohlídku bojiště byla jen chvilka a nikdo se nestihl schovat
+export function arranged(sim, bout) {
+  sim.recon = { ...reconFor(sim, 'narychlo', 'tabor'), few: 2, note: 'domluvený zápas turnaje: oba týmy nastoupily ve stejnou chvíli a na prohlídku bojiště bylo jen pár okamžiků, takže naši lidé hlásí jen to málo, co právě teď vidí a slyší' };
+  for (const u of sim.units) if (u.lurk) Object.assign(u, { lurk: false, crouch: false }); setDoctrine(sim, sim.doctrine);
+  if (bout.foe) setClan(sim, bout.foe);
+}
 // Co je vidět rovnou z místa, kde stojíme
 const NOW = {
   strelec: (it, sim) => { const g = sim.byId[it.enemy], from = `${g.x < -4 || g.x > 4 ? 'od nás ' : ''}${lateral(g.x)}`; return g.weapon === 'jumi' ? [`Vidím ${from} toulec plný šípů.`, `Slyším ${from} zadrnčet tětivu, někdo ji zkouší.`] : [`Vidím ${from} stoupat tenký kouřek z doutnáku.`, `Cítím střelný prach${lateral(g.x) === 'uprostřed' ? ' přímo zepředu' : `, vítr ho nese z ${lateral(g.x) === 'vlevo' ? 'levé' : 'pravé'} strany`}.`]; },
@@ -149,7 +155,7 @@ export function scout(sim) {
   // o střelci se dozvíme většinou, ostatní se střídá
   rest.sort((a, b) => (b.id === 'strelec' && r() < 0.75) - (a.id === 'strelec' && r() < 0.75));
   if (hasty) { // jen to, co je na dohled, a nikdo nemluví dvakrát
-    const see = [...chosen, ...rest].filter(i => (i.id.startsWith('videt:') || NOW[i.id]) && !(i.id === 'pocet' && / 1\./.test(i.truth))).slice(0, Math.min(3 + (r() < 0.5), people.length));
+    const see = [...chosen, ...rest].filter(i => (i.id.startsWith('videt:') || NOW[i.id]) && !(i.id === 'pocet' && / 1\./.test(i.truth))).slice(0, Math.min(rc.few ?? 3 + (r() < 0.5), people.length));
     for (const it of see) add(it, people.pop(), pick(NOW[it.id]?.(it, sim) ?? it.say.filter(t => /^Podívejte/.test(t))));
   } else {
     chosen.push(...rest.slice(0, Math.max(4 - reports.length - chosen.length, 3 + Math.floor(r() * 2))));
@@ -174,7 +180,7 @@ ${story ? `PŘÍBĚH (bitva z něj přímo plyne; title a briefing na něj musí
 MÍSTA PRO LÉČKU (ambush): ${JSON.stringify(items.filter(i => i.id.startsWith('lecka:')).map(i => ({ id: i.bush, misto: i.truth.match(/„[^“]+“/)[0], poloha: i.clue.text })))}
 POLOŽKY (vše je pravda, jen "fama" je lež): ${JSON.stringify(items.filter(i => i.id !== 'plan').map(i => ({ id: i.id, pravda: i.truth })))}
 PRAVIDLA
-${rc ? `- SITUACE: ${RECON[rc.kind]}. ${hasty ? 'Hlášení jsou v přítomném čase nebo o tom, co se stalo před malou chvílí. NESMÍ v nich být včerejšek, noc, vracející se zvěd ani to, že se k nim někdo připlížil. Mluví jen naši muži, kteří tu stojí s námi.' : 'Svědci patří k tomuhle místu a době.'}\n` : ''}${sim.units.some(u => u.team === 'enemy' && u.stun > 0) ? '- PŘEKVAPENÍ: nepřítel o nás ještě neví. Nikdo v hlášeních nesmí tvrdit, že na nás čeká, chystá se na nás nebo o nás mluví. Jeho záměr ukaž na tom, jak se chová, když si myslí, že je sám.\n' : ''}- ${face ? '3 až 4' : hasty ? '4 až 5' : '5 až 7'} hlášení, každé stojí na jedné až dvou položkách; dej jejich id do "items". O záměru nepřítele použij id "plan" a piš podle doctrine, kterou sis vybral.
+${rc ? `- SITUACE: ${rc.note ?? RECON[rc.kind]}. ${hasty ? 'Hlášení jsou v přítomném čase nebo o tom, co se stalo před malou chvílí. NESMÍ v nich být včerejšek, noc, vracející se zvěd ani to, že se k nim někdo připlížil. Mluví jen naši muži, kteří tu stojí s námi.' : 'Svědci patří k tomuhle místu a době.'}\n` : ''}${sim.units.some(u => u.team === 'enemy' && u.stun > 0) ? '- PŘEKVAPENÍ: nepřítel o nás ještě neví. Nikdo v hlášeních nesmí tvrdit, že na nás čeká, chystá se na nás nebo o nás mluví. Jeho záměr ukaž na tom, jak se chová, když si myslí, že je sám.\n' : ''}- ${rc?.few ? `Přesně ${rc.few}` : face ? '3 až 4' : hasty ? '4 až 5' : '5 až 7'} hlášení, každé stojí na jedné až dvou položkách; dej jejich id do "items". O záměru nepřítele použij id "plan" a piš podle doctrine, kterou sis vybral.
 - Vyber-li ambush, musí na něj ukazovat právě jedno hlášení s položkou "lecka:<id>". Bez léčky (null) žádnou takovou položku nepoužij.
 - "text" je vždy přímá řeč toho, kdo mluví: první osoba, bez uvozovek okolo a bez jeho jména. Nikdy ne vyprávění o něm (špatně: „Kramář prý viděl…“, dobře: „Viděl jsem…“).
 - Nic neprozrazuj přímo. Hráč to musí domyslet ze stopy: zvuk, pach, chování zvířat, zapomenutý předmět, útržek hovoru. Polohu ale popiš přesně, vůči pojmenovanému místu ze seznamu, jeho název piš doslova.
@@ -188,7 +194,7 @@ export function readScenario(json, sim, doctrine = null, story = !!doctrine) {
   const items = Object.fromEntries(pool(sim).map(i => [i.id, i]));
   const ambush = json.ambush && items['lecka:' + json.ambush] ? json.ambush : null;
   const reports = (Array.isArray(json.reports) ? json.reports : []).filter(q => String(q?.text ?? '').trim().length > 14)
-    .map(q => ({ who: String(q.who ?? 'Zvěd').trim(), text: String(q.text).trim(), items: (Array.isArray(q.items) ? q.items : [q.items]).filter(id => items[id]) })).filter(q => q.items.length).slice(0, 8);
+    .map(q => ({ who: String(q.who ?? 'Zvěd').trim(), text: String(q.text).trim(), items: (Array.isArray(q.items) ? q.items : [q.items]).filter(id => items[id]) })).filter(q => q.items.length).slice(0, sim.recon?.few ?? 8);
   const rc = sim.recon, hasty = rc && rc.kind !== 'zvedove', spare = (rc?.who ?? WITNESS).filter(p => (rc || !['Hattori', 'Takeda'].includes(p)) && !reports.some(q => q.who.includes(p)));
   for (const q of reports) {
     if (EXPOSED.test(q.who) || (hasty && !rc.who.some(p => q.who.includes(p)))) q.who = spare.splice(Math.floor(Math.random() * spare.length), 1)[0] ?? (hasty ? rc.who[0] : 'Poutník');
@@ -197,7 +203,7 @@ export function readScenario(json, sim, doctrine = null, story = !!doctrine) {
   }
   if (hasty) for (let i = reports.length - 1; i >= 0; i--) if (LATE.test(reports[i].text)) reports.splice(i, 1);
   for (let i = reports.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [reports[i], reports[j]] = [reports[j], reports[i]]; } // pokaždé mluví v jiném pořadí
-  const least = rc?.kind === 'narychlo' ? 2 : hasty ? 3 : 4;
+  const least = rc?.few ? 1 : rc?.kind === 'narychlo' ? 2 : hasty ? 3 : 4;
   if (!story) { for (let i = reports.length - 1; i >= 0; i--) if (TALE.test(reports[i].text)) reports.splice(i, 1); if (TALE.test(json.title ?? '')) json = { ...json, title: '' }; json = { ...json, briefing: (String(json.briefing ?? '').match(/[^.!?]+[.!?]*\s*/g) ?? []).filter(t => !TALE.test(t)).join('').trim() }; }
   if (reports.length < least) throw new Error(`Málo použitelných hlášení (potřeba aspoň ${least} s platným "items"${hasty ? ' a bez zmínek o včerejšku, noci nebo zvědech, kteří se vrátili' : ''}${story ? '' : ' a bez vůdců, pomsty a jmen'}).`);
   if (!DOCTRINES[json.doctrine]) throw new Error(`Neznámá "doctrine": ${json.doctrine}`);

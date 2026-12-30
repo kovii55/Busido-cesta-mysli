@@ -67,7 +67,7 @@ export const RANKS = [[0, 'Ašigaru'], [100, 'Samuraj'], [300, 'Hatamoto'], [650
 const GAIN = [24, 20, 17, 14.5, 12, 10], PAIN = [0, 8, 14, 20, 27, 34], BIG = { 3: 1, 5: 1.1, 10: 1.2 };
 const at = p => RANKS.findLastIndex(([need]) => p >= need);
 export function honorFor(b, p) {
-  if (b.draw || b.win === null) return 0;
+  if (b.draw || b.win === null || b.cup) return 0; // turnaj cti nic nepřidá ani neubere
   const i = at(p), skill = (mean([b.memory, b.logic].filter(Number.isFinite)) ?? 50) / 100;
   return b.win ? Math.max(1, Math.round(GAIN[i] * (0.3 + skill) * (BIG[b.size] ?? 1))) : i ? -Math.max(1, Math.round(PAIN[i] * (1.3 - 0.8 * skill))) : Math.round(6 * skill);
 }
@@ -100,7 +100,7 @@ export const BADGES = {
   mistr: ['🎓', 'Zkouška mistra', 'Zkouška mistra bez jediné chyby', () => mini.load().best.mix === 100],
   tyden: ['📅', 'Vytrvalec', 'Hraj 7 dní po sobě', l => streak(l) >= 7],
 };
-export const hasBadge = (id, l = battles()) => BADGES[id][3](l);
+export const hasBadge = (id, l = battles()) => BADGES[id][3](id === 'tyden' ? l : l.filter(b => !b.cup)); // z turnajů trofeje nejsou
 
 // --- vzhled Velitele ---
 export const PALETTE = { cervena: ['Karmínová', '#8e2226'], cerna: ['Lakovaná černá', '#23201f'], modra: ['Tmavě modrá', '#253a5e'], bronz: ['Bronzová', '#8a5a2b', 'rank:1'], mech: ['Mechová', '#4a5c33', 'rank:1'], fialova: ['Fialová', '#5a3266', 'badge:pamet3'], bila: ['Sněhová', '#d8d0c2', 'badge:sto'], nefrit: ['Nefritová', '#3d7d68', 'mon:40'], pulnoc: ['Půlnoční', '#2a2352', 'mon:70'], zlato: ['Zlatá', '#b68a34', 'mon:180'] };
@@ -135,11 +135,11 @@ export const lookOf = p => ({ helmet: p.helmet, crest: p.crest, armor: PALETTE[p
 
 // vzhled soupeře z party: jen to, co hra opravdu zná
 export function safeLook(l) { const c = v => /^#[0-9a-f]{6}$/i.test(v ?? '') ? v : null, has = (p, v) => typeof v === 'string' && Object.hasOwn(PARTS[p].of, v); return l && has('helmet', l.helmet) && has('crest', l.crest) && has('back', l.back) && has('mon', l.mon) && c(l.armor) && c(l.lace) && c(l.monColor) ? { helmet: l.helmet, crest: l.crest, armor: l.armor, lace: l.lace, back: l.back, mon: l.mon, monColor: l.monColor } : lookOf({ ...DEFAULT }); }
-export const card = () => { const l = battles(), p = profile(); return { jmeno: p.name, body: rank(l).points, vyhry: l.filter(b => b.win).length, bitvy: l.length }; };
+export const card = () => { const all = battles(), l = all.filter(b => !b.cup), p = profile(); return { jmeno: p.name, body: rank(all).points, vyhry: l.filter(b => b.win).length, bitvy: l.length }; };
 export const rankName = p => RANKS[at(p)][1];
 
 // co spouští HRÁT: 3, 5, 10, duel nebo story
-export const lastPick = () => { const v = read(K.pick, null); return ['duel', 'story'].includes(v) ? v : lastMode(); };
+export const lastPick = () => { const v = read(K.pick, null); return ['duel', 'story', 'cup', 'cupnet'].includes(v) ? v : lastMode(); };
 export const savePick = v => { write(K.pick, v); if ([3, 5, 10].includes(v)) saveMode(v); };
 export const lastMode = () => [3, 5, 10].includes(read(K.mode, 3)) ? read(K.mode, 3) : 3;
 export const saveMode = m => write(K.mode, m);

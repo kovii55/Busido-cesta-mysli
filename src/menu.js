@@ -9,6 +9,7 @@ import { createSocial } from './social.js';
 import { createPeople } from './peopleui.js';
 import { createCloud } from './cloud.js';
 import { createAccount } from './accountui.js';
+import { createCup } from './cupui.js';
 import { FIREBASE } from './firebase.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,11 +18,12 @@ export const MODES = {
   5: ['Střet', '5 na 5', 'Nové formace, oddíly a víc krytů.', '🏹'],
   10: ['Velká bitva', '10 na 10', 'Všechny formace, tři oddíly a vlny nepřátel.', '🏯'],
 };
+const TEAM = ['duel', 'cupnet']; // tohle jde hrát v party, nic jiného
 const SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 }; // místa, kde má tábor volný výhled
 
 export const campOf = theme => SCENES[theme] ?? 3;
 
-export function createMenu({ root, view, start, startStory, showSettings, scene, startDuel, full, version, closing }) {
+export function createMenu({ root, view, start, startStory, showSettings, scene, startDuel, startCup, full, version, closing }) {
   let screen = null, pick = store.lastPick(), tab = 'helmet', sure = false, note = '', buying = '';
   const earned = () => Object.entries(store.BADGES).filter(([k]) => store.hasBadge(k)).map(([, b]) => `${b[0]} ${b[1]}`);
   const games = createMini({ root, back: () => api.show('mini'), badges: earned, today: () => store.dayOf() });
@@ -32,17 +34,25 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     if (!api.open) return; view.setLook(store.lookOf(store.profile())); if (['home', 'stats', 'data'].includes(screen)) draw();
   } });
   const account = createAccount({ cloud, redraw: () => api.open && draw() });
-  const party = createParty({ version, busy: () => !api.open, begin: startDuel, changed: what => { turn(what); people.party(what); }, me: () => { const c = store.card(); return { name: c.jmeno || 'Velitel', points: c.body, tag: social.state.tag, look: store.lookOf(store.profile()) }; } });
+  const party = createParty({ version, busy: () => !api.open, watching: () => screen === 'strom', begin: startDuel, changed: what => { turn(what); people.party(what); contest(what); }, me: () => { const c = store.card(); return { name: c.jmeno || 'Velitel', points: c.body, tag: social.state.tag, look: store.lookOf(store.profile()) }; } });
   const social = createSocial({ kit: () => cloud.kit(), card: store.card, where: () => !api.open ? 'bitva' : party.state?.other ? 'party' : 'menu', changed: what => { people.social(what); const n = root.querySelector('#asks'); if (n) n.textContent = people.asks() || ''; } });
+  const cup = createCup({ store, open: () => screen, show: s => api.show(s), home: () => api.show('home'), fight: m => startCup(m), party });
+  // Turnaj hráčů: strom se otevře všem, kdo hrají, a sám se překresluje
+  const watch = () => { const q = party.cup.state; if (q) cup.watch(q.cup, q.quit ? null : q.mine, party.cup.note()); };
+  function contest(what) {
+    const q = party.cup.state; if (what === 'turnaj-zacal' && api.open) return watch();
+    if (what === 'turnaj-konec' && cup.kind === 'players') return cup.lost();
+    if (q && cup.kind === 'players') cup.update(q.cup, party.cup.note(), party.cup.call());
+  }
   // V party nabízí HRÁT společnou bitvu, po jejím konci zase to, co bylo vybrané předtím
   let solo = null;
-  function turn(what) { if (what === 'prisel' && !party.state?.quick && pick !== 'duel') { solo = pick; pick = 'duel'; if (screen === 'home') draw(); } else if (what === 'konec' && solo !== null) { if (pick === 'duel') pick = solo; solo = null; if (screen === 'home') draw(); } }
+  function turn(what) { if (what === 'prisel' && !party.state?.quick && !TEAM.includes(pick)) { solo = pick; pick = 'duel'; if (screen === 'home') draw(); } else if (what === 'konec' && solo !== null) { if (TEAM.includes(pick)) pick = solo; solo = null; if (screen === 'home') draw(); } }
   const go = box => box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { note = ''; account.leave(); people.leave(); api.show(b.dataset.go); });
-  const people = createPeople({ party, social, cloud, store, view, open: () => screen, pick: () => pick, show: s => api.show(s), redraw: go });
-  setInterval(() => party.tick(), 500); setInterval(() => people.refresh(), 5000);
+  const people = createPeople({ party, social, cloud, store, view, open: () => screen, pick: () => pick, show: s => api.show(s), redraw: go, watch });
+  setInterval(() => { party.tick(); if (screen === 'strom') contest(); }, 500); setInterval(() => people.refresh(), 5000);
   addEventListener('pagehide', () => { closing?.(); party.leave(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   const api = {
-    cloud, party,
+    cloud, party, cup,
     get open() { return screen !== null; },
     get live() { return ['home', 'modes', 'editor'].includes(screen); }, // jen tady je za menu vidět 3D
     area() { const t = root.querySelector('.mtop'), b = root.querySelector('.mbot'); return { top: t?.getBoundingClientRect().bottom ?? 0, bottom: b?.getBoundingClientRect().top ?? innerHeight }; },
@@ -62,11 +72,15 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
 
   const mode = () => { // co spustí HRÁT
     if (pick === 'duel') return ['Proti hráči', people.status(), '', '🤝'];
+    if (pick === 'cupnet') return ['Turnaj hráčů', people.status(true), '', '🏆'];
+    if (pick === 'cup') return ['Turnaj proti botům', 'Vyřazovací strom, kdo prohraje, vypadne', '', '🎌'];
     if (pick === 'story') { const s = story.load(); return ['Příběh', s && s.step !== 'done' ? esc(story.heading(s)) : 'Rozhodnutí, stopy a bitvy, které z nich plynou', '', '📜']; }
     return MODES[pick];
   };
   const pages = {
     duel() { return `<div class="page">${back('Party')}${people.slot()}</div>`; },
+    turnaj() { return `<div class="page">${back('Turnaj proti botům')}${cup.setup()}</div>`; },
+    strom() { return cup.page(); },
     friends() { return `<div class="page">${back('Přátelé')}${people.slot()}</div>`; },
     story() {
       const s = story.load(), on = s && s.step !== 'done', f = s ?? story.fresh();
@@ -87,10 +101,13 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
           <div class="grid five"><button data-go="friends">👥<span>Přátelé</span><i class="dot" id="asks">${people.asks() || ''}</i></button><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
     },
     modes() {
-      return `<div class="sheet mbot">${back('Vyber režim')}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === pick ? ' on' : ''}" data-size="${k}"><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join('')}
+      const inParty = !!party.state?.other && !party.state.quick, off = inParty ? ' disabled' : ''; // v party jen režimy pro víc hráčů
+      return `<div class="sheet mbot">${back('Vyber režim')}${inParty ? '<p class="small">Jsi v party, takže jde vybrat jen Proti hráči a Turnaj hráčů. Ostatní režimy jsou pro jednoho.</p>' : ''}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === pick ? ' on' : ''}" data-size="${k}"${off}><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join('')}
         <button class="big-mode${pick === 'duel' ? ' on' : ''}" data-size="duel"><span class="ico">🤝</span><span><b>Proti hráči</b><small>Party s přítelem nebo přes kód, případně náhodný soupeř.</small></span></button>
-        <button class="big-mode${pick === 'story' ? ' on' : ''}" data-size="story"><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>
-        <button class="big-mode" data-go="mini"><span class="ico">🧩</span><span><b>Minihry</b><small>Krátký trénink paměti, logiky a znalostí s odměnami.</small></span></button></div>`;
+        <button class="big-mode${pick === 'cupnet' ? ' on' : ''}" data-size="cupnet"><span class="ico">🏆</span><span><b>Turnaj hráčů</b><small>Celá party proti sobě. Jen v party se sudým počtem hráčů.</small></span></button>
+        <button class="big-mode${pick === 'cup' ? ' on' : ''}" data-size="cup"${off}><span class="ico">🎌</span><span><b>Turnaj proti botům</b><small>Vyřazovací strom, kdo prohraje, vypadne.</small></span></button>
+        <button class="big-mode${pick === 'story' ? ' on' : ''}" data-size="story"${off}><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>
+        <button class="big-mode" data-go="mini"${off}><span class="ico">🧩</span><span><b>Minihry</b><small>Krátký trénink paměti, logiky a znalostí s odměnami.</small></span></button></div>`;
     },
     stats() {
       const l = store.battles(), r = store.rank(l), recent = store.recentBattles(l);
@@ -143,9 +160,9 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     const box = root.querySelector('.opts, .page, .sheet'); if (box && root.dataset.last === screen) box.scrollTop = old;
     root.dataset.last = screen;
     const on = (q, fn) => root.querySelectorAll(q).forEach(b => b.onclick = () => fn(b));
-    go(root); people.draw();
+    go(root); people.draw(); if (['turnaj', 'strom'].includes(screen)) cup.wire(root);
     on('[data-mini]', b => games.start(b.dataset.mini));
-    on('[data-play]', () => ['duel', 'story'].includes(pick) ? api.show(pick) : start(pick)); on('[data-story]', startStory);
+    on('[data-play]', () => pick === 'cup' ? api.show('turnaj') : pick === 'cupnet' ? api.show('duel') : ['duel', 'story'].includes(pick) ? api.show(pick) : start(pick)); on('[data-story]', startStory);
     on('[data-restart]', () => { if (!sure) { sure = true; return draw(); } sure = false; story.save(null); draw(); });
     on('[data-size]', b => { const v = b.dataset.size; pick = +v || v; store.savePick(pick); api.show('home'); });
     on('[data-reset]', () => { if (!sure) { sure = true; return draw(); } sure = false; store.resetImprovement(); draw(); });

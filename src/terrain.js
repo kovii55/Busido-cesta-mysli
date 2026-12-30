@@ -27,8 +27,8 @@ export const THEMES = {
 export const spawns = size => size <= 3 ? [0, -4, 4].map(x => ({ x, z: 13 }))
   : [0, -4, 4, -8, 8, 0, -4, 4, -8, 8].slice(0, size).map((x, i) => ({ x, z: i < 5 ? 13 : 16 }));
 
-export function makeWorld(seed = Date.now(), { size = 3, duel = null, even = true } = {}) { // duel = 'a' | 'b': mapa pro dva hráče; even = souměrná, jinak má každá strana jiný terén
-  const twin = duel && even, wild = duel && !even;
+export function makeWorld(seed = Date.now(), { size = 3, duel = null, even = true, mirror = false } = {}) { // mirror = souměrná mapa i bez druhého hráče (turnaj proti botům); // duel = 'a' | 'b': mapa pro dva hráče; even = souměrná, jinak má každá strana jiný terén
+  const twin = (duel || mirror) && even, wild = duel && !even;
   const r = rng(seed);
   const between = (a, b) => a + r() * (b - a);
   const look = rng(seed + 101), themeKeys = Object.keys(THEMES);
@@ -53,7 +53,7 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null, even = tru
   hills.splice(biome === 'Kamenitá pláň' ? 1 : 0, hills.length, ...(biome === 'Kamenitá pláň' ? [] : hills.slice(0, 1).map(q => ({ ...q, h: Math.min(q.h, 1.6) }))));
   const start = Math.floor(g() * 4);
   for (let i = 0; i < (twin ? Math.min(1, kinds) : kinds); i++) {
-    const way = duel ? [0, 1, 3, 3][(start + i) % 4] : (start + i) % 4, pts = [], n = 8, H = gb(...tall), s = mountain ? gb(2.5, 3.5) : gb(2.4, 3.6), pass = 2 + Math.floor(g() * 4), bend = gb(1.2, 2.8), ph = gb(0, 6);
+    const way = duel || mirror ? [0, 1, 3, 3][(start + i) % 4] : (start + i) % 4, pts = [], n = 8, H = gb(...tall), s = mountain ? gb(2.5, 3.5) : gb(2.4, 3.6), pass = 2 + Math.floor(g() * 4), bend = gb(1.2, 2.8), ph = gb(0, 6);
     const line = way < 2 ? { x: (way ? 1 : -1) * gb(11.5, 15.5), z: -30, dx: gb(-1.5, 1.5), dz: 58 } // podél křídla od severu k jihu
       : way === 2 ? { x: g() < 0.5 ? -31 : 31, z: -gb(5, 8.5), dx: gb(28, 38), dz: gb(-4, 3) } // napříč nepřátelskou polovinou
       : { x: g() < 0.5 ? -31 : 31, z: gb(4.5, 6.5), dx: gb(20, 26), dz: gb(-6, 0) }; // výběžek na naší straně

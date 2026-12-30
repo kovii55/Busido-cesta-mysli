@@ -1,130 +1,220 @@
-// Party dvou hráčů: drží spojení mezi bitvami, chat a domluvu na podmínkách. Kdo začne první vybírat, ten vybírá, druhý jen přijme nebo odmítne.
+// Party pro 2 až 8 hráčů. Každý je spojený přímo s každým, takže party i turnaj běží dál, i když kdokoli odejde.
+// Kam přímé spojení nevede, tam zprávu předá někdo jiný z party. Kdo začne první vybírat bitvu, ten vybírá, ostatní jen přijmou nebo odmítnou.
 import { openRoom, meet, newCode, cleanCode } from './net.js';
 import { createGuard } from './duel.js';
+import { createCupNet } from './cupnet.js';
 
 export const TIMES = { 60: 'rychlé', 90: 'běžné', 180: 'klidné' }; // vteřiny na rozkaz v pauze
-const SIZES = [3, 5, 10], IDLE = 60000, SILENT = 45000;
+export const MAX = 8;
+const SIZES = [3, 5, 10], IDLE = 60000, SILENT = 45000, GRACE = 12000;
 export const cond = (m = {}) => ({ size: SIZES.includes(m.size) ? m.size : 3, even: m.even !== false, time: TIMES[m.time] ? +m.time : 90, rated: m.rated !== false }); // rated = počítá se čest a Logika
+export const cupCond = (m = {}) => ({ size: SIZES.includes(m.size) ? m.size : 0, even: m.even !== false }); // 0 = náhodná velikost
+const terms = m => m.q === 'cup' ? { q: 'cup', ...cupCond(m) } : { q: 'duel', ...cond(m) };
 export const tidyText = t => String(t ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+const isId = v => typeof v === 'string' && /^[A-Z0-9]{12}$/.test(v);
 
-// me() → { name, points, tag, look }, busy() = jsem v bitvě, begin(kanál, podmínky, semínko), changed(co)
-export function createParty({ version, me, busy, begin, changed, net = { openRoom, meet, newCode }, now = () => Date.now() }) {
-  let P = null, note = '', seq = 0, lastSaid = 0, search = null;
-  const tell = (what = '') => changed(what), blank = o => ({ code: '', host: false, link: null, other: null, chat: [], unread: 0, pen: null, penT: 0, cond: cond(), offer: null, agreed: null, game: null, quick: false, state: 'opening', heard: now(), tries: 0, token: net.newCode() + net.newCode(), ...o });
-  const send = m => P?.link?.send(m), hello = () => { const m = me(); send({ k: 'hi', v: version, n: String(m.name).slice(0, 18), p: Math.round(m.points) || 0, t: m.tag || undefined, l: m.look, w: busy() ? 1 : 0, r: P?.link?.host ? P.token : undefined }); };
+// me() → { name, points, tag, look }, busy() = jsem v bitvě, begin(kanál, podmínky, semínko), changed(co), watching() = mám otevřený strom turnaje
+export function createParty({ version, me, busy, begin, changed, watching = () => false, net = { openRoom, meet, newCode }, now = () => Date.now() }) {
+  let P = null, note = '', seq = 0, lastSaid = 0, search = null, beat = 0;
+  const tell = (what = '') => changed(what);
+  const blank = o => ({ code: '', id: net.newCode() + net.newCode(), o: 0, token: net.newCode() + net.newCode(), quick: false, state: 'opening', men: [], other: null, chat: [], unread: 0, pen: null, cond: { q: 'duel', ...cond() }, offer: null, agreed: null, game: null, door: null, nest: null, dials: {}, tries: 0, get host() { return !!this.door; }, ...o });
+  const man = id => P?.men.find(m => m.id === id), linked = m => m?.links.some(l => l.open), sort = () => { P.men.sort((a, b) => a.o - b.o); P.other = P.men[0] ?? null; };
+  const line = text => { P.chat.push({ sys: text }); P.chat = P.chat.slice(-60); };
+
+  // --- posílání: přímo, nebo přes někoho, kdo na něj vidí ---
+  function post(id, m) {
+    const to = man(id), l = to?.links.findLast(q => q.open); if (l) return l.send(m), true;
+    const by = P?.men.find(q => q.id !== id && linked(q) && q.near.includes(id)) ?? P?.men.find(q => q.id !== id && linked(q)); if (!by) return false;
+    by.links.findLast(q => q.open).send({ k: 'via', to: id, fr: P.id, m }); return true;
+  }
+  const cast = m => { for (const q of P?.men ?? []) post(q.id, m); };
+  const hi = () => { const m = me(); return { k: 'hi', v: version, i: P.id, o: P.o, n: String(m.name).slice(0, 18), p: Math.round(m.points) || 0, t: m.tag || undefined, l: m.look, w: busy() ? 1 : 0, ...(P.quick ? { r: P.token } : {}) }; };
   const clear = () => Object.assign(P, { pen: null, offer: null, agreed: null });
 
   function end(why = '') { // party u mě končí
-    const p = P; if (!p) return; P = null; search?.stop(); search = null; note = why;
-    p.game?.gone(); p.link?.close(); p.room?.stop(); tell('konec');
+    const p = P; if (!p) return; P = null; search?.stop(); search = null; note = why; cup.stop();
+    p.game?.gone(); for (const m of p.men) for (const l of m.links) l.close(); for (const d of Object.values(p.dials)) d.stop?.(); p.door?.stop(); p.nest?.stop(); tell('konec');
   }
-  function parted(text) { // druhý odešel nebo vypadl
-    const g = P.game; P.game = null; P.link = null; const who = P.other && `Hráč ${P.other.name}`; P.other = null; clear();
-    g?.gone();
-    if (!P) return;
-    if (P.host && !P.quick) { P.state = 'wait'; note = who ? `${who} ${text}` : ''; if (who) P.chat.push({ sys: `${who} ${text}` }); tell('odesel'); } else end(who ? `${who} ${text}` : 'Party skončila.');
+  function remove(m, text) { // hráč odešel nebo vypadl; ostatní pokračují
+    if (!P?.men.includes(m)) return; P.men = P.men.filter(q => q !== m); sort(); P.dials[m.id]?.stop?.(); delete P.dials[m.id]; for (const l of m.links) l.close();
+    const g = P.game?.foe === m.id ? P.game : null; if (g) P.game = null;
+    if (P.pen?.by === m.id || P.pen?.vs === m.id) P.pen = null; if (P.offer && (P.offer.by === m.id || P.offer.vs === m.id || P.offer.cond.q === 'cup')) P.offer = null; if (P.agreed?.by === m.id) P.agreed = null;
+    const t = `Hráč ${m.name} ${text}`; g?.gone(); if (!P) return; if (!P.quick) line(t);
+    if (P.quick) return end(t);
+    if (P.men.length) return keeper(), tell('odesel');
+    note = t; if (text.startsWith('odešel')) { P.state = 'wait'; keeper(); return tell('odesel'); }
+    back(); tell('odesel'); // zmizeli všichni naráz: nejspíš vypadl internet mně
   }
-  function attach(link) { const mine = P; mine.state = 'hello'; clear(); mine.tries = 0; bind(link); hello(); tell(); }
-  function swap(link) { // týž hráč po výpadku: bitva i party pokračují na novém kanálu
-    const old = P.link; bind(link); if (old && old !== link) { old.on = old.gone = () => {}; old.close(); }
+  // Vrátit se do party na stejný kód. Když tam nikdo není, držím ho dál sám; tři minuty ještě občas zkusím ostatní najít.
+  function back() { if (!P) return; P.state = 'back'; P.tries = 0; P.seek = { t: 0, until: now() + 180000 }; tell(); }
+  function seek() {
+    const k = P?.seek; if (!k || search || P.men.length || !['back', 'wait'].includes(P.state)) return;
+    if (now() > k.until) { P.seek = null; if (P.state === 'back') end('Spojení s party vypadlo.'); return; }
+    if (globalThis.navigator?.onLine === false || now() - k.t < (P.state === 'back' ? 2500 : 12000)) return; k.t = now(); enter();
   }
-  function bind(link) {
-    const mine = P, guard = createGuard(); mine.link = link; mine.heard = now();
+
+  // --- spojení ---
+  function attach(link, known = null) { // nový kanál; komu patří, řekne jeho pozdrav
+    const mine = P, guard = createGuard(); let who = known;
     link.on = m => {
-      if (P !== mine || mine.link !== link) return;
-      const g = guard(m); if (g === 'cut') { link.close(); return parted('byl odpojen, jeho hra posílala nesmyslná data.'); } if (g !== 'ok') return;
-      mine.heard = now(); read(m);
+      if (P !== mine) return; const g = guard(m), q = who && man(who);
+      if (g === 'cut') { link.close(); if (q) { q.links = q.links.filter(l => l !== link); if (!linked(q)) remove(q, 'byl odpojen, jeho hra posílala nesmyslná data.'); } return; }
+      if (g !== 'ok') return;
+      if (m.k === 'full') { link.close(); return P.men.length ? undefined : end('Party je plná.'); }
+      if (m.k === 'hi') { if (who && m.i !== who) return; const id = greet(m, link); if (id) who = id; return; }
+      if (!q) return;
+      if (m.k === 'via') { if (m.to === P.id) { if (m.fr !== who && isId(m.fr)) take(m.fr, m.m); } else if (m.fr === who) { const t = man(m.to); if (linked(t)) t.links.findLast(l => l.open).send(m); } return; }
+      take(who, m);
     };
-    link.gone = () => { if (P !== mine || mine.link !== link || mine.game) return; dropped(); }; // během bitvy o výpadku rozhoduje bitva
+    link.gone = () => { const q = who && P === mine && man(who); if (!q) { if (P === mine && !P.men.length && P.state === 'hello') lostHello(); return; } q.links = q.links.filter(l => l !== link); if (!linked(q)) { q.lost ??= now(); if (P.game?.foe !== q.id) mend(q); } };
+    link.send(hi());
   }
-  function dropped() { if (P.host || P.quick) return parted('ztratil spojení.'); retry(); }
-  let mending = null; // zadní vrátka: připojivší se hráč naváže kanál znovu, zakladatel jen drží kód otevřený
-  function mend(fresh) {
-    const mine = P, code = mine?.back ?? mine?.code; if (!mine?.game) return;
-    if (mine.link?.host) { if (fresh) mine.room?.renew?.(); return; }
-    if (mending || !code || !mine.token) return;
-    mending = net.meet({ mode: 'join', code, meta: { r: mine.token }, wait: 4000, say() {}, fail: () => { mending = null; }, ready: link => { mending = null; if (P !== mine || !mine.game) return link.close(); swap(link); } });
+  function lostHello() { if (P.quick) end('Spojení se přerušilo.'); else if (P.door) { P.state = 'wait'; tell(); } else if (!P.seek) back(); }
+  function take(id, m) { // zpráva od člena, ať přišla přímo nebo přes někoho
+    if (!m || typeof m !== 'object') return; if (m.k === 'hi') return void greet(m, null);
+    const q = man(id); if (!q) return; q.heard = now(); read(q, m);
   }
-  function retry() { // hostovi party vypadlo spojení: zkusí se vrátit na stejný kód
-    const g = P.game; P.game = null; P.link = null; P.other = null; clear(); g?.gone(); if (!P) return;
-    if (++P.tries > 3) return end('Spojení s party vypadlo.');
-    P.state = 'back'; tell(); const mine = P; setTimeout(() => { if (P === mine && mine.state === 'back') connect(); }, 1500 * P.tries);
+  function greet(m, link) {
+    if (m.v !== version) { const t = 'Nemáte stejnou verzi hry. Obnovte všichni stránku.'; link?.close(); if (P.quick || !P.door) return void end(t); note = t; P.state = P.men.length ? 'on' : 'wait'; return void tell(); }
+    if (m.i === P.id) { link?.close(); if (P.seek && P.door && !P.men.length) { P.seek = null; P.state = 'wait'; tell(); } return; } // na kódu jsem našel sám sebe
+    if (!isId(m.i)) return void link?.close();
+    let q = man(m.i); const first = !q, atDoor = link?.door;
+    if (first) {
+      if (P.men.length >= (P.quick ? 1 : MAX - 1)) { link?.send({ k: 'full' }); return void link?.close(); }
+      if (!link && !Number.isInteger(m.o)) return;
+      q = { id: m.i, o: 0, links: [], near: [], busy: false, heard: now() }; const top = Math.max(P.o, ...P.men.map(x => x.o));
+      q.o = atDoor ? top + 1 : Number.isInteger(m.o) ? m.o : top + 1; if (P.quick) q.o = link.host ? 1 : 0;
+      P.men.push(q);
+    } else if (!atDoor && Number.isInteger(m.o)) q.o = m.o;
+    Object.assign(q, { name: tidyText(m.n).slice(0, 18) || 'Velitel', points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? '') ? m.t : '', look: m.l && typeof m.l === 'object' ? m.l : null, busy: m.w === 1, heard: now() });
+    const fresh = !!link && !q.links.includes(link);
+    if (fresh) { for (const l of q.links) if (!l.open) l.close(); q.links.push(link); q.lost = null; }
+    if (P.quick && link && !link.host && typeof m.r === 'string') P.token = m.r;
+    if (P.quick && link) P.o = link.host ? 0 : 1;
+    sort();
+    if (fresh) link.send(hi()); else if (first) post(q.id, hi()); // první pozdrav se mohl ztratit, než se kanál otevřel na obou stranách
+    if (atDoor) link.send({ k: 'crew', r: P.token, o: q.o, m: P.men.filter(x => x !== q).map(x => [x.id, x.o]), i: P.id, h: P.o }); // nový dostane seznam ostatních a sám se s nimi spojí
+    if (P.seek && !atDoor) { P.seek = null; P.door?.stop(); P.door = null; } // kód mezitím převzal někdo jiný
+    if (first) {
+      P.state = 'on'; note = ''; P.tries = 0;
+      if (!P.quick) line(`Hráč ${q.name} je v party.`); else if (link.host) start(q, P.cond);
+      if (P?.offer?.cond.q === 'cup') { if (P.offer.mine) cast({ k: 'off', id: P.offer.id }); P.offer = null; }
+      cup.joined(q); tell('prisel');
+    } else tell();
+    return q.id;
   }
-  function connect() {
+  function crew(q, m) { // seznam členů od toho, u koho jsem se přihlásil
+    if (typeof m.r !== 'string' || !Array.isArray(m.m)) return; P.token = m.r; if (Number.isInteger(m.o)) P.o = m.o; if (Number.isInteger(m.h)) q.o = m.h; sort(); nest();
+    for (const x of m.m.slice(0, MAX)) { const [id, o] = Array.isArray(x) ? x : []; if (!isId(id) || id === P.id || man(id)) continue; q.links.findLast(l => l.open)?.send({ k: 'via', to: id, fr: P.id, m: hi() }); dial(id); }
+    keeper(); tell();
+  }
+  // každý má vlastní zadní vrátka, na kterých ho ostatní členové najdou; cizí bez klíče party neprojde
+  function nest() {
+    if (P.nest) return; const mine = P;
+    mine.nest = net.openRoom({ code: mine.id, many: true, again: m => typeof m?.r === 'string' && m.r === mine.token, say() {}, fail() { if (P === mine) mine.nest = null; }, guest: (l, ok) => { if (P !== mine || !ok) return l.close(); attach(l); } });
+  }
+  function dial(id, wait = 12000) {
+    const mine = P; if (mine.dials[id]) return;
+    const drop = () => { if (mine.dials[id] === d) delete mine.dials[id]; }, d = mine.dials[id] = { at: now(), stop() {} };
+    const s = net.meet({ mode: 'join', code: id, meta: { r: mine.token }, wait, say() {}, fail: drop, ready: l => { drop(); if (P !== mine) return l.close(); attach(l, man(id) ? id : null); } }); d.stop = () => s.stop?.();
+  }
+  function mend(q, fresh = false) { // spojení navazuje vždycky ten, kdo přišel později; druhý jen obnoví svoje vrátka
+    if (!P || linked(q)) return; if (P.o > q.o) dial(q.id, 5000); else if (fresh) P.nest?.renew?.();
+  }
+  // Kód party drží nejstarší přítomný člen; když odejde, převezme ho další
+  function keeper() {
+    if (!P || P.quick || P.door || P.opening || !P.code || ['joining', 'hello'].includes(P.state) || P.men.some(m => m.o < P.o || m.door)) return; if (now() - (P.doorT ?? -9e9) < 5000) return;
+    const mine = P; mine.opening = true; mine.doorT = now();
+    const room = net.openRoom({ code: mine.code, many: true, say: () => { mine.opening = false; if (P !== mine) return room.stop(); mine.door = room; if (['opening', 'back'].includes(mine.state)) { mine.state = mine.men.length ? 'on' : 'wait'; } mine.made?.(mine.code); mine.made = null; tell(); },
+      guest: l => { if (P !== mine) return l.close(); if (mine.men.length >= MAX - 1) { l.send({ k: 'full' }); return l.close(); } l.door = true; if (!mine.men.length) mine.state = 'hello'; attach(l); tell(); },
+      fail: t => { mine.opening = false; if (P !== mine || mine.men.length) return; if (mine.state !== 'opening') return; if (t === null && ++mine.tries < 4) { mine.code = net.newCode(); mine.doorT = null; return keeper(); } end(t ?? 'Party se nepovedlo založit, zkus to znovu.'); } });
+  }
+  function enter() { // připojit se na kód
     const mine = P;
-    search = net.meet({ mode: 'join', code: mine.code, say() {}, fail: t => { if (P !== mine) return; if (mine.state === 'back') retry(); else end(t); }, ready: link => { search = null; if (P !== mine) return link.close(); attach(link); } });
+    search = net.meet({ mode: 'join', code: mine.code, say() {}, fail: t => { search = null; if (P !== mine) return; if (!mine.seek) return end(t); if (++mine.tries >= 3 && mine.state === 'back') { if (mine.door) { mine.state = 'wait'; tell(); } else keeper(); } }, ready: l => { search = null; if (P !== mine) return l.close(); if (!mine.seek) mine.state = 'hello'; attach(l); tell(); } });
   }
-  function channel() { // spojení, jak ho vidí jedna bitva: jeho zavření party neukončí
-    const mine = P, ch = { host: mine.link.host, on: () => {}, gone: () => {}, send: m => { if (P === mine && mine.game === ch) send(m); }, mend: fresh => { if (P === mine && mine.game === ch) mend(fresh); }, close() { if (P !== mine || mine.game !== ch) return; mine.game = null; mending?.stop(); mending = null; if (mine.quick) end(); else if (!mine.link?.open) dropped(); else { hello(); tell(); } } };
+
+  // --- bitvy ---
+  function channel(q) { // spojení, jak ho vidí jedna bitva: jeho zavření party neukončí
+    const mine = P, ch = { host: mine.o < q.o, foe: q.id, on: () => {}, gone: () => {}, send: m => { if (P === mine && mine.game === ch) post(q.id, m); }, mend: fresh => { if (P === mine && mine.game === ch) mend(q, fresh); },
+      close() { if (P !== mine || mine.game !== ch) return; mine.game = null; if (mine.quick) return end(); if (man(q.id) && !linked(q)) { q.lost = now(); mend(q); } cast(hi()); tell(); } };
     return mine.game = ch;
   }
-  function deal() { const c = P.agreed; if (!c || !P.link?.host) return; const seed = Math.floor(Math.random() * 1e9); if (P.quick && !P.room) { P.back = net.newCode(); P.room = net.openRoom({ code: P.back, say() {}, fail() {}, again: fits, guest: l => guest(l, true) }); } send({ k: 'start', ...c, seed, c: P.back }); go(c, seed); }
-  const fits = m => !!P && typeof m?.r === 'string' && m.r === P.token;
-  const guest = (l, back) => { if (P?.game && back) swap(l); else l.close(); };
-  function go(c, seed) { clear(); P.cond = c; begin(channel(), c, seed); tell(); }
-  function read(m) {
-    const o = P.other, k = m.k;
-    if (k === 'full') { const l = P.link; P.link = null; l.close(); return end('Party je plná, hrají v ní už dva.'); }
-    if (k === 'hi') {
-      if (m.v !== version) { const l = P.link; if (o === null) hello(); P.link = null; l.close(); const t = 'Každý máte jinou verzi hry. Obnovte oba stránku.'; if (P.host && !P.quick) { P.state = 'wait'; note = t; return tell(); } return end(t); }
-      if (!P.link.host && typeof m.r === 'string') P.token = m.r; // klíč, kterým se po výpadku prokážu
-      const first = !o; P.other = { name: tidyText(m.n).slice(0, 18) || 'Velitel', points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? '') ? m.t : '', look: m.l && typeof m.l === 'object' ? m.l : null, busy: m.w === 1 };
-      if (first) { hello(); P.state = 'on'; note = ''; if (!P.quick) P.chat.push({ sys: `Hráč ${P.other.name} je v party.` }); if (P.quick && P.link.host) { P.agreed = P.cond; deal(); } tell('prisel'); } else tell();
-      return;
-    }
-    if (!o) return;
-    if (k === 'leave') { const l = P.link; P.link = null; l.close(); return parted('odešel z party.'); }
-    if (k === 'tep') { const b = m.w === 1; if (b !== o.busy) { o.busy = b; tell(); } return; }
-    if (k === 'msg') { const x = tidyText(m.x); if (!x || P.quick) return; P.chat.push({ from: o.name, x }); P.chat = P.chat.slice(-60); P.unread++; return tell('chat'); }
+  function start(q, c) { const seed = Math.floor(Math.random() * 1e9); post(q.id, { k: 'start', ...c, seed }); go(q, c, seed); }
+  function go(q, c, seed) { clear(); P.cond = { ...P.cond, ...c }; const { q: _, ...rest } = c; begin(channel(q), rest, seed); tell(); }
+  const cup = createCupNet({ now, newCode: () => net.newCode(), id: () => P?.id, o: () => P?.o ?? 0, men: () => P?.men ?? [], man, name: () => tidyText(me().name).slice(0, 18) || 'Velitel', cast: m => cast(m), post, free: () => !!P && !P.game && !busy(), watching, tell, cutOff: () => !P || !['on', 'wait'].includes(P.state) || globalThis.navigator?.onLine === false,
+    begin: (q, c, seed) => { clear(); begin(channel(q), c, seed); tell(); } });
+
+  const penned = () => P.pen && now() - P.pen.t <= IDLE ? P.pen : null;
+  function read(q, m) {
+    const k = m.k;
+    if (k === 'crew') return crew(q, m);
+    if (k === 'leave') return remove(q, 'odešel z party.');
+    if (k === 'tep') { const b = m.w === 1, d = m.d === 1; q.near = Array.isArray(m.c) ? m.c.filter(isId).slice(0, MAX) : []; if (b !== q.busy || d !== q.door) { q.busy = b; q.door = d; tell(); } return; }
+    if (k === 'msg') { const x = tidyText(m.x); if (!x || P.quick) return; P.chat.push({ from: q.name, x }); P.chat = P.chat.slice(-60); P.unread++; return tell('chat'); }
+    if (k === 'cup' || k === 'cupr' || k === 'cupg' || k === 'cupx') return P.quick ? undefined : cup.read(q, m);
     if (k === 'start') { // jen na podmínky, na kterých jsme se dohodli
-      const c = cond(m); if (P.game) return P.game.on(m);
-      if (P.link.host || !Number.isSafeInteger(m.seed) || (!P.quick && (!P.agreed || JSON.stringify(P.agreed) !== JSON.stringify(c)))) return;
-      P.back = typeof m.c === 'string' ? cleanCode(m.c) : undefined; return go(c, m.seed);
+      if (P.game) return P.game.foe === q.id ? P.game.on(m) : undefined; const c = terms(m); if (c.q !== 'duel' || !Number.isSafeInteger(m.seed)) return;
+      if (P.quick ? P.o === 0 : !(P.agreed?.by === q.id && JSON.stringify(P.agreed.cond) === JSON.stringify(c))) return; return go(q, c, m.seed);
     }
     if (['pen', 'offer', 'yes', 'no', 'off'].includes(k)) {
       if (P.quick) return;
-      if (k === 'pen') { if (!m.on) { if (P.pen === 'other') { P.pen = null; tell(); } return; } if (P.pen === 'me' && P.link.host && now() - P.penT < IDLE) return; if (P.offer) return; P.pen = 'other'; P.penT = now(); P.cond = cond(m); return tell(); }
-      if (k === 'offer') { if (!Number.isInteger(m.id)) return; if (P.offer?.mine && P.link.host) return; if (P.agreed) return; P.pen = null; P.offer = { mine: false, id: m.id, cond: cond(m) }; return tell('nabidka'); }
-      if (!P.offer || P.offer.id !== m.id) return;
-      if (k === 'off') { if (!P.offer.mine) { P.offer = null; tell(); } return; }
-      if (!P.offer.mine) return;
-      if (k === 'no') { P.offer = null; P.chat.push({ sys: `Hráč ${o.name} návrh odmítl.` }); return tell('odmitl'); }
-      P.agreed = P.offer.cond; P.offer = null; if (P.link.host) deal(); else tell(); return;
+      if (k === 'pen') {
+        if (!m.on) { if (P.pen?.by === q.id) { P.pen = null; tell(); } return; }
+        const have = penned(); if (have && have.by !== q.id && (have.by === P.id ? P.o : man(have.by)?.o ?? 99) < q.o) return; // naráz: přednost má ten, kdo je v party déle
+        P.pen = { by: q.id, t: now(), cond: terms(m), vs: isId(m.vs) ? m.vs : null }; P.cond = P.pen.cond; return tell();
+      }
+      if (k === 'offer') { if (!Number.isInteger(m.id)) return; if (P.pen?.by === q.id) P.pen = null; if (P.offer || P.agreed || P.game) return post(q.id, { k: 'no', id: m.id, z: 1 }); if (P.pen?.by === P.id) { P.pen = null; cast({ k: 'pen', on: false }); } P.offer = { mine: false, by: q.id, id: m.id, cond: terms(m) }; return tell('nabidka'); }
+      const f = P.offer; if (k === 'off') { if (f && !f.mine && f.by === q.id && f.id === m.id) { P.offer = null; tell(); } if (P.agreed?.by === q.id && P.agreed.id === m.id) { P.agreed = null; tell(); } return; }
+      if (!f?.mine || f.id !== m.id || (f.vs && f.vs !== q.id)) return;
+      if (k === 'no') { if (f.cond.q === 'cup') cast({ k: 'off', id: f.id }); P.offer = null; line(m.z ? `Hráč ${q.name} teď nemůže.` : `Hráč ${q.name} návrh odmítl.`); return tell('odmitl'); }
+      if (f.cond.q === 'cup') { if (!f.yes.includes(q.id)) f.yes.push(q.id); if (P.men.every(x => f.yes.includes(x.id))) { P.offer = null; cup.create(f.cond); } return tell(); }
+      P.offer = null; return start(q, f.cond);
     }
-    P.game?.on(m); // zprávy bitvy
+    if (P.game?.foe === q.id) P.game.on(m); // zprávy bitvy
   }
+
+  const free = () => P?.men.filter(m => !m.busy) ?? [];
   const api = {
-    get state() { return P; }, get note() { return note; }, clearNote() { note = ''; },
-    create(done) {
-      if (P) return done?.(P.code);
-      note = ''; P = blank({ host: true, code: net.newCode() }); const mine = P; let tries = 0;
-      const open = () => { mine.room = net.openRoom({ code: mine.code, say: () => { if (P !== mine) return; if (mine.state === 'opening') { mine.state = 'wait'; done?.(mine.code); tell(); } }, again: fits, guest: (l, back) => { if (P !== mine) return l.close(); if (!mine.game) return attach(l); if (back) return swap(l); l.send({ k: 'full' }); l.close(); }, // rozehranou bitvu cizí nenaruší
-        fail: t => { if (P !== mine) return; if (t === null && ++tries < 4) { mine.code = net.newCode(); return open(); } end(t ?? 'Party se nepovedlo založit, zkus to znovu.'); } }); };
-      open(); tell();
-    },
-    join(code) { code = cleanCode(code); if (code.length !== 6) { note = 'Kód má šest znaků.'; return tell(); } if (P?.code === code) return; if (P) api.leave(); note = ''; P = blank({ code, state: 'joining' }); tell(); connect(); },
+    get state() { return P; }, get note() { return note; }, clearNote() { note = ''; }, cup, man, MAX,
+    get size() { return P ? P.men.length + 1 : 0; },
+    create(done) { if (P) return done?.(P.code); note = ''; P = blank({ code: net.newCode(), made: done }); keeper(); nest(); tell(); },
+    join(code) { code = cleanCode(code); if (code.length !== 6) { note = 'Kód má šest znaků.'; return tell(); } if (P?.code === code) return; if (P) api.leave(); note = ''; P = blank({ code, state: 'joining', o: 999 }); tell(); enter(); },
     random(c) {
-      if (P) api.leave(); note = ''; P = blank({ quick: true, state: 'search', cond: cond(c) }); const mine = P; tell();
-      search = net.meet({ mode: 'random', size: `${mine.cond.size}${mine.cond.rated ? '' : '-pratelsky'}`, say() {}, fail: t => P === mine && end(t), ready: link => { search = null; if (P !== mine) return link.close(); attach(link); } });
+      if (P) api.leave(); note = ''; P = blank({ quick: true, state: 'search', cond: { q: 'duel', ...cond(c) } }); const mine = P; tell();
+      search = net.meet({ mode: 'random', size: `${mine.cond.size}${mine.cond.rated ? '' : '-pratelsky'}`, say() {}, fail: t => P === mine && end(t), ready: l => { search = null; if (P !== mine) return l.close(); nest(); attach(l); } });
     },
-    leave() { if (!P) return; send({ k: 'leave' }); end(); },
-    say(text) { const x = tidyText(text); if (!x || !P?.other || P.quick || now() - lastSaid < 300) return false; lastSaid = now(); send({ k: 'msg', x }); P.chat.push({ me: true, x }); P.chat = P.chat.slice(-60); tell('chat'); return true; },
-    seen() { if (P?.unread) { P.unread = 0; } },
+    leave() { if (!P) return; cast({ k: 'leave' }); end(); },
+    say(text) { const x = tidyText(text); if (!x || !P?.men.length || P.quick || now() - lastSaid < 300) return false; lastSaid = now(); cast({ k: 'msg', x }); P.chat.push({ me: true, x }); P.chat = P.chat.slice(-60); tell('chat'); return true; },
+    seen() { if (P?.unread) P.unread = 0; },
     // výběr podmínek
-    canTake: () => !!P?.other && P.state === 'on' && !P.offer && !P.agreed && !P.game && !P.other.busy && (P.pen === null || (P.pen === 'other' && now() - P.penT > IDLE)),
-    take() { if (!api.canTake()) return; P.pen = 'me'; P.penT = now(); send({ k: 'pen', on: true, ...P.cond }); tell(); },
-    set(c) { if (P?.pen !== 'me') return; P.cond = cond({ ...P.cond, ...c }); P.penT = now(); send({ k: 'pen', on: true, ...P.cond }); tell(); },
-    drop() { if (P?.pen !== 'me') return; P.pen = null; send({ k: 'pen', on: false }); tell(); },
-    propose() { if (P?.pen !== 'me' || P.other?.busy) return; P.pen = null; P.offer = { mine: true, id: ++seq * 2 + (P.link.host ? 1 : 0), cond: P.cond }; send({ k: 'offer', id: P.offer.id, ...P.cond }); tell(); },
-    recall() { if (!P?.offer?.mine) return; send({ k: 'off', id: P.offer.id }); P.offer = null; tell(); },
-    answer(yes) { const f = P?.offer; if (!f || f.mine) return; send({ k: yes ? 'yes' : 'no', id: f.id }); P.offer = null; if (yes) { P.agreed = f.cond; if (P.link.host) return deal(); } else P.chat.push({ sys: 'Návrh jsi odmítl.' }); tell(); },
-    // soupeřova hra v bitvě podvádí: s takovým hráčem party nepokračuje
-    expel(why) { send({ k: 'leave' }); end(why); },
+    canTake: () => !!P?.men.length && P.state === 'on' && !P.quick && !P.offer && !P.agreed && !P.game && !penned() && free().length > 0,
+    canCup: () => !!P?.men.length && !P.quick && api.size % 2 === 0 && free().length === P.men.length && !cup.running(), // sudý počet a nikdo zrovna nebojuje
+    take(q = 'duel') { if (!api.canTake()) return; const vs = free()[0].id; P.cond = terms({ ...P.cond, q }); if (q === 'cup') P.cond = { q, ...cupCond(P.cond) }; P.pen = { by: P.id, t: now(), cond: P.cond, vs }; sendPen(); tell(); },
+    set(c) { if (P?.pen?.by !== P?.id) return; const { vs, ...rest } = c; if (vs && man(vs)) P.pen.vs = vs; P.cond = P.pen.cond = terms({ ...P.pen.cond, ...rest }); P.pen.t = now(); sendPen(); tell(); },
+    drop() { if (!P?.pen || P.pen.by !== P.id) return; P.pen = null; cast({ k: 'pen', on: false }); tell(); },
+    propose() {
+      const p = P?.pen; if (!p || p.by !== P.id) return; const all = p.cond.q === 'cup', q = man(p.vs); if (all ? !api.canCup() : !q || q.busy) return;
+      P.pen = null; cast({ k: 'pen', on: false }); P.offer = { mine: true, by: P.id, id: ++seq * 100 + P.o, cond: p.cond, vs: all ? null : q.id, yes: [] }; const m = { k: 'offer', id: P.offer.id, ...p.cond }; all ? cast(m) : post(q.id, m); tell();
+    },
+    recall() { if (!P?.offer?.mine) return; cast({ k: 'off', id: P.offer.id }); P.offer = null; tell(); },
+    answer(yes) { const f = P?.offer; if (!f || f.mine) return; post(f.by, { k: yes ? 'yes' : 'no', id: f.id }); P.offer = null; if (yes) P.agreed = { by: f.by, id: f.id, cond: f.cond, t: now() }; else line('Návrh jsi odmítl.'); tell(); },
+    quitCup() { cup.quit(); },
+    // soupeřova hra v bitvě podvádí: ve dvou party končí, ve více se s ním jen nehraje
+    expel(why) { if (!P) return; if (P.quick || P.men.length < 2) { cast({ k: 'leave' }); end(why); } else { line(why); tell(); } },
     tick() { // dvakrát za vteřinu
-      if (!P?.link || (P.game && !P.link.open)) return;
-      if (now() - P.heard > SILENT && !P.game) { const l = P.link; P.link = null; l.close(); return P.host || P.quick ? parted('se odmlčel.') : retry(); }
-      if (P.other) send({ k: 'tep', w: busy() ? 1 : 0 }); else hello();
+      if (!P) return; beat++; const t = now();
+      if (P.agreed && t - P.agreed.t > 20000 && P.agreed.cond.q === 'duel') { P.agreed = null; tell(); }
+      if (P.agreed?.cond.q === 'cup' && (cup.running() || t - P.agreed.t > IDLE * 3)) { P.agreed = null; tell(); }
+      for (const q of [...P.men]) {
+        if (P?.game?.foe === q.id) continue; // o výpadku v bitvě rozhoduje bitva
+        if (!linked(q)) { if (t - q.heard > GRACE && t - (q.lost ?? q.heard) > GRACE) { remove(q, 'ztratil spojení.'); if (!P) return; continue; } if (beat % 4 === 0) mend(q, true); }
+        else if (t - q.heard > SILENT) { remove(q, 'se odmlčel.'); if (!P) return; continue; }
+      }
+      const pulse = { k: 'tep', w: busy() ? 1 : 0, d: P.door ? 1 : 0, c: P.men.filter(linked).map(q => q.id) }; for (const q of P.men) if (linked(q) || beat % 3 === 0) post(q.id, pulse);
+      if (P.state !== 'back') keeper(); seek(); if (P) cup.tick();
     },
   };
+  const sendPen = () => cast({ k: 'pen', on: true, ...P.pen.cond, ...(P.pen.cond.q === 'duel' ? { vs: P.pen.vs } : {}) });
   return api;
 }

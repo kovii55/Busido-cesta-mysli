@@ -7,21 +7,25 @@ const team = (sim, t) => sim.units.filter(u => u.team === t);
 
 // --- obrana proti upravené hře soupeře ---
 // Hlídač zpráv: jen známé druhy, rozumná velikost a rozumné tempo. 'cut' = spojení ukončit.
-const KINDS = ['hi', 'start', 'bye', 'ready', 's', 'tep', 'again', 'leave', 'full', 'msg', 'pen', 'offer', 'yes', 'no', 'off', 'sync', 'snap', 'end'];
+const KINDS = ['hi', 'start', 'bye', 'ready', 's', 'tep', 'again', 'leave', 'full', 'msg', 'pen', 'offer', 'yes', 'no', 'off', 'sync', 'snap', 'end', 'crew', 'via', 'cup', 'cupr', 'cupg', 'cupx'];
 const short = v => typeof v === 'string' ? v.length <= 240 : v === null || typeof v !== 'object' || (Object.keys(v).length <= 12 && Object.values(v).every(q => typeof q === 'string' && q.length < 40)); // text, číslo, nebo vzhled Velitele
 export function createGuard() {
-  let tokens = 120, last = null, bad = 0;
+  let tokens = 200, last = null, bad = 0;
   return function check(m, now = Date.now()) {
-    tokens = Math.min(120, tokens + (last === null ? 0 : (now - last) / 1000 * 40)); last = now; // běžně chodí asi 14 zpráv za sekundu
+    tokens = Math.min(200, tokens + (last === null ? 0 : (now - last) / 1000 * 70)); last = now; // běžně chodí asi 16 zpráv za sekundu, přes prostředníka i víc
     if (--tokens < 0) return 'cut';
-    const ok = m && typeof m === 'object' && !Array.isArray(m) && KINDS.includes(m.k) && Object.keys(m).length <= 8 && Object.entries(m).every(([k, v]) => ['u', 'e', 'w', 'm'].includes(k) || short(v))
+    if (m && m.k === 'via') { const ok = typeof m.to === 'string' && m.to.length <= 24 && typeof m.fr === 'string' && m.fr.length <= 24 && Object.keys(m).length <= 4 && m.m?.k !== 'via' && fine(m.m); return ok ? 'ok' : ++bad > 5 ? 'cut' : 'drop'; }
+    return fine(m) ? 'ok' : ++bad > 5 ? 'cut' : 'drop';
+  };
+}
+function fine(m) {
+    if (m?.k === 'cup') return Object.keys(m).length === 2 && !!m.c && typeof m.c === 'object' && JSON.stringify(m.c).length < 20000; // strom turnaje, dál ho prověří safeCup
+    if (m && ['tep', 'crew', 'cupr', 'cupg', 'cupx'].includes(m.k)) return Object.keys(m).length <= 8 && JSON.stringify(m).length < 1200;
+    return !!m && typeof m === 'object' && !Array.isArray(m) && KINDS.includes(m.k) && Object.keys(m).length <= 12 && Object.entries(m).every(([k, v]) => ['u', 'e', 'w', 'm'].includes(k) || short(v))
       && (m.m === undefined || (Array.isArray(m.m) && m.m.length <= 10 && m.m.every(q => Array.isArray(q) && q.length <= 8)))
       && (m.u === undefined || (Array.isArray(m.u) && m.u.length <= 10 && m.u.every(q => Array.isArray(q) && q.length <= 8)))
       && (m.e === undefined || (Array.isArray(m.e) && m.e.length <= 200 && m.e.every(q => Array.isArray(q) && q.length <= 5)))
       && (m.w === undefined || m.w === 0 || m.w === 1 || (Array.isArray(m.w) && m.w.length <= 10)) && (m.v === undefined || (typeof m.v === 'string' && m.v.length < 12));
-    if (ok) return 'ok';
-    return ++bad > 5 ? 'cut' : 'drop';
-  };
 }
 // Nemožné údaje v boji (rány přes půl mapy, příliš rychlé, teleport, nesmrtelnost) se neuznají a sčítají; po víc takových souboj skončí.
 const LIMIT = 12;
