@@ -1843,7 +1843,7 @@ export function step(sim, dt = 0.05) {
   else if (!alive(sim, 'ally').length) sim.over = 'loss';
 }
 
-// Záchrana: kdo se zasekl a nikam nemůže, objeví se na nejbližším místě, odkud se dá jít dál
+// Záchrana: kdo se zasekl a nikam nemůže, objeví se na nejbližším místě, odkud se dá jít dál (nejvýš o 4 m vedle)
 function unstick(sim) {
   for (const u of alive(sim)) {
     if (u.stun > sim.t || (sim.net && u.team === 'enemy')) { u.pin = null; continue; }
@@ -1858,7 +1858,7 @@ function unstick(sim) {
     // z uvěznění jen o kousek vedle; při zaseklé chůzi aspoň metr směrem, kam šel
     const goal = u.path.at(-1), others = alive(sim).filter(o => o !== u), near = u.jail >= 2 ? u : { x: u.x + (goal.x - u.x) / (dist(u, goal) || 1) * 1.2, z: u.z + (goal.z - u.z) / (dist(u, goal) || 1) * 1.2 };
     const q = wayOut(sim.grid, near, others);
-    if (q) { u.x = q.x; u.z = q.z; u.trail = u.trail && []; sim.log.push({ t: sim.t, text: `${u.name} se vyprostil` }); sim.freed = (sim.freed ?? 0) + 1; }
+    if (q && dist(q, u) < 4) { u.x = q.x; u.z = q.z; u.trail = u.trail && []; sim.log.push({ t: sim.t, text: `${u.name} se vyprostil` }); sim.freed = (sim.freed ?? 0) + 1; }
     Object.assign(u, { pin: null, jail: 0, path: [], goal: null, stuckT: 0, tuck: null, again: 0 });
   }
 }

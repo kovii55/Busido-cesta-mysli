@@ -3,7 +3,7 @@ import { makeWorld, isSolid } from '../src/terrain.js';
 import { makeSim, step, applyPlan } from '../src/sim.js';
 import { pack, unpack, weaponsOf, takeWeapons, createGuard } from '../src/duel.js';
 import { validatePlan, ALLIES } from '../src/plan.js';
-import { findPath } from '../src/nav.js';
+import { findPath, trapped, connected } from '../src/nav.js';
 let fouls = 0, forts = 0, differ = 0, all = 0;
 const fail = {}, bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] < 3) console.log(k, ...x); }, end = {};
 for (let seed = 1; seed <= +(process.env.N ?? 30); seed++) for (const size of [3, 5, 10]) for (const even of [true, false]) {
@@ -22,11 +22,13 @@ for (let seed = 1; seed <= +(process.env.N ?? 30); seed++) for (const size of [3
     for (const f of w[k].forts) if (f.spots.some(p => Math.abs(w[k].height(p.x, p.z) - f.top) > 0.01) || !w[k].features.some(o => o.id === f.id)) bad('tvrz', seed, size, k);
   }
   if (!even) { forts += w.a.forts.length; const n = [1, -1].map(s => w.a.features.filter(f => f.type === 'boulder' && f.z * s > 0).length); if (n[0] !== n[1]) differ++; all++; if (Math.min(...n) < size / 2 - w.a.forts.length) bad('malo-ukrytu', seed, size, n); }
+  for (const k of ['a', 'b']) if (!connected(w[k], { x: 0, z: 13 }, { x: 0, z: -13 })) bad('neprůchozí', seed, size, even); // jinak by se celý tým „vyprostil“ přes řeku
   const s = { a: makeSim(w.a), b: makeSim(w.b) }, box = { a: [], b: [] }, LAG = 3;
   takeWeapons(s.a, weaponsOf(s.b)); takeWeapons(s.b, weaponsOf(s.a));
   for (const k of ['a', 'b']) { const v = k === 'a' ? 'attack' : 'rocks', units = {}; ALLIES.forEach(id => units[id] = { steps: v === 'attack' ? [{ type: 'engage', target: 'nearest' }] : [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires_or_near' } }, { type: 'engage', target: 'nearest' }] }); applyPlan(s[k], validatePlan({ units }, w[k])); }
   for (let i = 0; i < 2600 && !(s.a.over && s.b.over); i++) for (const [k, o] of [['a', 'b'], ['b', 'a']]) {
-    step(s[k]);
+    const was = s[k].units.map(u => [u.x, u.z]); step(s[k]);
+    s[k].units.forEach((u, q) => { const m = Math.hypot(u.x - was[q][0], u.z - was[q][1]); if (m > 4.2) bad('skok', seed, size, even, u.id, m.toFixed(1)); });
     if (i % 2 === 0) box[o].push([i + LAG, JSON.stringify(pack(s[k]))]);
     while (box[k][0]?.[0] <= i) unpack(s[k], JSON.parse(box[k].shift()[1]));
   }
@@ -36,6 +38,7 @@ for (let seed = 1; seed <= +(process.env.N ?? 30); seed++) for (const size of [3
   if (!['win/loss', 'loss/win', 'null/null'].includes(r) && !(r === 'loss/loss' && s.a.draw && s.b.draw)) bad('vysledek', seed, size, r);
   if (r === 'null/null') console.log('nedobojováno', seed, size, s.a.t.toFixed(0), s.a.units.map(u => u.id + Math.round(u.hp) + ' ' + u.status).join('; ').slice(0, 300));
 }
+for (let seed = 1; seed <= 300; seed++) for (const size of [3, 5, 10]) { const w = makeWorld(seed, { size, duel: 'a', even: true }), q = makeSim(w); if (!connected(w, { x: 0, z: 13 }, { x: 0, z: -13 }) || q.units.some(u => trapped(q.grid, u))) bad('neprůchozí souměrná', seed, size); }
 // upravená hra soupeře: rány přes mapu, příliš rychlé, teleport, nezranitelnost a zahlcení zprávami
 for (const kind of ['dosah', 'tempo', 'skok', 'nezranitelny', 'nesmysl']) {
   const s = makeSim(makeWorld(3, { size: 3, duel: 'a' })), foes = s.units.filter(u => u.team === 'enemy'), ours = s.units.filter(u => u.team === 'ally'), hp = ours.map(u => u.hp);

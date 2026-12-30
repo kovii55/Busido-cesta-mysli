@@ -1,5 +1,6 @@
 // Procedurální bojiště. Souřadnice v metrech, -20..20. Jih (+z) = hráč, sever (-z) = nepřítel, západ (-x) = levé křídlo hráče.
 import { nameFeatures } from './places.js';
+import { connected } from './nav.js';
 import { placeForts, fortHeight, nearWall, turnFort, stairBox } from './forts.js';
 export const SIZE = 40, HALF = 20, CELL = 1, N = 40;
 
@@ -197,6 +198,12 @@ export function makeWorld(seed = Date.now(), { size = 3, duel = null, even = tru
     if (f.type === 'torii') for (const [dx, dz, rad] of [[-1.3, 0, 0.2], [1.3, 0, 0.2], [-2.6, 1, 0.25], [2.6, 1, 0.25]]) solids.push({ x: f.x + dx, z: f.z + (twin && f.z > 0 ? -dz : dz), r: rad });
   }
   for (const tr of trees) solids.push({ x: tr.x, z: tr.z, r: 0.28 * tr.size });
+  // Z tábora se musí dát dojít k soupeři. Když přechod ucpaly překážky, ty nejbližší k němu zmizí (v souměrné mapě vždy obě naproti sobě).
+  for (let i = 0; i < 16 && river && !connected({ features, solids, forts, river, riverZ, crossings }, { x: 0, z: 13 }, { x: 0, z: -13 }); i++) {
+    const far = o => Math.min(...crossings.map(c => Math.hypot(c.x - o.x, riverZ(c.x) - o.z))), o = [...features.filter(f => f.type === 'boulder'), ...trees].sort((p, q) => far(p) - far(q))[0];
+    if (!o || far(o) > 9) break;
+    for (const [x, z] of twin ? [[o.x, o.z], [-o.x, -o.z]] : [[o.x, o.z]]) for (const l of [features, trees, solids]) { const k = l.findIndex(q => (l !== features || q.type === 'boulder') && Math.abs(q.x - x) + Math.abs(q.z - z) < 0.02); if (k >= 0) l.splice(k, 1); }
+  }
   nameFeatures(features);
   // Cesty z našeho tábora přes nejbližší přechod k branám (jen vzhled)
   const roads = features.filter(f => f.type === 'torii').map(g => {

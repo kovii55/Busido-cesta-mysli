@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-uxIxjcTTbF6FBYCUbokWZvlyjnID+uzgYhtrQq9AvGA=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-dDnF251TdkY2qNq9dEBlpxaxoIaUP3eSf/36ayEXY/o=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -856,6 +856,173 @@ function findPlace(clause, world, ref) {
   return null;
 }
 
+// src/nav.js
+var FREE = 0;
+var CROSS = 2;
+var BLOCK = 3;
+var BUSH = 4;
+var idx = (i, j) => j * N + i;
+var toCell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + HALF) / CELL)));
+var toWorld = (i) => i * CELL - HALF + CELL / 2;
+function makeGrid(world) {
+  const g = new Uint8Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = toWorld(i), z = toWorld(j);
+    let s = FREE;
+    if (world.river && Math.abs(z - world.riverZ(x)) < world.river.w) s = CROSS;
+    if (world.features.some((f) => f.type === "bush" && Math.hypot(f.x - x, f.z - z) < f.radius)) s = BUSH;
+    if (isSolid(world, x, z, 0.33)) s = BLOCK;
+    if (world.crossings.some((c) => c.type === "bridge" && Math.abs(Math.abs(x - c.x) - c.half) <= 0.5 && Math.abs(z - world.riverZ(c.x)) < RAIL_HALF)) s = BLOCK;
+    g[idx(i, j)] = s;
+  }
+  g.world = world;
+  return g;
+}
+function walkable(g, x, z) {
+  return Math.abs(x) < HALF && Math.abs(z) < HALF && !isSolid(g.world, x, z);
+}
+function areas(g) {
+  const out = [], seen = new Uint8Array(N * N);
+  for (let c = 0; c < N * N; c++) {
+    if (seen[c] || g[c] === BLOCK) continue;
+    const list2 = [c];
+    seen[c] = 1;
+    for (let k = 0; k < list2.length; k++) {
+      const i = list2[k] % N, j = list2[k] / N | 0;
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (a >= 0 && b >= 0 && a < N && b < N && !seen[idx(a, b)] && g[idx(a, b)] !== BLOCK) {
+        seen[idx(a, b)] = 1;
+        list2.push(idx(a, b));
+      }
+    }
+    out.push(list2);
+  }
+  return out;
+}
+function openGround(g) {
+  return g.open ??= ((l) => new Set(l.filter((a, i) => a.length >= 120 || l.every((b) => b.length <= a.length)).flat()))(areas(g));
+}
+function connected(world, a, b) {
+  const g = makeGrid(world), l = areas(g), near = (p) => {
+    let best = null, bd = 1e9;
+    l.forEach((q, k) => {
+      if (q.length > 40) for (const c of q) {
+        const d = Math.hypot(toWorld(c % N) - p.x, toWorld(c / N | 0) - p.z);
+        if (d < bd) {
+          bd = d;
+          best = k;
+        }
+      }
+    });
+    return best;
+  };
+  return near(a) === near(b);
+}
+var trapped = (g, p) => !walkable(g, p.x, p.z) || (() => {
+  const i = toCell(p.x), j = toCell(p.z), open = openGround(g);
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (a >= 0 && b >= 0 && a < N && b < N && open.has(idx(a, b)) && clearStep(g, p, { x: toWorld(a), z: toWorld(b) })) return false;
+  return true;
+})();
+function wayOut(g, p, taken = [], min = 0) {
+  let best = null, bd = Infinity;
+  for (const c of openGround(g)) {
+    const q = { x: toWorld(c % N), z: toWorld(c / N | 0) }, d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d >= min && d < bd && walkable(g, q.x, q.z) && taken.every((o2) => Math.hypot(o2.x - q.x, o2.z - q.z) > 0.9)) {
+      best = q;
+      bd = d;
+    }
+  }
+  return best;
+}
+function nearestFree(g, x, z) {
+  x = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, x));
+  z = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, z));
+  if (walkable(g, x, z)) return { x, z };
+  for (let r = 0.5; r < 12; r += 0.5) for (let a = 0; a < 6.28; a += 0.4) {
+    const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    if (walkable(g, px, pz)) return { x: px, z: pz };
+  }
+  return { x, z };
+}
+function clearLine(g, a, b) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z);
+  const nx = d ? -(b.z - a.z) / d * 0.35 : 0, nz = d ? (b.x - a.x) / d * 0.35 : 0;
+  for (let t = 0; t <= d; t += 0.3) {
+    const k = d ? t / d : 0, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k;
+    if (!walkable(g, x, z) || !walkable(g, x + nx, z + nz) || !walkable(g, x - nx, z - nz)) return false;
+  }
+  return true;
+}
+function clearStep(g, a, b) {
+  for (let k = 0.2; k <= 1; k += 0.2) if (!walkable(g, a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false;
+  return true;
+}
+function findPath(g, from, to) {
+  const goal = nearestFree(g, to.x, to.z);
+  if (clearLine(g, from, goal)) return [goal];
+  const start = nearestFree(g, from.x, from.z);
+  const s = idx(toCell(start.x), toCell(start.z)), t = idx(toCell(goal.x), toCell(goal.z));
+  const cost = new Float32Array(N * N).fill(Infinity), prev = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N);
+  cost[s] = 0;
+  const open = [[0, s]];
+  const ok = (i, j) => i >= 0 && j >= 0 && i < N && j < N && (g[idx(i, j)] !== BLOCK || idx(i, j) === t);
+  while (open.length) {
+    let m = 0;
+    for (let k2 = 1; k2 < open.length; k2++) if (open[k2][0] < open[m][0]) m = k2;
+    const c = open[m][1];
+    open[m] = open[open.length - 1];
+    open.pop();
+    if (c === t) break;
+    if (done[c]) continue;
+    done[c] = 1;
+    const ci = c % N, cj = c / N | 0;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      if (!di && !dj) continue;
+      const i = ci + di, j = cj + dj;
+      if (!ok(i, j) || di && dj && (!ok(ci + di, cj) || !ok(ci, cj + dj))) continue;
+      if (c === s && g[s] === BLOCK && !clearStep(g, from, { x: toWorld(i), z: toWorld(j) })) continue;
+      const n = idx(i, j), nc = cost[c] + (di && dj ? 1.414 : 1);
+      if (nc < cost[n]) {
+        cost[n] = nc;
+        prev[n] = c;
+        open.push([nc + Math.hypot(i - t % N, j - (t / N | 0)), n]);
+      }
+    }
+  }
+  let end = t;
+  if (prev[t] < 0 && s !== t) {
+    let best = Math.hypot(s % N - t % N, (s / N | 0) - (t / N | 0));
+    end = -1;
+    for (let c = 0; c < N * N; c++) if (done[c]) {
+      const d = Math.hypot(c % N - t % N, (c / N | 0) - (t / N | 0));
+      if (d < best - 0.5) {
+        best = d;
+        end = c;
+      }
+    }
+    if (end < 0) return [];
+  }
+  const cells = [];
+  for (let c = end; c !== s && c >= 0; c = prev[c]) cells.push({ x: toWorld(c % N), z: toWorld(c / N | 0) });
+  cells.reverse();
+  if (end === t) {
+    if (cells.length) cells[cells.length - 1] = goal;
+    else cells.push(goal);
+  }
+  const out = [];
+  let cur = from, k = 0;
+  while (k < cells.length) {
+    let far = k;
+    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m])) {
+      far = m;
+      break;
+    }
+    out.push(cells[far]);
+    cur = cells[far];
+    k = far + 1;
+  }
+  return out;
+}
+
 // src/forts.js
 var FORTS = { tower: { H: 1.7, guard: 0.45 }, broken: { H: 1.15, guard: 0.28 } };
 var STEP = 3;
@@ -1178,6 +1345,14 @@ function makeWorld(seed2 = Date.now(), { size: size2 = 3, duel: duel2 = null, ev
     if (f.type === "torii") for (const [dx, dz, rad] of [[-1.3, 0, 0.2], [1.3, 0, 0.2], [-2.6, 1, 0.25], [2.6, 1, 0.25]]) solids.push({ x: f.x + dx, z: f.z + (twin && f.z > 0 ? -dz : dz), r: rad });
   }
   for (const tr of trees) solids.push({ x: tr.x, z: tr.z, r: 0.28 * tr.size });
+  for (let i = 0; i < 16 && river && !connected({ features, solids, forts, river, riverZ, crossings }, { x: 0, z: 13 }, { x: 0, z: -13 }); i++) {
+    const far = (o3) => Math.min(...crossings.map((c) => Math.hypot(c.x - o3.x, riverZ(c.x) - o3.z))), o2 = [...features.filter((f) => f.type === "boulder"), ...trees].sort((p, q) => far(p) - far(q))[0];
+    if (!o2 || far(o2) > 9) break;
+    for (const [x, z] of twin ? [[o2.x, o2.z], [-o2.x, -o2.z]] : [[o2.x, o2.z]]) for (const l of [features, trees, solids]) {
+      const k = l.findIndex((q) => (l !== features || q.type === "boulder") && Math.abs(q.x - x) + Math.abs(q.z - z) < 0.02);
+      if (k >= 0) l.splice(k, 1);
+    }
+  }
   nameFeatures(features);
   const roads = features.filter((f) => f.type === "torii").map((g2) => {
     const c = [...crossings].sort((a, b) => Math.abs(a.x - g2.x) - Math.abs(b.x - g2.x))[0];
@@ -1247,156 +1422,6 @@ function isSolid(world, x, z, pad = BODY) {
     if (c.type === "bridge" && Math.abs(Math.abs(x - c.x) - c.half) < pad && Math.abs(z - world.riverZ(c.x)) < RAIL_HALF) return true;
   }
   return !onDeck && Math.abs(z - world.riverZ(x)) < world.river.w;
-}
-
-// src/nav.js
-var FREE = 0;
-var CROSS = 2;
-var BLOCK = 3;
-var BUSH = 4;
-var idx = (i, j) => j * N + i;
-var toCell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + HALF) / CELL)));
-var toWorld = (i) => i * CELL - HALF + CELL / 2;
-function makeGrid(world) {
-  const g = new Uint8Array(N * N);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = toWorld(i), z = toWorld(j);
-    let s = FREE;
-    if (world.river && Math.abs(z - world.riverZ(x)) < world.river.w) s = CROSS;
-    if (world.features.some((f) => f.type === "bush" && Math.hypot(f.x - x, f.z - z) < f.radius)) s = BUSH;
-    if (isSolid(world, x, z, 0.33)) s = BLOCK;
-    if (world.crossings.some((c) => c.type === "bridge" && Math.abs(Math.abs(x - c.x) - c.half) <= 0.5 && Math.abs(z - world.riverZ(c.x)) < RAIL_HALF)) s = BLOCK;
-    g[idx(i, j)] = s;
-  }
-  g.world = world;
-  return g;
-}
-function walkable(g, x, z) {
-  return Math.abs(x) < HALF && Math.abs(z) < HALF && !isSolid(g.world, x, z);
-}
-function openGround(g) {
-  if (g.open) return g.open;
-  let best = null;
-  const seen = new Uint8Array(N * N);
-  for (let c = 0; c < N * N; c++) {
-    if (seen[c] || g[c] === BLOCK) continue;
-    const list2 = [c];
-    seen[c] = 1;
-    for (let k = 0; k < list2.length; k++) {
-      const i = list2[k] % N, j = list2[k] / N | 0;
-      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (a >= 0 && b >= 0 && a < N && b < N && !seen[idx(a, b)] && g[idx(a, b)] !== BLOCK) {
-        seen[idx(a, b)] = 1;
-        list2.push(idx(a, b));
-      }
-    }
-    if (!best || list2.length > best.length) best = list2;
-  }
-  return g.open = new Set(best);
-}
-var trapped = (g, p) => !walkable(g, p.x, p.z) || (() => {
-  const i = toCell(p.x), j = toCell(p.z), open = openGround(g);
-  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (a >= 0 && b >= 0 && a < N && b < N && open.has(idx(a, b)) && clearStep(g, p, { x: toWorld(a), z: toWorld(b) })) return false;
-  return true;
-})();
-function wayOut(g, p, taken = [], min = 0) {
-  let best = null, bd = Infinity;
-  for (const c of openGround(g)) {
-    const q = { x: toWorld(c % N), z: toWorld(c / N | 0) }, d = Math.hypot(q.x - p.x, q.z - p.z);
-    if (d >= min && d < bd && walkable(g, q.x, q.z) && taken.every((o2) => Math.hypot(o2.x - q.x, o2.z - q.z) > 0.9)) {
-      best = q;
-      bd = d;
-    }
-  }
-  return best;
-}
-function nearestFree(g, x, z) {
-  x = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, x));
-  z = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, z));
-  if (walkable(g, x, z)) return { x, z };
-  for (let r = 0.5; r < 12; r += 0.5) for (let a = 0; a < 6.28; a += 0.4) {
-    const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    if (walkable(g, px, pz)) return { x: px, z: pz };
-  }
-  return { x, z };
-}
-function clearLine(g, a, b) {
-  const d = Math.hypot(b.x - a.x, b.z - a.z);
-  const nx = d ? -(b.z - a.z) / d * 0.35 : 0, nz = d ? (b.x - a.x) / d * 0.35 : 0;
-  for (let t = 0; t <= d; t += 0.3) {
-    const k = d ? t / d : 0, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k;
-    if (!walkable(g, x, z) || !walkable(g, x + nx, z + nz) || !walkable(g, x - nx, z - nz)) return false;
-  }
-  return true;
-}
-function clearStep(g, a, b) {
-  for (let k = 0.2; k <= 1; k += 0.2) if (!walkable(g, a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false;
-  return true;
-}
-function findPath(g, from, to) {
-  const goal = nearestFree(g, to.x, to.z);
-  if (clearLine(g, from, goal)) return [goal];
-  const start = nearestFree(g, from.x, from.z);
-  const s = idx(toCell(start.x), toCell(start.z)), t = idx(toCell(goal.x), toCell(goal.z));
-  const cost = new Float32Array(N * N).fill(Infinity), prev = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N);
-  cost[s] = 0;
-  const open = [[0, s]];
-  const ok = (i, j) => i >= 0 && j >= 0 && i < N && j < N && (g[idx(i, j)] !== BLOCK || idx(i, j) === t);
-  while (open.length) {
-    let m = 0;
-    for (let k2 = 1; k2 < open.length; k2++) if (open[k2][0] < open[m][0]) m = k2;
-    const c = open[m][1];
-    open[m] = open[open.length - 1];
-    open.pop();
-    if (c === t) break;
-    if (done[c]) continue;
-    done[c] = 1;
-    const ci = c % N, cj = c / N | 0;
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-      if (!di && !dj) continue;
-      const i = ci + di, j = cj + dj;
-      if (!ok(i, j) || di && dj && (!ok(ci + di, cj) || !ok(ci, cj + dj))) continue;
-      if (c === s && g[s] === BLOCK && !clearStep(g, from, { x: toWorld(i), z: toWorld(j) })) continue;
-      const n = idx(i, j), nc = cost[c] + (di && dj ? 1.414 : 1);
-      if (nc < cost[n]) {
-        cost[n] = nc;
-        prev[n] = c;
-        open.push([nc + Math.hypot(i - t % N, j - (t / N | 0)), n]);
-      }
-    }
-  }
-  let end = t;
-  if (prev[t] < 0 && s !== t) {
-    let best = Math.hypot(s % N - t % N, (s / N | 0) - (t / N | 0));
-    end = -1;
-    for (let c = 0; c < N * N; c++) if (done[c]) {
-      const d = Math.hypot(c % N - t % N, (c / N | 0) - (t / N | 0));
-      if (d < best - 0.5) {
-        best = d;
-        end = c;
-      }
-    }
-    if (end < 0) return [];
-  }
-  const cells = [];
-  for (let c = end; c !== s && c >= 0; c = prev[c]) cells.push({ x: toWorld(c % N), z: toWorld(c / N | 0) });
-  cells.reverse();
-  if (end === t) {
-    if (cells.length) cells[cells.length - 1] = goal;
-    else cells.push(goal);
-  }
-  const out = [];
-  let cur = from, k = 0;
-  while (k < cells.length) {
-    let far = k;
-    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m])) {
-      far = m;
-      break;
-    }
-    out.push(cells[far]);
-    cur = cells[far];
-    k = far + 1;
-  }
-  return out;
 }
 
 // src/formations.js
@@ -4254,7 +4279,7 @@ function unstick(sim2) {
     if (!(u.jail >= 2) && (!stuck || crush)) continue;
     const goal = u.path.at(-1), others = alive(sim2).filter((o2) => o2 !== u), near = u.jail >= 2 ? u : { x: u.x + (goal.x - u.x) / (dist(u, goal) || 1) * 1.2, z: u.z + (goal.z - u.z) / (dist(u, goal) || 1) * 1.2 };
     const q = wayOut(sim2.grid, near, others);
-    if (q) {
+    if (q && dist(q, u) < 4) {
       u.x = q.x;
       u.z = q.z;
       u.trail = u.trail && [];

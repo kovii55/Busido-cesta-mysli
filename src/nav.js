@@ -26,17 +26,23 @@ export function walkable(g, x, z) {
   return Math.abs(x) < HALF && Math.abs(z) < HALF && !isSolid(g.world, x, z);
 }
 
-// Souvislá plocha, po které se dá chodit z našeho tábora: kdo je mimo ni, je uvězněný
-export function openGround(g) {
-  if (g.open) return g.open;
-  let best = null; const seen = new Uint8Array(N * N);
+// Souvislé plochy, po kterých se dá chodit
+function areas(g) {
+  const out = [], seen = new Uint8Array(N * N);
   for (let c = 0; c < N * N; c++) {
     if (seen[c] || g[c] === BLOCK) continue;
     const list = [c]; seen[c] = 1;
     for (let k = 0; k < list.length; k++) { const i = list[k] % N, j = (list[k] / N) | 0; for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (a >= 0 && b >= 0 && a < N && b < N && !seen[idx(a, b)] && g[idx(a, b)] !== BLOCK) { seen[idx(a, b)] = 1; list.push(idx(a, b)); } }
-    if (!best || list.length > best.length) best = list;
+    out.push(list);
   }
-  return g.open = new Set(best);
+  return out;
+}
+// Volná krajina: všechno kromě malých uzavřených koutů. Kdo je v takovém koutě, je uvězněný. (Velkých ploch může být víc, třeba oba břehy řeky.)
+export function openGround(g) { return g.open ??= (l => new Set(l.filter((a, i) => a.length >= 120 || l.every(b => b.length <= a.length)).flat()))(areas(g)); }
+// Dá se dojít z místa a na místo b?
+export function connected(world, a, b) {
+  const g = makeGrid(world), l = areas(g), near = p => { let best = null, bd = 1e9; l.forEach((q, k) => { if (q.length > 40) for (const c of q) { const d = Math.hypot(toWorld(c % N) - p.x, toWorld((c / N) | 0) - p.z); if (d < bd) { bd = d; best = k; } } }); return best; };
+  return near(a) === near(b);
 }
 export const trapped = (g, p) => !walkable(g, p.x, p.z) || (() => { // ani jedna sousední buňka hlavní plochy, na kterou by se dalo vykročit
   const i = toCell(p.x), j = toCell(p.z), open = openGround(g);
