@@ -223,6 +223,16 @@ s nastavitelným odstupem 2–10 m).
 - Známá mez: když jsou oba na internetu, ale přímé spojení mezi nimi už nejde obnovit, považuje každý za odpojeného toho druhého.
 - Zkoušky: rozšířené `duel` a `party`.
 
+## Verze 3.6 – „Čekat…“, seřazení formace, přímé střely, štít Tate
+- „Čekat…“ patří k příkazu před ním: ukončí jen ten (Útok, Drž, Jít za…, úkryt) a řada pokračuje (`cutBy`, `cutShort` v sim.js). Po přesunu se čeká na místě.
+- Nalezená chyba: celá formace dostala „Schovat za úkryty“ a pak „Čekat…“; čelo zůstalo ve svém úkrytu napořád a další rozkazy se neprovedly. Teď je to společný úkol (`together`), „Čekat…“ se připojí ke každému zvlášť (`waitApart` v planner.js, `crew`) a potom se sejdou.
+- Čas běží, i když se bojovník zrovna brání nebo je zaskočený. „Drž, čekat, až přijdou blízko“ se počítá, až když formace na místě opravdu stojí (`settled`).
+- Odpočet je vidět nad bojovníkem i při útoku a bránění (`countdown`), v pauze je vypsané, co už mají splněné a jak dlouho to trvalo (`doneText`, `u.did`).
+- Formace se seřadí před každou cestou, i bez boje (`formingUp`, `s.lined`). Čelo čeká, dokud jsou opoždění pozadu, a jen když se někdo zasekne, pomalu popojde (`lag`). Kdo má v cestě balvan, zařadí se kousek za čelo, ne až na konec (`lane` v `slotPoint`).
+- Luk, šuriken a kusarigama trefí každého, kdo jde přímo na střelce (`headOn`, `straight`); platí pro oba týmy. Mušketa beze změny.
+- Tate: zepředu ubere třetinu rány nablízko (dřív polovinu) a 70 % střely (dřív 90 %), zranění 15 (dřív 12).
+- Zkoušky: nová `rada`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

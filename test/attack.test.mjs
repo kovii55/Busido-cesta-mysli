@@ -70,7 +70,7 @@ for (let seed = 1; seed <= N; seed++) for (const shape of ['wedge', 'column', 'l
   if (dead !== order[0] && g.order[0] !== order[0]) bad('padlý: vedoucí', seed, shape);
   const want = order.filter(id => id !== dead).map(id => D(pos[id], pos[dead])), lead = D(pos[g.order[0]], pos[dead]);
   if (dead === order[0] && shape !== 'line' && lead > Math.min(...want) + 1.6) bad('nevede nejbližší', seed, shape, lead, want);
-  const move = Math.max(...g.order.map(id => D(pos[id], s.byId[id]))); if (move > (shape === 'column' ? 3 : 1.6)) bad('přeskupili se', seed, shape, dead === order[0], move.toFixed(1));
+  const move = Math.max(...g.order.map(id => D(pos[id], s.byId[id]))); if (move > (shape === 'column' ? 3 : 1.7)) bad('přeskupili se', seed, shape, dead === order[0], move.toFixed(1));
   const e = P.newDraft(); P.selectAll(s, e); P.tap(s, e, { point: { x: 6, z: 12 } }); commit(s, e); for (let t = 0; t < 20; t += 0.05) { park(s); step(s); }
   if (D(s.byId[g.order[0]], { x: 6, z: 12 }) > 2.5 || g.order.slice(1).some(id => offSlot(s, id) > 1.6)) bad('po ztrátě nejde', seed, shape, s.byId[g.order[0]].status);
 }

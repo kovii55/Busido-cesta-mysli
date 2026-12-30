@@ -2,7 +2,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { rng, HALF } from './terrain.js';
 import { buildScenery } from './scenery.js';
-import { WEAPONS, seenByTeam, markNo, anon, formationIn, awayIn, busyAlone } from './sim.js';
+import { WEAPONS, seenByTeam, markNo, anon, formationIn, awayIn, busyAlone, countdown } from './sim.js';
 import { oval, inOval, squadColor } from './formations.js';
 import { createStage } from './stage.js';
 import { NAMES, COLORS } from './plan.js';
@@ -414,8 +414,9 @@ export function createView(canvas, labelLayer) {
           const n = planning?.order?.indexOf(u.id) ?? -1;
           html = enemy ? `<b>${markNo(sim, u.id)}</b>` : `<b>${NAMES[u.id][0]}${n >= 0 ? n + 1 : ''}</b>`;
         } else {
+          const left = !enemy && !briefing ? countdown(sim, u) : ''; // odpočet „Čekat…“
           const gun = u.weapon === 'teppo' && u.cooldown > 0 ? ` ⏳${u.cooldown.toFixed(0)}s` : '';
-          html = `<b>${enemy ? u.name.split(' ').at(-1) : NAMES[u.id]}</b> ${u.hidden ? '👁' : ''} ${Math.round(u.hp)}${sim.size > 3 && u !== who && cam.mode !== 'top' ? '' : `<i>${cam.mode === 'top' ? WEAPONS[u.weapon].name + gun : ''}${enemy ? '' : (cam.mode === 'top' ? ' · ' : '') + anon(sim, u.status)}</i>`}`;
+          html = `<b>${enemy ? u.name.split(' ').at(-1) : NAMES[u.id]}</b> ${u.hidden ? '👁' : ''} ${Math.round(u.hp)}${sim.size > 3 && u !== who && cam.mode !== 'top' ? '' : `<i>${cam.mode === 'top' ? WEAPONS[u.weapon].name + gun : ''}${enemy ? '' : (cam.mode === 'top' ? ' · ' : '') + anon(sim, u.status)}${left && !u.status.includes(left) ? ` · ${left}` : ''}</i>`}`;
         }
         if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
       }
