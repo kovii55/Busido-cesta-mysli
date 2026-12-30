@@ -684,7 +684,7 @@ export function describe(sim, d, k = d.squad) {
     const full = listNow(sim, d, id), n = f ? f.order.indexOf(id) : -1, pre = n >= 0 ? `${numbers(f).indexOf(id) + 1}. ` : '';
     if (d.raw[id] || full.some(linked)) return `${pre}${NAMES[id]}: ${tidy(full).filter(s => !HIDDEN.includes(s.type)).map(s => s.rejoin ? 'zpět k formaci' : (s.own ? 'sám: ' : '') + stepText(sim, s)).join(' → ') || 'drží'}${d.raw[id] ? '' : ' (platí dál)'}`;
     if (p.march?.order.includes(id) && d.units[id]) return `${p.march.order.indexOf(id) + 1}. ${NAMES[id]}: ${d.units[id].map(s => stepText(sim, s)).join(' → ')} (${SHAPE[p.march.shape]} jen na cestu)`;
-    if (n > 0 && !d.units[id]) return `${pre}${NAMES[id]}: ${f.order[0] !== p.command && d.units[f.order[0]] ? 'čeká na místě' : 'jde s formací'} (${SHAPE[f.shape]}, ${f.spacing} m)`;
+    if (n > 0 && !d.units[id]) return `${pre}${NAMES[id]}: ${f.order[0] !== p.command && d.units[f.order[0]] ? 'zůstává s formací' : 'jde s formací'} (${SHAPE[f.shape]}, ${f.spacing} m)`;
     const rest = d.units[id] ? [] : standing(sim, id);
     const back = d.units[id] && (n > 0 || (n === 0 && p.command !== id)) ? ' → zpět do formace' : '';
     return `${pre}${NAMES[id]}: ${d.units[id] ? d.units[id].map(s => stepText(sim, s)).join(' → ') + back : rest.length ? rest.map(s => stepText(sim, s)).join(' → ') + ' (platí dál)' : 'beze změny (' + anon(sim, sim.byId[id].status) + ')'}`;
