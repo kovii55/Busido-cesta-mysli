@@ -59,12 +59,12 @@ for (let seed = 1; seed <= N; seed++) {
   d = P.newDraft(); pickSel(sim, d, G[0]); P.tap(sim, d, { point: { x: 10, z: 15 } }); pickSel(sim, d, ['asano']); P.action(sim, d, 'move:' + sq(0)); commit(sim, d); go(sim, 60);
   if (!forms(sim).includes('velitel,hattori,takeda,asano')) bad('pridat', seed, forms(sim), types(sim, 'asano'), types(sim, 'velitel'));
   d = P.newDraft(); pickSel(sim, d, ['velitel', 'hattori', 'takeda', 'asano']); P.tap(sim, d, { point: { x: -10, z: 15 } }); pickSel(sim, d, ['velitel']); P.action(sim, d, 'move:new'); commit(sim, d); go(sim, 70);
-  if (!forms(sim).includes('hattori,takeda,asano') || far(sim.byId.hattori, { x: -10, z: 15 }) > 4) bad('odesel-vedouci', seed, forms(sim), types(sim, 'hattori'), types(sim, 'velitel'));
+  if (!forms(sim).some(f => f.split(',').sort().join() === 'asano,hattori,takeda') || far(sim.byId.hattori, { x: -10, z: 15 }) > 4) bad('odesel-vedouci', seed, forms(sim), types(sim, 'hattori'), types(sim, 'velitel'));
 }
 // náhodné pokyny bez změny sestavy: formace musí zůstat přesně stejné
 const rnd = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, (s >>> 0) / 2 ** 32);
 let kept = 0;
-for (let seed = 1; seed <= N * 4; seed++) {
+for (let seed = 1; seed <= (+process.env.M || N * 4); seed++) {
   const r = rnd(seed * 104729), size = [5, 10][seed % 2], sim = makeSim(makeWorld(seed, { size })), log = [], bushes = sim.world.features.filter(f => f.type === 'bush');
   let d = P.newDraft(); const G = size === 5 ? [['velitel', 'hattori', 'takeda']] : [['velitel', 'hattori', 'takeda'], ['sanada', 'kiso', 'uesugi', 'mori']];
   for (const g of G) { pickSel(sim, d, g); P.action(sim, d, 'wedge'); }

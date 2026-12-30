@@ -201,6 +201,17 @@ s nastavitelným odstupem 2–10 m).
 - Účet používá celý Firestore (kvůli živým změnám), ne verzi lite.
 - Zkoušky: `party`, `social` (skutečný text `firestore.rules` přeložený do JS v `fakefire.mjs`), rozšířený `scout`.
 
+## Verze 3.4 – Útok a Drž podle hráče, kdo vede formaci, čekání v sekundách, plynulý souboj
+- Souboj hráčů neskáče: zprávy soupeře se přehrávají podle času bitvy (`receive`, `flow` v duel.js), obě hry se samy srovnávají do stejného tempa (`tempo`), postava soupeře se nikdy nepohne rychleji než 9 m/s (`follow`, `drift` v sim.js). Když od soupeře nic nechodí, bitva stojí a `#stall` napíše proč. Vypršení času na rozkaz se také ohlásí.
+- Útok: střelec mimo formaci stojí na dostřel od nejbližšího nepřítele a před bližším couvá (`standOff`, `firingSpot`, `backOff`). Formace samých střelců dělá totéž jako celek, smíšenou vede čelo až na tělo (`closeIn`), střelci střílejí ze svých míst. Samotný Útok pro řadového člena formace nic neznamená a hra to napíše (`muteText` v planner.js).
+- Drž = `hold_position` s `guard: true` (`holdPlace`, `holdFormation`): každý brání místo, kde rozkaz dostal nebo kam ho dovedl předchozí krok, nikoho nehoní a hledí na nejbližšího nepřítele. Celá formace má bráněné místo ve svém oválu a natáčí se čelem. `hold_position` bez `guard` je jen vnitřní „stůj“.
+- Útok i Drž končí smazáním, nebo hned následujícím Čekat… (`cutShort`). Kdo nebyl s formací, vrátí se do ní.
+- Kdo vede: vedoucí je ten, kdo je v okně formace nejvíc vpředu, pak nejblíž středu, pak náhoda (`foremost`). Když čelo odejde na vlastní úkol, vede zatím zástupce a formace pokračuje (`stepOut`, `stepIn`, `f.chief`), po padlém `mend`. Tvar se nikdy nepřeskupí, zůstane mezera (`freeze`, `without`).
+- Čísla členů (`numbers`, `f.rank`) jsou nezávislá na tom, kdo vede. Po trvalém odchodu nebo smrti se posunou, po dočasném ne.
+- Čekat [x] s (i desetinné) na mapě i slovem: „počkejte 2,5 s“, „po třech vteřinách“, „útočte 5 sekund“ (`secondsIn` v parser.js).
+- Kusarigama patří mezi střelce (`ranged`, `thrown`), závaží letí na řetězu.
+- Zkoušky: nová `attack` (odstup, padlí, zástupce, čísla, bránění, čekání slovem).
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

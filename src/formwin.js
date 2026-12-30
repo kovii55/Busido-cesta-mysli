@@ -1,10 +1,10 @@
 // Okno formace: pohled shora na jeden oddíl, tažením se mění místa, ťuknutím se vybírá bojovník.
-import { SHAPES, places, fullSize } from './formations.js';
+import { SHAPES, places, fullSize, numbers } from './formations.js';
 import { NAMES, COLORS } from './plan.js';
 import { WEAPONS } from './sim.js';
 import { selFormation, setFormation, snap } from './planner.js';
 
-const FRONT = ['tate', 'kanabo', 'odaci', 'katana', 'kusarigama', 'jari', 'naginata', 'nagae', 'wakizasi', 'suriken', 'jumi', 'teppo'];
+const FRONT = ['tate', 'kanabo', 'odaci', 'katana', 'jari', 'naginata', 'nagae', 'wakizasi', 'kusarigama', 'suriken', 'jumi', 'teppo'];
 
 const LONG = { jari: 1.7, nagae: 2.5, naginata: 1.4, katana: 0.85, wakizasi: 0.5, odaci: 1.35, kanabo: 0.95, kusarigama: 0.55, teppo: 0.95 };
 const D = 180 / Math.PI;
@@ -24,7 +24,7 @@ function bodyTop(id, weapon) {
 // V okně jsou vždy jen právě označení bojovníci
 export function openFormation(sim, d, body, done) {
   const mates = d.sel.filter(id => sim.byId[id].hp > 0), f = selFormation(sim, d), whole = !!f && mates.length === f.order.length && mates.every(id => f.order.includes(id));
-  const s = { order: whole ? [...f.order] : [...mates], spacing: f?.spacing ?? 1.7, pick: null, free: null };
+  const s = { order: whole ? numbers(f) : [...mates], spacing: f?.spacing ?? 1.7, pick: null, free: null };
   // s.at[i] = kde stojí i-tý v pořadí: { slot } místo tvaru, { back, side } vlastní místo
   const shape = (k, slots) => {
     s.base = k; s.few = slots ? !!slots.$.few : s.order.length < 4; s.cap = slots?.$.cap ?? fullSize(k, s.order.length);

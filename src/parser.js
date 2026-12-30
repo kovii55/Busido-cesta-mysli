@@ -72,8 +72,15 @@ function splitSquads(t, living) {
   return Object.fromEntries(living.map((id, i) => [id, Math.min(n - 1, Math.floor(i / Math.ceil(living.length / n)))]));
 }
 
+// „2,5 sekundy“, „pět vteřin“, „minutu“ → „#2.5#“, ať číslo přežije dělení na věty
+const NUM = { pul: 0.5, puldruhe: 1.5, jedn: 1, dv: 2, tri: 3, ctyri: 4, pet: 5, sest: 6, sedm: 7, osm: 8, devet: 9, deset: 10, patnact: 15, dvacet: 20, tricet: 30 };
+const secondsIn = t => t.replace(/(?:\b(\d+)(?:\s?[.,]\s?(\d+))?|\b(puldruhe|pul|jednu|jedne|dve|dvou|tri|trech|ctyri|ctyrech|pet|peti|sest|sesti|sedm|sedmi|osm|osmi|devet|deviti|deset|deseti|patnact|dvacet|tricet))?\s*\b(s|sek|sekund\w*|vterin\w*|minut\w*)\b\.?/g, (all, a, b, w, unit) => {
+  if (!a && !w && !/^(sekund|vterin|minut)[uy]$/.test(unit)) return all;
+  const n = a ? parseFloat(`${a}.${b ?? 0}`) : w ? NUM[Object.keys(NUM).sort((x, y) => y.length - x.length).find(k => w.startsWith(k) || (k === 'devet' && w === 'deviti'))] ?? 1 : 1;
+  return ` #${/^min/.test(unit) ? n * 60 : n}# `;
+});
 export function parseOrder(text, sim, only = null) {
-  let t = norm(text);
+  let t = secondsIn(norm(text));
   // „v této formaci“ = nech seřazení, jak je
   if (ALLIES.some(id => sim.byId[id].queue?.some(s => s.type === 'formation_follow')))
     t = t.replace(/\b(v |ve )?(teto|te|tehle|stejne|soucasne) formaci\b/g, ' ');
@@ -81,7 +88,7 @@ export function parseOrder(text, sim, only = null) {
   const living = ALLIES.filter(id => sim.byId[id].hp > 0 && (!only || id === only));
   const push = (ids, step) => ids.forEach(id => (units[id] ??= { steps: [], reactions: [] }).steps.push({ ...step }));
   const spear = living.find(id => ['jari', 'naginata'].includes(sim.byId[id].weapon));
-  const clauses = t.split(/[,.;!?]|\s[-–—]\s|[–—]| a potom | potom | a pak | pak | a my | a (?=az |spolecne|potom|ja \w+(?:u|im|am)\b)/)
+  const clauses = t.split(/[,;!?]|(?<!#\d+)\.|\s[-–—]\s|[–—]| a potom | potom | a pak | pak | a my | a (?=az |spolecne|potom|ja \w+(?:u|im|am)\b)/)
     .map((c, i) => c.trim()).filter(Boolean);
   // „a my …“ se rozdělením ztratí, proto si pamatujeme, kde stálo
   const weAt = [...t.matchAll(/ a my ([^,.;]*)/g)].map(m => m[1].trim().slice(0, 12));
@@ -128,6 +135,11 @@ export function parseOrder(text, sim, only = null) {
       const gap = +(/(\d+)\s*(m\b|metr|krok)/.exec(c)?.[1] ?? 4), f = own >= 0 && formationIn(sim, own), heads = f ? [f.order.find(id => who.includes(id))] : who;
       if (heads.length && own !== ahead) { heads.forEach((id, i) => push([id], { type: 'follow_group', who: unit ? { unit } : { squad: ahead }, gap, ...(i ? { side: (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.1 } : {}) })); who.forEach(id => mentioned.add(id)); continue; }
     }
+    // „počkej 2,5 s“, „po třech vteřinách zaútočte“ = nejdřív čekat; „útočte 5 sekund“, „držte 10 s“ = potom skončit
+    const time = /(\b(?:po|za|az po|jeste)\s+)?#([\d.]+)#/.exec(c), secs = time && { type: 'wait_until', until: { event: 'after_seconds', value: +time[2] } };
+    if (time) c = c.replace(time[0], ' ');
+    const later = secs && !time[1] && /utoc|\butok|napad|\bdrz|\bbran(te|\b|i\b)|hlidej|stril/.test(c), wait = secs && !later;
+    if (wait) c = c.replace(/\b(po|vy)?cke[jt]\w*|\bcek(ej|a|at|am|ame)\w*|\bvyckav\w*/g, ' ');
     // čekání: kdo čeká, stojí před „až“; jméno za ním je ten, na koho se čeká
     const till = /\b(az|jakmile|dokud|nez|po|na vystrel)\b/.exec(c), near = !!till && /na dosah|bliz(ko|i)\b|priblizi/.test(c), shot = !!till && /vystrel|vypal|strili/.test(c.slice(till.index)), waits = near || shot, whole = c;
     if (waits) c = c.slice(0, till.index) + ' ';
@@ -168,6 +180,7 @@ export function parseOrder(text, sim, only = null) {
     if (flanking && !left && !right && place) { left = !!place.q.left; right = !!place.q.right; }
     const side = place?.q.far ? 'north' : place?.q.near ? 'south' : undefined;
     let did = false;
+    if (wait) { push(subj, secs); did = true; }
     const type = place?.feature?.type;
     const landmark = ['bridge', 'ford', 'torii', 'hill', 'fort'].includes(type);
     const attackWords = /utoc|\butok(em)?\b|zautoc|vyraz|napad|znic|zabi|sejmi|vrhn/.test(c);
@@ -180,14 +193,13 @@ export function parseOrder(text, sim, only = null) {
       const stay = /\bdrz|bran(te|\b|i\b)|hlidej|obsad|zustan|cekej|pockej|postav/.test(c);
       const cross = isCrossing && !stay && /pres |prejd|prejit|\bza most|\bza brod|projd|prebehn/.test(c);
       push(subj, { type: 'move_to', feature: place.feature.id, cross, label: `${cross ? 'Přes' : 'K:'} ${place.feature.name}` });
-      if (stay) push(subj, { type: 'hold_position' });
+      if (stay) push(subj, { type: 'hold_position', guard: true });
       did = true;
     };
 
     // podmínka „až střelec vystřelí“
     if (shot || near) {
       const ours = /(spolubojovn|nekdo z nas|nas\w* strel|kamarad)/.test(c) || ALLIES.some(id => !subj.includes(id) && stemOf(id).test(c.slice(till.index)));
-      for (const id of subj) if (units[id]?.steps.at(-1)?.type === 'hold_position') units[id].steps.pop();
       push(subj, { type: 'wait_until', until: { event: shot && near ? 'enemy_fires_or_near' : near ? 'enemy_near' : ours ? 'ally_fires' : /kdokoli|nekdo\b|jakykoli/.test(c) ? 'any_fires' : 'enemy_fires' } }); did = true;
     } else if (/(az|jakmile|dokud)\b.*(nabij)/.test(c)) {
       push(subj, { type: 'wait_until', until: { event: 'target_reloading' } }); did = true;
@@ -226,7 +238,8 @@ export function parseOrder(text, sim, only = null) {
     if (/stit|pavez/.test(c) && !/vpredu|dopredu|v cele|prvni|vzadu/.test(c)) { push(subj, { type: 'shield_wall' }); did = true; }
     if (/chran|kryj/.test(c)) { push(subj, { type: 'protect_ally', ally: living.find(id => id !== 'velitel' && !subj.includes(id) && stemOf(id).test(c)) ?? living.find(id => id !== 'velitel' && stemOf(id).test(c)) ?? 'velitel' }); did = true; }
     if (!did && /ustup|stahn|zpatky|couvn/.test(c)) { push(subj, { type: 'retreat_to', point: { x: 0, z: 14 } }); did = true; }
-    if (!did && /drz|stuj|zustan|necho|cekejte|vyckej/.test(c)) { push(subj, { type: 'hold_position' }); did = true; }
+    if (!did && /drz|stuj|zustan|necho|cekejte|vyckej/.test(c)) { push(subj, { type: 'hold_position', guard: true }); did = true; }
+    if (later && did) push(subj, secs);
     if (did) touch();
   }
   const ask = [];

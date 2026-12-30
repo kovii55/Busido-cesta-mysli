@@ -72,6 +72,9 @@ T: ${ACTIONS.join(', ')}
 E: ${EVENTS.join(', ')}
 - take_cover = za balvan (stranu odvrácenou od střelce najde hra). hide_in_bush + ambush_in_bush = léčka: bodá z keře a nevychází z něj.
 - Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za úkryty (balvany) u nás" = každému take_cover s nejbližším úkrytem na straně south, za jeden nejvýš dva bojovníci. Když hráč jmenuje jeden konkrétní balvan pro víc lidí nebo pro formaci, dej ho všem.
+- "Čekej 2,5 sekundy", "po 3 vteřinách" = wait_until s {"event":"after_seconds","value":2.5}, i desetinné číslo.
+- engage a hold_position trvají, dokud je hráč nezruší. Stojí-li HNED za nimi wait_until, skončí, jakmile se jeho podmínka splní: "útočte 5 sekund a vraťte se" = engage, wait_until after_seconds 5, retreat_to.
+- hold_position = brání místo, kde stojí nebo kam ho dovedl předchozí krok: nikoho nehoní, bije jen toho, kdo přijde na dosah.
 - "až X vystřelí / až nabíjí / až budou všichni na místě" = wait_until s enemy_fires / target_reloading / all_allies_in_position a teprve potom další krok.
 - Obchvat = flank se side left/right (a feature mostu, jde-li přes něj), potom engage. "zaútoč na místo" = move_to tam a potom engage.
 - Řekne-li hráč, že v některém porostu (type bush) je nebo číhá nepřítel, dej id porostu do "suspects" a nikoho tam kvůli tomu neposílej. "Vystřel do keře" = krok fire_at s feature toho porostu, jen střelci.
@@ -89,6 +92,8 @@ FORMACE
 - Formace v groups trvají, dokud je hráč nezruší. Beze zmínky o nich je v "formations" neopakuj. Rozkaz stávající formaci ("klín ať jde na most", "oddíl B") = kroky jejímu prvnímu.
 - Přidat někoho k formaci = "formations" s tím samým tvarem a doplněným "order". Odejít z formace ("oddělte se") = "release". Rozpustit = "disband" s písmenem oddílu.
 - Vlastní úkol člena ("Hattori ať vystřelí do keře", "Kiso se podívá za balvan") = kroky jen jemu a "solo":["id"]. Hra ho pošle, až formace splní dřívější kroky, a potom se sám vrátí. Formaci kvůli tomu neměň. Má-li to být uprostřed cesty formace, zopakuj mu před tím i potom společné kroky formace (viz příklad); ostatní členy vynech.
+- Útok na nejbližšího (engage nearest) dávej celé formaci (jejímu prvnímu) nebo tomu, kdo v žádné není. Pro řadové členy formace samostatně nic neznamená; má-li její člen útočit sám, musí se nejdřív oddělit (release).
+- Rozkaz jen tomu, kdo formaci vede ("Velitel sám...") = kroky jemu a "solo":[jeho id]. Odejde sám, formace pokračuje v tom, co dělá, a on se pak vrátí na své místo.
 - "Hattori ať jde za formací", "oddíl B za oddílem A, X metrů" = krok {"type":"follow_group","who":"písmeno oddílu" nebo "id bojovníka","gap":metry 2 až 12} tomu, kdo jde vzadu (u formace jejímu prvnímu). Přestat následovat = seznam kroků bez follow_group.
 - Kroky form_up a break_up ve standingSteps jsou už domluvené, neopisuj je; hra je zachová.
 BEZ BOJE

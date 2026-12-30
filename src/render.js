@@ -2,7 +2,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { rng, HALF } from './terrain.js';
 import { buildScenery } from './scenery.js';
-import { WEAPONS, seenByTeam, markNo, anon, formationIn, awayIn } from './sim.js';
+import { WEAPONS, seenByTeam, markNo, anon, formationIn, awayIn, busyAlone } from './sim.js';
 import { oval, inOval, squadColor } from './formations.js';
 import { createStage } from './stage.js';
 import { NAMES, COLORS } from './plan.js';
@@ -45,6 +45,11 @@ export function createView(canvas, labelLayer) {
     return g;
   }
 
+  function chainMesh() { // závaží kusarigamy na řetězu
+    const g = new THREE.Group(), iron = new THREE.MeshBasicMaterial({ color: '#c9ced3' }), chain = mesh(new THREE.BoxGeometry(0.035, 0.035, 1), iron);
+    g.add(mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: '#4a4f55' })), chain); g.userData.chain = chain;
+    return g;
+  }
   const LONG = ['naginata', 'odaci', 'kanabo']; // držené oběma rukama
   const ease = p => 1 - (1 - p) * (1 - p);
   const mix = (a, b, p) => a + (b - a) * p;
@@ -63,13 +68,16 @@ export function createView(canvas, labelLayer) {
       case 'suriken': // hod přes rameno
         if (u.aim > 0) { ra = -2.4; } else if (p >= 0) { ra = mix(-2.6, -0.6, ease(p)); lean = 0.15; }
         tilt = 0; break;
-      case 'katana': case 'wakizasi': case 'kusarigama': case 'naginata': case 'odaci': case 'kanabo':
+      case 'kusarigama': // roztočí závaží nad hlavou a hodí
+        if (u.aim > 0) { ra = -2.7 + Math.sin(sim.t * 26) * 0.25; raz = Math.cos(sim.t * 26) * 0.35; tilt = 0.2; } else if (p >= 0) { ra = mix(-2.7, -1.1, ease(p)); lean = 0.18; tilt = 0.6; }
+        break;
+      case 'katana': case 'wakizasi': case 'naginata': case 'odaci': case 'kanabo':
         if (LONG.includes(u.weapon)) { la = ra - 0.25; laz = 0.55; }
         if (p >= 0) {
           const k = p < 0.35 ? 0 : ease((p - 0.35) / 0.65), up = Math.min(1, p / 0.35);
           ra = p < 0.35 ? mix(-0.35, -2.8, up) : mix(-2.8, -0.5, k);
           tilt = p < 0.35 ? mix(0.45, -0.8, up) : mix(-0.8, 2.3, k);
-          raz = ['katana', 'naginata', 'wakizasi', 'kusarigama'].includes(u.weapon) ? mix(-0.5, 0.6, k) : 0;
+          raz = ['katana', 'naginata', 'wakizasi'].includes(u.weapon) ? mix(-0.5, 0.6, k) : 0;
           if (LONG.includes(u.weapon)) { la = ra; laz = 0.45; }
           lean = k * 0.3;
         }
@@ -252,7 +260,7 @@ export function createView(canvas, labelLayer) {
   }
   const liveOvals = sim => sim.squads.map((_, k) => {
     const f = formationIn(sim, k); if (!f) return null;
-    const away = awayIn(sim, k), l = f.order.filter(id => id !== away && sim.byId[id].hp > 0).map(id => views[id]);
+    const away = awayIn(sim, k), l = f.order.filter(id => id !== away && sim.byId[id].hp > 0 && !busyAlone(sim, id)).map(id => views[id]);
     return l.length > 1 ? { ...oval(l, 1.1), squad: k } : null;
   }).filter(Boolean);
 
@@ -435,14 +443,17 @@ export function createView(canvas, labelLayer) {
     const live = new Set();
     const fxm = (key, make) => { live.add(key); let m = fxMeshes.get(key); if (!m) { m = make(); fxMeshes.set(key, m); scene.add(m); } return m; };
     for (const p of sim.projectiles) {
-      const m = fxm(p, () => p.arc ? arrowMesh() : sim.byId[p.src].weapon === 'suriken' ? starMesh(1.1) : mesh(new THREE.SphereGeometry(0.13, 6, 6), new THREE.MeshBasicMaterial({ color: '#ffc14a' })));
+      const m = fxm(p, () => p.arc ? arrowMesh() : sim.byId[p.src].weapon === 'suriken' ? starMesh(1.1) : sim.byId[p.src].weapon === 'kusarigama' ? chainMesh() : mesh(new THREE.SphereGeometry(0.13, 6, 6), new THREE.MeshBasicMaterial({ color: '#ffc14a' })));
       const at = k => {
         const x = p.from.x + (p.to.x - p.from.x) * k, z = p.from.z + (p.to.z - p.from.z) * k;
         const y = h(p.from.x, p.from.z) + 1.35 + (h(p.to.x, p.to.z) + 1.1 - h(p.from.x, p.from.z) - 1.35) * k;
         return new THREE.Vector3(x, y + (p.arc ? Math.sin(k * Math.PI) * Math.min(3, p.dur * 3) : 0), z);
       };
       m.position.copy(at(Math.min(1, p.k)));
-      if (m.isGroup && !p.arc) m.rotation.y += dt * 30;
+      if (m.userData.chain) { // řetěz od ruky k letícímu závaží
+        const v = views[p.src], from = new THREE.Vector3(v.x, h(v.x, v.z) + 1.35, v.z), len = Math.max(0.05, from.distanceTo(m.position));
+        m.lookAt(from); m.userData.chain.scale.z = len; m.userData.chain.position.z = len / 2;
+      } else if (m.isGroup && !p.arc) m.rotation.y += dt * 30;
       if (p.arc) m.lookAt(at(Math.min(1, p.k) + 0.03));
     }
     for (const f of sim.fx) {

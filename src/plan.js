@@ -35,9 +35,11 @@ function cleanStep(s, id, world, featureIds, warnings) {
   }
   if (step.point && !(Number.isFinite(step.point.x) && Number.isFinite(step.point.z))) delete step.point;
   else if (step.point) step.point = { x: Math.max(-19, Math.min(19, step.point.x)), z: Math.max(-19, Math.min(19, step.point.z)) };
+  for (const k of ['core', 'at']) if (step[k] && !(Number.isFinite(step[k].x) && Number.isFinite(step[k].z))) delete step[k];
   if (typeof step.until === 'string') step.until = { event: step.until };
   if (step.when && !step.until) step.until = typeof step.when === 'string' ? { event: step.when } : step.when;
   if (step.until && !EVENTS.includes(step.until.event)) { warnings.push(`${NAMES[id]}: neznámý spouštěč „${step.until.event}“`); delete step.until; }
+  if (step.until?.event === 'after_seconds') { const n = parseFloat(String(step.until.value ?? '').replace(',', '.')); step.until = { ...step.until, value: Number.isFinite(n) ? Math.max(0.1, Math.min(300, Math.round(n * 10) / 10)) : 3 }; }
   if (type === 'wait_until' && !step.until) return null;
   if (step.feature && !featureIds.has(step.feature)) { warnings.push(`${NAMES[id]}: terénní prvek „${step.feature}“ neexistuje, vybírám nejbližší`); delete step.feature; }
   if (type === 'aim_and_fire' && world.features.some(f => f.id === step.feature && f.type === 'bush')) step.type = 'fire_at';
@@ -122,7 +124,7 @@ function readFormation(raw, units) {
   const f = raw?.formation;
   if (f === 'none' || f?.shape === 'none') return 'none';
   const order = Array.isArray(f?.order) ? [...new Set(f.order.map(allyId).filter(id => ALLIES.includes(id)))] : [];
-  if (order.length > 1) return { shape: shapeOf(f.shape) ?? 'column', order, spacing: f.spacing, ...(f.slots ? { slots: f.slots } : {}) };
+  if (order.length > 1) return { shape: shapeOf(f.shape) ?? 'column', order, spacing: f.spacing, ...(f.slots ? { slots: f.slots } : {}), ...(Array.isArray(f.rank) ? { rank: f.rank.filter(id => order.includes(id)), ...(order.includes(f.chief) ? { chief: f.chief } : {}) } : {}) };
   const follows = Object.entries(units).flatMap(([id, u]) => u.steps.filter(s => s.type === 'formation_follow').map(s => ({ id, s })));
   if (!follows.length) return f && (shapeOf(f.shape) || f.spacing) ? { shape: shapeOf(f.shape), order: null, spacing: f.spacing } : null;
   // řetěz „C za B, B za A“ se čte jako pořadí A, B, C

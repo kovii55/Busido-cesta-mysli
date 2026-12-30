@@ -61,6 +61,9 @@ input[type=range]{padding:0;accent-color:#b8292f}
 .scene #who,.scene #top,.scene #arms,.scene #brain,.scene #terrain,.scene #zoom,.scene #timer,.scene #sent,.scene #fold,.scene #labels{display:none}.scene #hud{right:auto;background:none}.scene #hud button{background:#2a2019cc}
 .scene #card{max-width:560px}.say b{color:#e0b45a}.say p{font-size:17px;margin:2px 0 8px;min-height:3.2em}.say.tale p{font-style:italic;color:#e8d8b4}.opt{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 11px;border-color:#e0b45a}.two:empty{display:none}.up{color:#a9d18a}.down{color:#ffb4a8}.tale.mode{border-color:#e0b45a}
 .say-box{position:relative}.say-box textarea{padding-right:50px}#mic{position:absolute;right:6px;bottom:10px;width:40px;height:40px;border-radius:50%;font-size:18px;padding:0;background:#3a2e25}#mic.live{background:#b8292f;border-color:#ffd58a;animation:tep 1.2s infinite}@keyframes tep{50%{box-shadow:0 0 0 7px #b8292f55}}#micNote i{opacity:.65}
+
+.secs{display:inline-flex;align-items:center;gap:5px}.secs input{width:52px;font-size:16px;padding:3px 5px;text-align:center}
+#stall{position:fixed;left:50%;transform:translateX(-50%);top:calc(78px + env(safe-area-inset-top));background:#3a2e25ee;border:1px solid #e0b45a;border-radius:10px;padding:7px 12px;font-size:13px;pointer-events:none;display:none;text-align:center;max-width:86vw;z-index:4}#stall.on{display:block}.quiz #stall,.menu #stall{display:none}
 #ucet .key{font-size:16px;letter-spacing:1px;overflow-wrap:anywhere}#ucet a{color:#e0b45a}
 #lide .duo{align-items:center}.duo,.pair{display:flex;gap:8px;align-items:stretch}.pair>button{flex:1;margin-top:6px}.duo{align-items:center;margin:6px 0}.duo .man{flex:1;background:#2f251d;border:1px solid #8a7050;border-radius:10px;padding:8px;text-align:center}.man small,.friend small{display:block;opacity:.85;font-size:12.5px}.mids{justify-content:center}
 .friend{display:flex;gap:6px;align-items:center;background:#2f251d;border:1px solid #6e573e;border-radius:9px;padding:6px 9px;margin:5px 0}.friend>div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.friend button{font-size:13px}.friend button:disabled{opacity:.6}
@@ -113,6 +116,7 @@ table{width:100%;font-size:12.5px;border-collapse:collapse}td{padding:4px 3px;bo
 </div>
 <div id="sent"></div>
 <div id="timer"></div>
+<div id="stall"></div>
 <div id="zoom"><button id="zin">+</button><button id="zc">⌖</button><button id="zout">−</button><button id="full" title="Celá obrazovka">⛶</button></div>
 <div id="card"><div id="cardHead"><b id="cardTitle"></b><button id="fold">Sbalit / rozbalit</button></div><div id="cardBody"></div></div>
 <div id="menu"></div>

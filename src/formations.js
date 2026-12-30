@@ -61,18 +61,47 @@ export function places(shape, cap, n = cap) {
 // Místa pro konkrétní pořadí vůči vedoucímu. f.slots = kdo si v okně formace vybral jiné místo:
 // { jméno: { slot } } volné místo tvaru, { jméno: { back, side } } vlastní místo, $ = { shape, cap, few } původní tvar
 export function layout(f, order = f.order) {
+  const at = paper(f, order);
+  return at.map(p => ({ back: p.back - at[0].back, side: p.side - at[0].side, ...(p.face !== undefined && f.shape !== 'custom' ? { face: p.face } : {}) }));
+}
+// Totéž, ale jak je to nakreslené v okně formace (bez posunu k vedoucímu)
+export function paper(f, order = f.order) {
   const n = order.length, own = f.slots, m = own?.$, shape = m?.shape ?? (f.shape === 'custom' ? 'wedge' : f.shape);
   if (!own) return places(shape, fullSize(shape, n), n).slice(0, n);
   const cap = Math.max(m?.cap ?? 0, m ? n : fullSize(shape, n)), base = places(shape, cap, m?.few ? 3 : cap), taken = new Set(order.map(id => own[id]?.slot).filter(k => k !== undefined));
   let next = 0;
-  const at = order.map(id => {
+  return order.map(id => {
     const p = own[id];
     if (p && p.slot === undefined) return p;
     let k = p?.slot;
     if (k === undefined) { while (taken.has(next)) next++; taken.add(k = next); }
     return base[k] ?? { back: k, side: 0 };
   });
-  return at.map(p => ({ back: p.back - at[0].back, side: p.side - at[0].side, ...(p.face !== undefined && f.shape !== 'custom' ? { face: p.face } : {}) }));
+}
+// Kdo je nejvíc v čele: nejmenší vzdálenost od předního okraje, pak nejblíž středu zleva doprava, pak náhoda. among = z koho se vybírá.
+export function foremost(f, among, rnd = Math.random) {
+  const all = [...new Set([...f.order, ...Object.keys(f.slots ?? {}).filter(id => id !== '$')])], at = paper(f, all), sides = at.map(p => p.side), mid = (Math.min(...sides) + Math.max(...sides)) / 2, pos = id => at[all.indexOf(id)];
+  const best = (list, v) => { const m = Math.min(...list.map(v)); return list.filter(id => v(id) < m + 0.05); };
+  const l = best(best(among, id => pos(id).back), id => Math.abs(pos(id).side - mid));
+  return l[Math.floor(rnd() * l.length)];
+}
+
+// Každý si zapamatuje své místo: když někdo padne, tvar se nemění, jen v něm zůstane mezera
+export function freeze(f) {
+  const own = f.slots, shape = own?.$?.shape ?? (f.shape === 'custom' ? 'wedge' : f.shape), n = f.order.length;
+  const out = { ...own, $: own?.$ ?? { shape, cap: fullSize(shape, n), few: !own && n < 4 } }, taken = new Set(f.order.map(id => own?.[id]?.slot).filter(k => k !== undefined));
+  let next = 0;
+  for (const id of f.order) if (!out[id]) { while (taken.has(next)) next++; taken.add(next); out[id] = { slot: next }; }
+  return out;
+}
+
+// Čísla členů: pořadí, které určil hráč. Kdo zrovna vede, na nich nic nemění; kdo odejde natrvalo nebo padne, po tom se ostatní posunou.
+export const numbers = f => { const r = (f.rank ?? []).filter(id => f.order.includes(id)); return [...r, ...f.order.filter(id => !r.includes(id))]; };
+// Formace bez těch, kdo z ní odešli natrvalo: nikdo další se nehne, jen se přečísluje. Odešlo-li čelo, vede ten, kdo je teď nejvíc vpředu.
+export function without(f, gone, rnd) {
+  const left = f.order.filter(id => !gone.includes(id)); if (left.length < 2) return null; if (left.length === f.order.length) return f;
+  const slots = freeze(f), here = left.filter(id => id !== f.chief), lead = left.includes(f.order[0]) ? f.order[0] : foremost({ ...f, slots }, here.length ? here : left, rnd);
+  return { ...f, slots, order: [lead, ...left.filter(id => id !== lead)], rank: numbers(f).filter(id => left.includes(id)), chief: left.includes(f.chief) ? f.chief : undefined };
 }
 
 // Ovál kolem skupiny (vždy obsáhne všechny): střed, osy, natočení

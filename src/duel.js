@@ -34,6 +34,18 @@ export function pack(sim) {
   for (const q of e) if (q[0] === 'h') (owed[q[2]] ??= { n: 0, t: sim.t }).n++; // rány, které soupeř ještě nepotvrdil úbytkem životů
   return { k: 's', t: two(sim.t), e, u: team(sim, 'ally').map(u => [two(-u.x), two(-u.z), two(u.face + Math.PI), Math.round(u.hp), u.crouch ? 1 : 0, two(Math.min(9, sim.t - u.atk)), two(u.aim), two(u.cooldown)]) };
 }
+// Zprávy se nepřehrávají hned, ale až dojde bitva u mě do stejné chvíle. Po výpadku spojení tak soupeř dál normálně jde, místo aby přeskočil.
+export function receive(sim, m) {
+  const box = sim.net.box ??= [], last = box.at(-1);
+  if (num(m.t, 0, 1e5) > sim.t + 4) { foul(sim, 2, 'čas'); return; } // o tolik napřed soupeř být nemůže
+  if (last && last.t === m.t && !(Array.isArray(last.e) && last.e.length)) box[box.length - 1] = m; else box.push(m); // stojící hra posílá pořád totéž
+}
+export function flow(sim, all = false) {
+  const box = sim.net.box ?? [];
+  while (box.length && (all || box[0].t <= sim.t + 0.03)) unpack(sim, box.shift());
+}
+// Jak rychle má běžet bitva u mě: kdo je napřed, zpomalí, kdo je pozadu, malinko přidá. 0 = bez soupeře to dál nejde.
+export const tempo = lead => lead < 0.02 ? 1.12 : lead <= 0.5 ? 1 : Math.max(0, 1 - (lead - 0.5) / 0.4);
 export function unpack(sim, m) {
   const foes = team(sim, 'enemy'), ours = team(sim, 'ally'), N = sim.net, owed = N.owed ??= {}, t = num(m.t, 0, 1e5), gap = Math.max(0, t - (N.t ?? t)); N.t = Math.max(N.t ?? 0, t);
   if (Array.isArray(m.u)) foes.forEach((f, i) => {

@@ -83,6 +83,7 @@ export async function understand({ sim, d, text, only = null, first = true, s = 
       }).catch(e => { if (last && !/Zrušeno/.test(e.message)) return { json: last, raw: JSON.stringify(last), model: s.model, ms: 0, errors: [e.message] }; throw e; }); // lepší nepřesná odpověď než žádná
       plan = justFor(validatePlan(res.json, sim.world), only); raw = res.raw; byAI = !!usable(plan);
       source = `${res.model}, ${res.ms} ms`; note = res.errors;
+      for (const u of Object.values(plan.units)) for (const q of u.steps) if (q.type === 'hold_position') q.guard = true; // „drž“ z rozkazu = bránit místo
     } catch (e) { note = ['AI selhala, použit offline parser.', e.message]; }
   }
   if (!byAI) { plan = validatePlan(local, sim.world); note.push(...local.notes); }
