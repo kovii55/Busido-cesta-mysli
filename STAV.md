@@ -219,7 +219,7 @@ s nastavitelným odstupem 2–10 m).
 - Nad 10 sekund: přátelský souboj jen skončí, v hodnoceném prohrává ten, komu spojení vypadlo (`probe`, `online`). Před prvním bojem se nepočítá nic (`atStake`).
 - Odchod nebo zavření hry během hodnoceného souboje je prohra. Rozehraný souboj je v localStorage `busido.souboje`, vyrovná se při dalším spuštění (`payOff`, `settleOld`). Při `pagehide` se souboj odpojí dřív než party (`closing`), jinak by hra vzala vlastní odchod jako odchod soupeře.
 - Obnovení spojení: party zůstává i s kódem, `openRoom({ again })` a `renew` v net.js, `attach`, `swap`, `mend` v party.js. Cizí hráč během bitvy dostane `full`.
-- Logiku hodnotí jen AI ve všech režimech (`judge`), hra sama nikdy. Bez AI je „bez známky“, do ničeho se nepočítá a dá se zkusit znovu (`#judge`). Paměť smí hodnotit i hra, protože zná správné odpovědi.
+- Logiku hodnotí jen AI ve všech režimech (`judge`), hra sama nikdy. Hodnocení doběhne a uloží se, i když hráč mezitím odejde do menu nebo do party (`keep` v ai.js). Bez AI je „bez známky“, do ničeho se nepočítá a dá se zkusit znovu (`#judge`). Paměť smí hodnotit i hra, protože zná správné odpovědi.
 - Známá mez: když jsou oba na internetu, ale přímé spojení mezi nimi už nejde obnovit, považuje každý za odpojeného toho druhého.
 - Zkoušky: rozšířené `duel` a `party`.
 

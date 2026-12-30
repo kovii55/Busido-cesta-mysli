@@ -193,7 +193,7 @@ export const setPatience = s => { patience = s * 1000; };
 async function post(url, body, headers, mine) {
   let res, text;
   const c = new AbortController(), timer = setTimeout(() => c.abort('timeout'), patience);
-  running.add(c); mine.add(c);
+  if (!mine.keep) running.add(c); mine.add(c); // keep = známka po bitvě, tu odchod do menu nezruší
   try {
     res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: c.signal });
     text = await res.text();
@@ -238,8 +238,8 @@ function rest(q, e) {
 
 // check(json) vyhodí chybu, když je odpověď nepoužitelná: model dostane jednu šanci ji opravit.
 // Když AI do chvíle neodpoví nebo selže, zeptáme se současně další; platí první použitelná odpověď.
-export async function callTacticalAI(s, prompt, check = () => {}, temperature = 0.2) {
-  const all = runners(s), errors = [], mine = new Set(), epoch = stopped, begun = Date.now();
+export async function callTacticalAI(s, prompt, check = () => {}, temperature = 0.2, keep = false) {
+  const all = runners(s), errors = [], mine = Object.assign(new Set(), { keep }), epoch = stopped, begun = Date.now(), halted = () => !keep && stopped !== epoch;
   if (!all.length) throw new Error(`Chybí API klíč (Nastavení AI)${s.provider !== 'offline' ? ': ' + PROVIDERS[s.provider].name : ''}.`);
   let list = all.filter(q => (resting.get(nameOf(q))?.until ?? 0) < Date.now());
   if (list.length) { for (const q of all) if (!list.includes(q)) errors.push(`[${nameOf(q)}] odpočívá po ${resting.get(nameOf(q)).why}`); } else list = all;
@@ -269,7 +269,7 @@ export async function callTacticalAI(s, prompt, check = () => {}, temperature = 
       if (i < queue.length) timer = setTimeout(next, patience * 0.3);
       one(q).then(r => end(done, r), e => {
         live--;
-        if (e.cancelled || stopped !== epoch) return end(fail, []);
+        if (e.cancelled || halted()) return end(fail, []);
         if (e.transient) again.push(q);
         if (!live) i < queue.length ? next() : end(fail, again);
       });
@@ -278,9 +278,9 @@ export async function callTacticalAI(s, prompt, check = () => {}, temperature = 
   });
   let left;
   try { return await race(list); } catch (e) { if (!Array.isArray(e)) throw e; left = e; }
-  if (left.length && stopped === epoch && Date.now() - begun < patience * 0.6) { // všichni jen na chvíli přetížení: ještě jednou
+  if (left.length && !halted() && Date.now() - begun < patience * 0.6) { // všichni jen na chvíli přetížení: ještě jednou
     await new Promise(r => setTimeout(r, 1200));
-    if (stopped === epoch) try { return await race(left); } catch (e) { if (!Array.isArray(e)) throw e; }
+    if (!halted()) try { return await race(left); } catch (e) { if (!Array.isArray(e)) throw e; }
   }
   throw new Error(errors.join('\n\n'));
 }

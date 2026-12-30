@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-EhR+fxv1KvJMYn1b6lhRyixPW3JNpvu2UKeNz0GG+yI=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-zy57QhFM0xQbp5BNsnIPOCY2OiKBBLUSXWKWBWRQAow=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -5603,7 +5603,7 @@ var setPatience = (s) => {
 async function post(url, body, headers, mine) {
   let res, text;
   const c = new AbortController(), timer = setTimeout(() => c.abort("timeout"), patience);
-  running.add(c);
+  if (!mine.keep) running.add(c);
   mine.add(c);
   try {
     res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: c.signal });
@@ -5657,8 +5657,8 @@ function rest(q, e) {
   if (ms) resting.set(nameOf(q), { until: Date.now() + ms, why: `HTTP ${e.status}` });
 }
 async function callTacticalAI(s, prompt, check = () => {
-}, temperature = 0.2) {
-  const all = runners(s), errors = [], mine = /* @__PURE__ */ new Set(), epoch = stopped, begun = Date.now();
+}, temperature = 0.2, keep = false) {
+  const all = runners(s), errors = [], mine = Object.assign(/* @__PURE__ */ new Set(), { keep }), epoch = stopped, begun = Date.now(), halted = () => !keep && stopped !== epoch;
   if (!all.length) throw new Error(`Chybí API klíč (Nastavení AI)${s.provider !== "offline" ? ": " + PROVIDERS[s.provider].name : ""}.`);
   let list2 = all.filter((q) => (resting.get(nameOf(q))?.until ?? 0) < Date.now());
   if (list2.length) {
@@ -5709,7 +5709,7 @@ Oprav pouze tuto chybu a vrať celý platný JSON objekt: ${e.message.slice(0, 4
       if (i < queue.length) timer = setTimeout(next, patience * 0.3);
       one(q).then((r) => end(done, r), (e) => {
         live--;
-        if (e.cancelled || stopped !== epoch) return end(fail, []);
+        if (e.cancelled || halted()) return end(fail, []);
         if (e.transient) again.push(q);
         if (!live) i < queue.length ? next() : end(fail, again);
       });
@@ -5723,9 +5723,9 @@ Oprav pouze tuto chybu a vrať celý platný JSON objekt: ${e.message.slice(0, 4
     if (!Array.isArray(e)) throw e;
     left2 = e;
   }
-  if (left2.length && stopped === epoch && Date.now() - begun < patience * 0.6) {
+  if (left2.length && !halted() && Date.now() - begun < patience * 0.6) {
     await new Promise((r) => setTimeout(r, 1200));
-    if (stopped === epoch) try {
+    if (!halted()) try {
       return await race(left2);
     } catch (e) {
       if (!Array.isArray(e)) throw e;
@@ -18259,14 +18259,14 @@ function fight() {
 function setQuiz(on2) {
   document.body.classList.toggle("quiz", on2);
 }
-async function withAI(prompt, read2, spare, temperature) {
+async function withAI(prompt, read2, spare, temperature, keep) {
   const s = loadSettings();
   if (s.provider === "offline") return { ...spare(), why: "AI není zapnutá (Nastavení v menu), zaskočila hra sama." };
   try {
     let out;
     await callTacticalAI(s, prompt, (json) => {
       out = read2(json);
-    }, temperature);
+    }, temperature, keep);
     return out;
   } catch (e) {
     return { ...spare(), why: "AI neodpověděla, zaskočila hra sama.\n" + e.message };
@@ -18367,7 +18367,7 @@ async function judge(Q2, battle, marks = []) {
     const r = readReview(j, Q2);
     if (!r.logic) throw new Error("Chybí známka za Logiku.");
     return { ...r, full: true };
-  }, () => ({ ...localReview(known), logic: logic2 }));
+  }, () => ({ ...localReview(known), logic: logic2 }), void 0, true);
   return { ...res, asked: res.full ? Q2 : known };
 }
 var halved = (v, top) => v === null || v === void 0 ? null : top ? Math.round(v / 2) : v;
@@ -18408,7 +18408,10 @@ async function finish(again = false) {
   const now = rank(list2);
   r.honor = { gain: list2.at(-1).gain, ...now, fell: now.i < rank0.i };
   r.news = [...now.i > rank0.i ? [`Nová hodnost: ${now.name}`] : [], ...Object.keys(BADGES).filter((k) => !had.includes(k) && hasBadge(k, list2)).map((k) => `Odznak ${BADGES[k][0]} ${BADGES[k][1]}`)];
-  if (mine !== gen) return;
+  if (mine !== gen) {
+    if (menu.open && $("menu").className === "home") menu.show("home");
+    return;
+  }
   review = r;
   renderCard();
   if (T2 && !again) saga.prepare(T2);

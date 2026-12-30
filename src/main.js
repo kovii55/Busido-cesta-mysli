@@ -320,10 +320,10 @@ function fight() {
 
 // --- paměťová otázka ---
 function setQuiz(on) { document.body.classList.toggle('quiz', on); }
-async function withAI(prompt, read, spare, temperature) { // read ověří odpověď, spare zaskočí bez AI
+async function withAI(prompt, read, spare, temperature, keep) { // read ověří odpověď, spare zaskočí bez AI
   const s = loadSettings();
   if (s.provider === 'offline') return { ...spare(), why: 'AI není zapnutá (Nastavení v menu), zaskočila hra sama.' };
-  try { let out; await callTacticalAI(s, prompt, json => { out = read(json); }, temperature); return out; }
+  try { let out; await callTacticalAI(s, prompt, json => { out = read(json); }, temperature, keep); return out; }
   catch (e) { return { ...spare(), why: 'AI neodpověděla, zaskočila hra sama.\n' + e.message }; }
 }
 async function prepareQuestion() {
@@ -395,7 +395,7 @@ async function judge(Q, battle, marks = []) {
   const known = Q.filter(q => q.score !== null), logic = marks.length ? { score: Math.round(marks.reduce((a, b) => a + b, 0) / marks.length), comment: 'Průměr známek, které dala AI jednotlivým rozkazům.' } : null;
   if (!battle.rozkazy.length && !Q.length) return { ...memory.localReview(known), logic, asked: known };
   // otázku, kterou AI v boji nestihla ohodnotit, dostane ještě jednou tady; bez známky se nepočítá
-  const res = await withAI(memory.reviewPrompt(Q.map(q => ({ ...q, score: q.score ?? 'zatím neohodnoceno' })), battle), j => { const r = memory.readReview(j, Q); if (!r.logic) throw new Error('Chybí známka za Logiku.'); return { ...r, full: true }; }, () => ({ ...memory.localReview(known), logic }));
+  const res = await withAI(memory.reviewPrompt(Q.map(q => ({ ...q, score: q.score ?? 'zatím neohodnoceno' })), battle), j => { const r = memory.readReview(j, Q); if (!r.logic) throw new Error('Chybí známka za Logiku.'); return { ...r, full: true }; }, () => ({ ...memory.localReview(known), logic }), undefined, true);
   return { ...res, asked: res.full ? Q : known };
 }
 const halved = (v, top) => v === null || v === undefined ? null : top ? Math.round(v / 2) : v;
@@ -412,7 +412,7 @@ async function finish(again = false) {
   let list = saved; if (!again || redo) { list = store.saveBattle({ size: B.size, win: B.over === 'win', memory: r.score, logic: r.logicScore, top, ...(B.draw ? { draw: true } : {}), ...(T ? { story: true } : {}) }, redo); B.saved = list.length; if (D) store.openDuel(D.id); }
   const now = store.rank(list); r.honor = { gain: list.at(-1).gain, ...now, fell: now.i < rank0.i };
   r.news = [...(now.i > rank0.i ? [`Nová hodnost: ${now.name}`] : []), ...Object.keys(store.BADGES).filter(k => !had.includes(k) && store.hasBadge(k, list)).map(k => `Odznak ${store.BADGES[k][0]} ${store.BADGES[k][1]}`)];
-  if (mine !== gen) return;
+  if (mine !== gen) { if (menu.open && $('menu').className === 'home') menu.show('home'); return; } // odešel dřív, než známka přišla: uloží se i tak
   review = r;
   renderCard();
   if (T && !again) saga.prepare(T); // další scénka se chystá, zatímco si čteš hodnocení
