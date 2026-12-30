@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-dhwnHiadwnt+Al5r16kulnZc0UoyIB/ihpO4tsH7U3E=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-jK6csaCFKcqaiv3AHmoROJ6OglIjeKZO8BqIRCaeN5M=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -2488,9 +2488,9 @@ function slotPoint(sim2, u, leaderId) {
     const q = slotOf(sim2, u, leaderId), h = !sim2.muster ? real.course ?? real.face : lead.face;
     const from = !sim2.muster && !rigid && f.shape === "double" && q.back > 0 ? trailPoint(real, gap * q.back) : { x: lead.x - Math.sin(h) * gap * q.back, z: lead.z - Math.cos(h) * gap * q.back };
     p = { x: from.x + Math.cos(h) * gap * q.side, z: from.z - Math.sin(h) * gap * q.side };
-    const bank = (o2) => sim2.world.river ? Math.sign(o2.z - sim2.world.riverZ(o2.x)) : 0, ok = (o2) => walkable(sim2.grid, o2.x, o2.z) && !fortOf(sim2, o2) && (!sim2.world.river || bank(o2) === bank(lead) || Math.abs(lead.z - sim2.world.riverZ(lead.x)) < sim2.world.river.w);
+    const bank = (o2) => sim2.world.river ? Math.sign(o2.z - sim2.world.riverZ(o2.x)) : 0, ok = (o2) => walkable(sim2.grid, o2.x, o2.z) && !fortOf(sim2, o2) && (!sim2.world.river || bank(o2) === bank(lead) || real.path?.length && Math.abs(lead.z - sim2.world.riverZ(lead.x)) < sim2.world.river.w);
     const old = u.tuck, keep = old?.lead === leaderId && !sim2.muster && sim2.t - old.seen < 0.2;
-    const sq = keep ? old.sq : !sim2.muster && squeezed(sim2, real, f), aim = q.back + 1 + Math.abs(q.side) * 0.45, rank2 = rankOf(sim2, u, leaderId) + 1;
+    const sq = keep ? old.sq : !sim2.muster && squeezed(sim2, real, f), aim = 1 + (q.back < 0 ? -0.6 * q.back : q.back) + Math.abs(q.side) * 0.45, rank2 = rankOf(sim2, u, leaderId) + 1;
     const lane = sq || stands || rigid || sim2.muster || aim >= rank2 ? trail : trailPoint(real, gap * aim);
     const full = p, at2 = (k) => ({ x: full.x + (lane.x - full.x) * k, z: full.z + (lane.z - full.z) * k });
     const want = keep ? old.want : sq ? 1 : [0, 0.3, 0.6, 0.85].find((k) => {
@@ -4385,6 +4385,7 @@ function leaveTrail(lead, dt, rate = 1.3) {
     if (lead.trail.length > 240) lead.trail.shift();
   }
   const turn2 = Math.atan2(Math.sin(lead.face - (lead.course ?? lead.face)), Math.cos(lead.face - (lead.course ?? lead.face)));
+  if (lead.path?.length && lead.pace < 1) rate *= Math.max(0.12, lead.pace);
   lead.course = (lead.course ?? lead.face) + Math.max(-rate * dt, Math.min(rate * dt, turn2));
 }
 var following = (u, id) => {

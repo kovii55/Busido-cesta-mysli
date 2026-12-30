@@ -631,9 +631,9 @@ function slotPoint(sim, u, leaderId) {
     const from = !sim.muster && !rigid && f.shape === 'double' && q.back > 0 ? trailPoint(real, gap * q.back) : { x: lead.x - Math.sin(h) * gap * q.back, z: lead.z - Math.cos(h) * gap * q.back };
     p = { x: from.x + Math.cos(h) * gap * q.side, z: from.z - Math.sin(h) * gap * q.side };
     // místo ve vodě, za řekou nebo za překážkou: zařadí se blíž do stopy vedoucího, aby nikdo neobíhal balvan z druhé strany
-    const bank = o => sim.world.river ? Math.sign(o.z - sim.world.riverZ(o.x)) : 0, ok = o => walkable(sim.grid, o.x, o.z) && !fortOf(sim, o) && (!sim.world.river || bank(o) === bank(lead) || Math.abs(lead.z - sim.world.riverZ(lead.x)) < sim.world.river.w);
+    const bank = o => sim.world.river ? Math.sign(o.z - sim.world.riverZ(o.x)) : 0, ok = o => walkable(sim.grid, o.x, o.z) && !fortOf(sim, o) && (!sim.world.river || bank(o) === bank(lead) || (real.path?.length && Math.abs(lead.z - sim.world.riverZ(lead.x)) < sim.world.river.w));
     const old = u.tuck, keep = old?.lead === leaderId && !sim.muster && sim.t - old.seen < 0.2; // překážky stačí zkoumat pětkrát za sekundu
-    const sq = keep ? old.sq : !sim.muster && squeezed(sim, real, f), aim = q.back + 1 + Math.abs(q.side) * 0.45, rank = rankOf(sim, u, leaderId) + 1;
+    const sq = keep ? old.sq : !sim.muster && squeezed(sim, real, f), aim = 1 + (q.back < 0 ? -0.6 * q.back : q.back) + Math.abs(q.side) * 0.45, rank = rankOf(sim, u, leaderId) + 1;
     // kvůli balvanu v cestě se zařadí jen o kousek za čelo, ne až na konec zástupu; tam jde jen přes most, brod nebo po schodech
     const lane = sq || stands || rigid || sim.muster || aim >= rank ? trail : trailPoint(real, gap * aim);
     const full = p, at = k => ({ x: full.x + (lane.x - full.x) * k, z: full.z + (lane.z - full.z) * k });
@@ -1920,6 +1920,7 @@ function leaveTrail(lead, dt, rate = 1.3) {
   if (!last || dist(last, lead) >= 0.25) { lead.trail.push({ x: lead.x, z: lead.z }); if (lead.trail.length > 240) lead.trail.shift(); }
   // čelo velké formace se natáčí pozvolna, aby křídla neběhala dokola
   const turn = Math.atan2(Math.sin(lead.face - (lead.course ?? lead.face)), Math.cos(lead.face - (lead.course ?? lead.face)));
+  if (lead.path?.length && lead.pace < 1) rate *= Math.max(0.12, lead.pace); // když čelo čeká nebo se jen protlačuje, tvar se s ním netočí
   lead.course = (lead.course ?? lead.face) + Math.max(-rate * dt, Math.min(rate * dt, turn));
 }
 
