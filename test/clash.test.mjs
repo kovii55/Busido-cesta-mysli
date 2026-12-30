@@ -23,7 +23,7 @@ for (const shape of ['wedge', 'column', 'line']) for (const mode of ['útok', 'c
       for (; ev < s.events.length; ev++) { const e = s.events[ev]; if (e.type !== 'hit' || !ALLIES.includes(e.src)) continue; who ??= e.src; if (e.src !== 'velitel') others = true; }
     }
     if (!who) continue;
-    all++; first += who === 'velitel' || shape === 'line'; // v řadě stojí všichni stejně vpředu, takže smějí udeřit zároveň helped += others; if (apart > 5) wide++;
+    all++; first += who === 'velitel' || shape === 'line'; /* v řadě stojí všichni stejně vpředu, takže smějí udeřit zároveň */ helped += others; if (apart > 5) wide++;
     for (let t = 0; t < 9; t += 0.05) { s.units.filter(u => u.team === 'enemy').forEach(hold); step(s); }
     if (!s.clash) for (const id of ['hattori', 'takeda']) { n++; if (offSlot(s, id) < 1.2) back++; else if (process.env.V) console.log('mimo', seed, shape, mode, id, offSlot(s, id), s.byId[id].status, L.status); }
   }
