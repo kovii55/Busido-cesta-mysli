@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-1qBOgVHMKnD7/wd2kGEvkioIj/9wE537Y6ff+TeLvWs=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-EhR+fxv1KvJMYn1b6lhRyixPW3JNpvu2UKeNz0GG+yI=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -65,6 +65,7 @@ input[type=range]{padding:0;accent-color:#b8292f}
 .scene #card{max-width:560px}.say b{color:#e0b45a}.say p{font-size:17px;margin:2px 0 8px;min-height:3.2em}.say.tale p{font-style:italic;color:#e8d8b4}.opt{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 11px;border-color:#e0b45a}.two:empty{display:none}.up{color:#a9d18a}.down{color:#ffb4a8}.tale.mode{border-color:#e0b45a}
 .say-box{position:relative}.say-box textarea{padding-right:50px}#mic{position:absolute;right:6px;bottom:10px;width:40px;height:40px;border-radius:50%;font-size:18px;padding:0;background:#3a2e25}#mic.live{background:#b8292f;border-color:#ffd58a;animation:tep 1.2s infinite}@keyframes tep{50%{box-shadow:0 0 0 7px #b8292f55}}#micNote i{opacity:.65}
 
+.terms td{vertical-align:top;font-size:13px;padding:4px 5px}.terms td:first-child{opacity:.75;white-space:nowrap}
 .secs{display:inline-flex;align-items:center;gap:5px}.secs input{width:52px;font-size:16px;padding:3px 5px;text-align:center}
 #stall{position:fixed;left:50%;transform:translateX(-50%);top:calc(78px + env(safe-area-inset-top));background:#3a2e25ee;border:1px solid #e0b45a;border-radius:10px;padding:7px 12px;font-size:13px;pointer-events:none;display:none;text-align:center;max-width:86vw;z-index:4}#stall.on{display:block}.quiz #stall,.menu #stall{display:none}
 #ucet .key{font-size:16px;letter-spacing:1px;overflow-wrap:anywhere}#ucet a{color:#e0b45a}
@@ -168,7 +169,7 @@ var require_sdp = __commonJS({
     };
     SDPUtils2.localCName = SDPUtils2.generateIdentifier();
     SDPUtils2.splitLines = function(blob) {
-      return blob.trim().split("\n").map((line) => line.trim());
+      return blob.trim().split("\n").map((line2) => line2.trim());
     };
     SDPUtils2.splitSections = function(blob) {
       const parts = blob.split("\nm=");
@@ -184,14 +185,14 @@ var require_sdp = __commonJS({
       return sections;
     };
     SDPUtils2.matchPrefix = function(blob, prefix) {
-      return SDPUtils2.splitLines(blob).filter((line) => line.indexOf(prefix) === 0);
+      return SDPUtils2.splitLines(blob).filter((line2) => line2.indexOf(prefix) === 0);
     };
-    SDPUtils2.parseCandidate = function(line) {
+    SDPUtils2.parseCandidate = function(line2) {
       let parts;
-      if (line.indexOf("a=candidate:") === 0) {
-        parts = line.substring(12).split(" ");
+      if (line2.indexOf("a=candidate:") === 0) {
+        parts = line2.substring(12).split(" ");
       } else {
-        parts = line.substring(10).split(" ");
+        parts = line2.substring(10).split(" ");
       }
       const candidate = {
         foundation: parts[0],
@@ -263,11 +264,11 @@ var require_sdp = __commonJS({
       }
       return "candidate:" + sdp2.join(" ");
     };
-    SDPUtils2.parseIceOptions = function(line) {
-      return line.substring(14).split(" ");
+    SDPUtils2.parseIceOptions = function(line2) {
+      return line2.substring(14).split(" ");
     };
-    SDPUtils2.parseRtpMap = function(line) {
-      let parts = line.substring(9).split(" ");
+    SDPUtils2.parseRtpMap = function(line2) {
+      let parts = line2.substring(9).split(" ");
       const parsed = {
         payloadType: parseInt(parts.shift(), 10)
         // was: id
@@ -287,8 +288,8 @@ var require_sdp = __commonJS({
       const channels = codec.channels || codec.numChannels || 1;
       return "a=rtpmap:" + pt + " " + codec.name + "/" + codec.clockRate + (channels !== 1 ? "/" + channels : "") + "\r\n";
     };
-    SDPUtils2.parseExtmap = function(line) {
-      const parts = line.substring(9).split(" ");
+    SDPUtils2.parseExtmap = function(line2) {
+      const parts = line2.substring(9).split(" ");
       return {
         id: parseInt(parts[0], 10),
         direction: parts[0].indexOf("/") > 0 ? parts[0].split("/")[1] : "sendrecv",
@@ -299,9 +300,9 @@ var require_sdp = __commonJS({
     SDPUtils2.writeExtmap = function(headerExtension) {
       return "a=extmap:" + (headerExtension.id || headerExtension.preferredId) + (headerExtension.direction && headerExtension.direction !== "sendrecv" ? "/" + headerExtension.direction : "") + " " + headerExtension.uri + (headerExtension.attributes ? " " + headerExtension.attributes : "") + "\r\n";
     };
-    SDPUtils2.parseFmtp = function(line) {
+    SDPUtils2.parseFmtp = function(line2) {
       const parsed = {};
-      const parts = line.substring(line.indexOf(" ") + 1).split(";");
+      const parts = line2.substring(line2.indexOf(" ") + 1).split(";");
       for (let j = 0; j < parts.length; j++) {
         const [key, ...rest2] = parts[j].trim().split("=");
         parsed[key.trim()] = rest2.length ? rest2.join("=") : void 0;
@@ -309,7 +310,7 @@ var require_sdp = __commonJS({
       return parsed;
     };
     SDPUtils2.writeFmtp = function(codec) {
-      let line = "";
+      let line2 = "";
       let pt = codec.payloadType;
       if (codec.preferredPayloadType !== void 0) {
         pt = codec.preferredPayloadType;
@@ -323,12 +324,12 @@ var require_sdp = __commonJS({
             params.push(param);
           }
         });
-        line += "a=fmtp:" + pt + " " + params.join(";") + "\r\n";
+        line2 += "a=fmtp:" + pt + " " + params.join(";") + "\r\n";
       }
-      return line;
+      return line2;
     };
-    SDPUtils2.parseRtcpFb = function(line) {
-      const parts = line.substring(line.indexOf(" ") + 1).split(" ");
+    SDPUtils2.parseRtcpFb = function(line2) {
+      const parts = line2.substring(line2.indexOf(" ") + 1).split(" ");
       return {
         type: parts.shift(),
         parameter: parts.join(" ")
@@ -347,22 +348,22 @@ var require_sdp = __commonJS({
       }
       return lines;
     };
-    SDPUtils2.parseSsrcMedia = function(line) {
-      const sp = line.indexOf(" ");
+    SDPUtils2.parseSsrcMedia = function(line2) {
+      const sp = line2.indexOf(" ");
       const parts = {
-        ssrc: parseInt(line.substring(7, sp), 10)
+        ssrc: parseInt(line2.substring(7, sp), 10)
       };
-      const colon = line.indexOf(":", sp);
+      const colon = line2.indexOf(":", sp);
       if (colon > -1) {
-        parts.attribute = line.substring(sp + 1, colon);
-        parts.value = line.substring(colon + 1);
+        parts.attribute = line2.substring(sp + 1, colon);
+        parts.value = line2.substring(colon + 1);
       } else {
-        parts.attribute = line.substring(sp + 1);
+        parts.attribute = line2.substring(sp + 1);
       }
       return parts;
     };
-    SDPUtils2.parseSsrcGroup = function(line) {
-      const parts = line.substring(13).split(" ");
+    SDPUtils2.parseSsrcGroup = function(line2) {
+      const parts = line2.substring(13).split(" ");
       return {
         semantics: parts.shift(),
         ssrcs: parts.map((ssrc) => parseInt(ssrc, 10))
@@ -374,8 +375,8 @@ var require_sdp = __commonJS({
         return mid2.substring(6);
       }
     };
-    SDPUtils2.parseFingerprint = function(line) {
-      const parts = line.substring(14).split(" ");
+    SDPUtils2.parseFingerprint = function(line2) {
+      const parts = line2.substring(14).split(" ");
       return {
         algorithm: parts[0].toLowerCase(),
         // algorithm is case-sensitive in Edge.
@@ -400,8 +401,8 @@ var require_sdp = __commonJS({
       });
       return sdp2;
     };
-    SDPUtils2.parseCryptoLine = function(line) {
-      const parts = line.substring(9).split(" ");
+    SDPUtils2.parseCryptoLine = function(line2) {
+      const parts = line2.substring(9).split(" ");
       return {
         tag: parseInt(parts[0], 10),
         cryptoSuite: parts[1],
@@ -497,8 +498,8 @@ var require_sdp = __commonJS({
           }
         }
       }
-      SDPUtils2.matchPrefix(mediaSection, "a=extmap:").forEach((line) => {
-        description.headerExtensions.push(SDPUtils2.parseExtmap(line));
+      SDPUtils2.matchPrefix(mediaSection, "a=extmap:").forEach((line2) => {
+        description.headerExtensions.push(SDPUtils2.parseExtmap(line2));
       });
       const wildcardRtcpFb = SDPUtils2.matchPrefix(mediaSection, "a=rtcp-fb:* ").map(SDPUtils2.parseRtcpFb);
       description.codecs.forEach((codec) => {
@@ -552,11 +553,11 @@ var require_sdp = __commonJS({
       const description = SDPUtils2.parseRtpParameters(mediaSection);
       const hasRed = description.fecMechanisms.indexOf("RED") !== -1;
       const hasUlpfec = description.fecMechanisms.indexOf("ULPFEC") !== -1;
-      const ssrcs = SDPUtils2.matchPrefix(mediaSection, "a=ssrc:").map((line) => SDPUtils2.parseSsrcMedia(line)).filter((parts) => parts.attribute === "cname");
+      const ssrcs = SDPUtils2.matchPrefix(mediaSection, "a=ssrc:").map((line2) => SDPUtils2.parseSsrcMedia(line2)).filter((parts) => parts.attribute === "cname");
       const primarySsrc = ssrcs.length > 0 && ssrcs[0].ssrc;
       let secondarySsrc;
-      const flows = SDPUtils2.matchPrefix(mediaSection, "a=ssrc-group:FID").map((line) => {
-        const parts = line.substring(17).split(" ");
+      const flows = SDPUtils2.matchPrefix(mediaSection, "a=ssrc-group:FID").map((line2) => {
+        const parts = line2.substring(17).split(" ");
         return parts.map((part2) => parseInt(part2, 10));
       });
       if (flows.length > 0 && flows[0].length > 1 && flows[0][0] === primarySsrc) {
@@ -604,7 +605,7 @@ var require_sdp = __commonJS({
     };
     SDPUtils2.parseRtcpParameters = function(mediaSection) {
       const rtcpParameters = {};
-      const remoteSsrc = SDPUtils2.matchPrefix(mediaSection, "a=ssrc:").map((line) => SDPUtils2.parseSsrcMedia(line)).filter((obj) => obj.attribute === "cname")[0];
+      const remoteSsrc = SDPUtils2.matchPrefix(mediaSection, "a=ssrc:").map((line2) => SDPUtils2.parseSsrcMedia(line2)).filter((obj) => obj.attribute === "cname")[0];
       if (remoteSsrc) {
         rtcpParameters.cname = remoteSsrc.value;
         rtcpParameters.ssrc = remoteSsrc.ssrc;
@@ -636,7 +637,7 @@ var require_sdp = __commonJS({
         parts = spec[0].substring(7).split(" ");
         return { stream: parts[0], track: parts[1] };
       }
-      const planB = SDPUtils2.matchPrefix(mediaSection, "a=ssrc:").map((line) => SDPUtils2.parseSsrcMedia(line)).filter((msidParts) => msidParts.attribute === "msid");
+      const planB = SDPUtils2.matchPrefix(mediaSection, "a=ssrc:").map((line2) => SDPUtils2.parseSsrcMedia(line2)).filter((msidParts) => msidParts.attribute === "msid");
       if (planB.length > 0) {
         parts = planB[0].value.split(" ");
         return { stream: parts[0], track: parts[1] };
@@ -740,8 +741,8 @@ var require_sdp = __commonJS({
       };
     };
     SDPUtils2.parseOLine = function(mediaSection) {
-      const line = SDPUtils2.matchPrefix(mediaSection, "o=")[0];
-      const parts = line.substring(2).split(" ");
+      const line2 = SDPUtils2.matchPrefix(mediaSection, "o=")[0];
+      const parts = line2.substring(2).split(" ");
       return {
         username: parts[0],
         sessionId: parts[1],
@@ -785,9 +786,9 @@ function nameFeatures(features) {
     const n = list2.length;
     list2.forEach((f, i) => {
       const [noun, g] = KINDS[f.kind] ?? NOUNS[f.type];
-      const left = g === "f" ? "levá" : "levý", right = g === "f" ? "pravá" : "pravý";
+      const left2 = g === "f" ? "levá" : "levý", right = g === "f" ? "pravá" : "pravý";
       let adj = "";
-      if (n > 1) adj = i === 0 ? left : i === n - 1 ? right : n === 3 ? "prostřední" : `${i + 1}. zleva`;
+      if (n > 1) adj = i === 0 ? left2 : i === n - 1 ? right : n === 3 ? "prostřední" : `${i + 1}. zleva`;
       f.name = `${adj} ${noun}`.trim() + (["hill", "bush", "boulder", "fort"].includes(f.type) ? SIDE[f.side] : "");
     });
   }
@@ -1077,13 +1078,13 @@ function stairBox(f, s, out = 0) {
 }
 function wallsOf(f) {
   const out = [], gaps = (d) => f.stairs.filter((s) => s.dir === d).sort((p, q) => p.a - q.a);
-  const run = (d, from, to, line) => {
+  const run = (d, from, to, line2) => {
     let at2 = from;
     for (const g of gaps(d)) {
-      if (g.a > at2) out.push(line(at2, g.a));
+      if (g.a > at2) out.push(line2(at2, g.a));
       at2 = g.b;
     }
-    if (to > at2) out.push(line(at2, to));
+    if (to > at2) out.push(line2(at2, to));
   };
   run("s", f.x0, f.x1, (a, b) => [a, f.z1, b, f.z1]);
   run("n", f.x0, f.x1, (a, b) => [a, f.z0, b, f.z0]);
@@ -1172,11 +1173,11 @@ function makeWorld(seed2 = Date.now(), { size: size2 = 3, duel: duel2 = null, ev
   const start = Math.floor(g() * 4);
   for (let i = 0; i < (twin ? Math.min(1, kinds) : kinds); i++) {
     const way = duel2 ? [0, 1, 3, 3][(start + i) % 4] : (start + i) % 4, pts = [], n = 8, H = gb(...tall), s = mountain ? gb(2.5, 3.5) : gb(2.4, 3.6), pass = 2 + Math.floor(g() * 4), bend2 = gb(1.2, 2.8), ph = gb(0, 6);
-    const line = way < 2 ? { x: (way ? 1 : -1) * gb(11.5, 15.5), z: -30, dx: gb(-1.5, 1.5), dz: 58 } : way === 2 ? { x: g() < 0.5 ? -31 : 31, z: -gb(5, 8.5), dx: gb(28, 38), dz: gb(-4, 3) } : { x: g() < 0.5 ? -31 : 31, z: gb(4.5, 6.5), dx: gb(20, 26), dz: gb(-6, 0) };
-    if (way > 1 && line.x > 0) line.dx *= -1;
+    const line2 = way < 2 ? { x: (way ? 1 : -1) * gb(11.5, 15.5), z: -30, dx: gb(-1.5, 1.5), dz: 58 } : way === 2 ? { x: g() < 0.5 ? -31 : 31, z: -gb(5, 8.5), dx: gb(28, 38), dz: gb(-4, 3) } : { x: g() < 0.5 ? -31 : 31, z: gb(4.5, 6.5), dx: gb(20, 26), dz: gb(-6, 0) };
+    if (way > 1 && line2.x > 0) line2.dx *= -1;
     for (let k = 0; k <= n; k++) {
       const t = k / n, wob = Math.sin(t * 7 + ph) * bend2 + gb(-0.6, 0.6);
-      let x = line.x + line.dx * t + (way < 2 ? wob : 0), z = line.z + line.dz * t + (way < 2 ? 0 : wob);
+      let x = line2.x + line2.dx * t + (way < 2 ? wob : 0), z = line2.z + line2.dz * t + (way < 2 ? 0 : wob);
       if (z > 8.5 && Math.abs(x) < 13) x = Math.sign(x || 1) * 13;
       const saddle = k === pass || k === pass + 3 ? 0.32 : 1;
       pts.push({ x, z, h: H * saddle * gb(0.72, 1.05) * (way > 1 && k === n ? 0.15 : 1) });
@@ -1537,11 +1538,11 @@ var numbers = (f) => {
   return [...r, ...f.order.filter((id) => !r.includes(id))];
 };
 function without(f, gone, rnd) {
-  const left = f.order.filter((id) => !gone.includes(id));
-  if (left.length < 2) return null;
-  if (left.length === f.order.length) return f;
-  const slots = freeze(f), here = left.filter((id) => id !== f.chief), lead = left.includes(f.order[0]) ? f.order[0] : foremost({ ...f, slots }, here.length ? here : left, rnd);
-  return { ...f, slots, order: [lead, ...left.filter((id) => id !== lead)], rank: numbers(f).filter((id) => left.includes(id)), chief: left.includes(f.chief) ? f.chief : void 0 };
+  const left2 = f.order.filter((id) => !gone.includes(id));
+  if (left2.length < 2) return null;
+  if (left2.length === f.order.length) return f;
+  const slots = freeze(f), here = left2.filter((id) => id !== f.chief), lead = left2.includes(f.order[0]) ? f.order[0] : foremost({ ...f, slots }, here.length ? here : left2, rnd);
+  return { ...f, slots, order: [lead, ...left2.filter((id) => id !== lead)], rank: numbers(f).filter((id) => left2.includes(id)), chief: left2.includes(f.chief) ? f.chief : void 0 };
 }
 function oval(list2, margin = 1.5) {
   if (!list2.length) return null;
@@ -2196,9 +2197,9 @@ function formTogether(sim2, u, s) {
   enter(sim2, home2);
   const old = sim2.formation;
   if (rest2.length) for (const id of membersOf(sim2, sim2.cur)) {
-    const o2 = sim2.byId[id], left = o2.queue.slice(o2.step);
-    if (o2.hp > 0 && !order.includes(id) && left.some((q) => q.type === "formation_follow")) {
-      const own = left.filter((q) => q.type !== "formation_follow");
+    const o2 = sim2.byId[id], left2 = o2.queue.slice(o2.step);
+    if (o2.hp > 0 && !order.includes(id) && left2.some((q) => q.type === "formation_follow")) {
+      const own = left2.filter((q) => q.type !== "formation_follow");
       resetUnit(o2, own.length ? own : [{ type: "hold_position" }]);
     }
   }
@@ -2257,7 +2258,7 @@ function release(sim2, u, inherit = true) {
   if (sim2.march) endMarch(sim2);
   const f = sim2.formation;
   if (!f?.order.includes(u.id)) return;
-  const left = f.order.filter((id) => id !== u.id && sim2.byId[id].hp > 0), now = without(f, f.order.filter((id) => !left.includes(id)), rng(sim2.world.seed + sim2.tick)), rest2 = now?.order ?? left, heir = sim2.byId[rest2[0]];
+  const left2 = f.order.filter((id) => id !== u.id && sim2.byId[id].hp > 0), now = without(f, f.order.filter((id) => !left2.includes(id)), rng(sim2.world.seed + sim2.tick)), rest2 = now?.order ?? left2, heir = sim2.byId[rest2[0]];
   if (f.order[0] === u.id && heir) {
     const had = u.queue.slice(u.step);
     for (const q of had) if (q.type === "signal") sim2.signals[q.key] = true;
@@ -2308,7 +2309,7 @@ function applyPlan(sim2, plan) {
 }
 function applyOne(sim2, plan) {
   sim2.orderAt = sim2.t;
-  const alive2 = membersOf(sim2, sim2.cur).filter((id) => sim2.byId[id].hp > 0);
+  const alive3 = membersOf(sim2, sim2.cur).filter((id) => sim2.byId[id].hp > 0);
   sim2.muster = null;
   if (sim2.march) {
     if (plan.formation || plan.march || sim2.formation && plan.units[sim2.formation.order[0]]) endMarch(sim2);
@@ -2316,7 +2317,7 @@ function applyOne(sim2, plan) {
   }
   let old = sim2.formation;
   const next = {};
-  for (const id of alive2) if (plan.units[id]) next[id] = plan.units[id].steps.map((s) => ({ ...s }));
+  for (const id of alive3) if (plan.units[id]) next[id] = plan.units[id].steps.map((s) => ({ ...s }));
   if (old && detaches(next[old.order[0]])) {
     const now = without(old, [old.order[0]], rng(sim2.world.seed + sim2.tick)), rest2 = now?.order ?? old.order.slice(1);
     old = sim2.formation = now;
@@ -2338,7 +2339,7 @@ function applyOne(sim2, plan) {
   if (head && quiet(head) && !alone2) {
     for (const id of old.order) if (!next[id] && followStep(sim2.byId[id])) next[id] = next[head].map((s) => ({ ...s }));
   }
-  const movers = alive2.filter((id) => quiet(id) && next[id].some((s) => s.peace && TRAVEL.includes(s.type)));
+  const movers = alive3.filter((id) => quiet(id) && next[id].some((s) => s.peace && TRAVEL.includes(s.type)));
   const way = (id) => signature(next[id].filter((s) => TRAVEL.includes(s.type)));
   const group2 = movers.filter((id) => way(id) === way(movers[0]));
   if (group2.length > 1) return startMarch(sim2, plan, next, group2);
@@ -2347,12 +2348,12 @@ function applyOne(sim2, plan) {
     const sameTeam = old && formation.order && old.order[0] === formation.order[0] && old.order.length === formation.order.length && formation.order.every((id) => old.order.includes(id));
     if (formation.derived && sameTeam) formation = { ...old };
     else {
-      const order = (formation.order ?? old?.order ?? []).filter((id) => alive2.includes(id));
+      const order = (formation.order ?? old?.order ?? []).filter((id) => alive3.includes(id));
       formation = order.length > 1 ? { ...formation.rank ? { rank: formation.rank, chief: formation.chief } : {}, shape: formation.shape ?? old?.shape ?? "column", order, spacing: spacingFrom(formation.spacing, old?.spacing), slots: formation.slots ?? (formation.shape && formation.shape !== "custom" ? void 0 : old?.slots) } : null;
     }
   }
   if (formation === "none") {
-    for (const id of alive2) if (!next[id] && followStep(sim2.byId[id])) next[id] = [{ type: "hold_position" }];
+    for (const id of alive3) if (!next[id] && followStep(sim2.byId[id])) next[id] = [{ type: "hold_position" }];
     for (const id in next) next[id] = next[id].filter((s) => s.type !== "formation_follow");
     sim2.formation = null;
   } else if (formation) {
@@ -2369,7 +2370,7 @@ function applyOne(sim2, plan) {
       next[id] = [...mine.slice(0, before < 0 ? mine.length : before).filter((s) => ["take_cover", "wait_until"].includes(s.type)), { type: "formation_follow", leader }];
     }
     next[leader] = lead2.length ? lead2 : [{ type: "hold_position" }];
-    for (const id of alive2) {
+    for (const id of alive3) {
       const f = followStep(sim2.byId[id]);
       if (!formation.order.includes(id) && !next[id] && f) next[id] = f.tail && f.leader === leader ? [{ ...f }] : [{ type: "hold_position" }];
     }
@@ -2377,7 +2378,7 @@ function applyOne(sim2, plan) {
     sim2.formation = formation;
     if (!same2) startTrail(sim2, sim2.byId[leader], next[leader]);
   } else {
-    for (const id of alive2) {
+    for (const id of alive3) {
       const f = followStep(sim2.byId[id]);
       if (!f || sim2.byId[f.leader].hp <= 0) continue;
       const mine = next[id], theirs = next[f.leader];
@@ -2399,7 +2400,7 @@ function applyOne(sim2, plan) {
   const lead = sim2.formation?.order[0] ?? (old && plan.formation !== "none" ? old.order[0] : null);
   if (plan.tail && lead) {
     for (const id of plan.tail.ids)
-      if (alive2.includes(id) && !sim2.formation?.order.includes(id)) next[id] = [{ type: "formation_follow", leader: lead, tail: Math.max(2, Math.min(10, plan.tail.gap || 3)) }];
+      if (alive3.includes(id) && !sim2.formation?.order.includes(id)) next[id] = [{ type: "formation_follow", leader: lead, tail: Math.max(2, Math.min(10, plan.tail.gap || 3)) }];
   }
   for (const id in next) resetUnit(sim2.byId[id], next[id], plan.units[id]?.reactions ?? []);
   if (sim2.formation) {
@@ -2424,16 +2425,16 @@ function startTrail(sim2, lead, steps) {
   lead.lateT = 0;
 }
 function trailPoint(lead, back) {
-  let prev = lead, left = back;
+  let prev = lead, left2 = back;
   const trail = lead.trail ?? [];
   for (let i = trail.length - 1; i >= 0; i--) {
     const p = trail[i], d = dist(prev, p);
-    if (d >= left && d > 0) return { x: prev.x + (p.x - prev.x) * left / d, z: prev.z + (p.z - prev.z) * left / d };
-    left -= d;
+    if (d >= left2 && d > 0) return { x: prev.x + (p.x - prev.x) * left2 / d, z: prev.z + (p.z - prev.z) * left2 / d };
+    left2 -= d;
     prev = p;
   }
   const h = lead.heading ?? lead.face;
-  return { x: prev.x - Math.sin(h) * left, z: prev.z - Math.cos(h) * left };
+  return { x: prev.x - Math.sin(h) * left2, z: prev.z - Math.cos(h) * left2 };
 }
 function rankOf(sim2, u, leaderId) {
   const order = sim2.formation?.order ?? ALLIES;
@@ -2506,8 +2507,8 @@ function muster(sim2, lead, mates) {
   const p = destination(sim2, lead, lead.queue.slice(lead.step));
   const h = p && Math.hypot(p.x - cx, p.z - cz) > 1 ? Math.atan2(p.x - cx, p.z - cz) : lead.face;
   const spots = layout(f, [lead.id, ...mates.map((o2) => o2.id)]), mean2 = (k) => gap * spots.reduce((a, p2) => a + p2[k], 0) / spots.length;
-  const ahead = mean2("back"), left = -mean2("side");
-  sim2.muster = { ...nearestFree(sim2.grid, cx + Math.sin(h) * ahead + Math.cos(h) * left, cz + Math.cos(h) * ahead - Math.sin(h) * left), face: h };
+  const ahead = mean2("back"), left2 = -mean2("side");
+  sim2.muster = { ...nearestFree(sim2.grid, cx + Math.sin(h) * ahead + Math.cos(h) * left2, cz + Math.cos(h) * ahead - Math.sin(h) * left2), face: h };
 }
 function formingUp(sim2, u) {
   if (!sim2.formUp || sim2.formation?.order[0] !== u.id || sim2.away === u.id) return false;
@@ -2538,8 +2539,8 @@ function findFeature(sim2, u, step2, type) {
   let list2 = sim2.world.features.filter((f) => f.type === type && (!step2.side || !["south", "north"].includes(step2.side) || f.side === step2.side));
   const own = list2.filter((f) => f.side === mine);
   if (own.length && !step2.side) list2 = own;
-  const line = type === "boulder" ? list2.filter((f) => Math.abs(f.z) > 5 && Math.abs(f.z) < 11) : [];
-  if (line.length) list2 = line;
+  const line2 = type === "boulder" ? list2.filter((f) => Math.abs(f.z) > 5 && Math.abs(f.z) < 11) : [];
+  if (line2.length) list2 = line2;
   if (step2.pick && sim2.world.features.some((f) => f.id === step2.pick)) return sim2.world.features.find((f) => f.id === step2.pick);
   const crowd = (f) => alive(sim2, u.team).filter((o2) => o2 !== u && o2.queue[o2.step]?.pick === f.id).length;
   const best = list2.sort((a, b) => dist(a, u) + (crowd(a) > 1 ? 40 : 0) - dist(b, u) - (crowd(b) > 1 ? 40 : 0))[0];
@@ -2655,7 +2656,7 @@ var elbow = (sim2, a, b) => {
   return f && f.order.includes(a.id) && f.order.includes(b.id) ? Math.min(RADIUS * 1.6, f.spacing * 0.85) : RADIUS * 1.6;
 };
 function separate(sim2) {
-  const list2 = alive(sim2), walks = (u) => u.path.length > 0 && u.movedT === sim2.t, puppet = (u) => sim2.net && u.team === "enemy";
+  const list2 = alive(sim2), walks = (u) => u.path.length > 0 && u.movedT === sim2.t, puppet = (u) => sim2.net && !sim2.net.stand && u.team === "enemy";
   for (let pass = 0; pass < 6; pass++) {
     let hit = false;
     for (let i = 0; i < list2.length; i++) for (let j = i + 1; j < list2.length; j++) {
@@ -2734,7 +2735,7 @@ function remoteShot(sim2, src, tgt, blind) {
   if (sim2.projectiles.length) sim2.projectiles.at(-1).echo = true;
 }
 function hurt(sim2, src, tgt, dmg) {
-  if (sim2.net && tgt.team === "enemy") {
+  if (sim2.net && !sim2.net.stand && tgt.team === "enemy") {
     sim2.net.last[tgt.id] = src.id;
     sim2.net.out.push(["h", mate(sim2, src), mate(sim2, tgt), src.hidden ? 1 : 0]);
     return;
@@ -2796,7 +2797,7 @@ function fire(sim2, u, tgt, at2 = null) {
   const end = block ?? (over ? { x: tgt.x + (tgt.x - u.x) * far, z: tgt.z + (tgt.z - u.z) * far } : tgt);
   sim2.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, over, at: at2, block: block ? block.feature?.id ?? "ground" : null });
   sim2.shotAt[u.id] = sim2.t;
-  if (sim2.net && u.team === "ally") sim2.net.out.push(tgt.id && !at2 ? ["s", mate(sim2, u), mate(sim2, tgt)] : ["s", mate(sim2, u), -1, -tgt.x, -tgt.z]);
+  if (sim2.net && !sim2.net.stand && u.team === "ally") sim2.net.out.push(tgt.id && !at2 ? ["s", mate(sim2, u), mate(sim2, tgt)] : ["s", mate(sim2, u), -1, -tgt.x, -tgt.z]);
   if (u.team === "enemy") sim2.lastEnemyShot = sim2.t;
   if (u.weapon === "teppo") sim2.fx.push({ type: "smoke", x: u.x, z: u.z, t: sim2.t });
   if (u.team === "enemy") sim2.seen[u.id] = { x: u.x, z: u.z, t: sim2.t, armed: true };
@@ -4229,7 +4230,7 @@ function step(sim2, dt = 0.05) {
       enter(sim2, u.squad);
       runStep(sim2, u, dt);
       snipe(sim2, u);
-    } else if (!sim2.net) enemyAI(sim2, u, dt);
+    } else if (!sim2.net || sim2.net.stand) enemyAI(sim2, u, dt);
     else if (u.to) follow(u, dt);
   }
   for (const u of alive(sim2, "ally")) if (u.followed > sim2.t - 1 && !(u.squad === void 0) && formationLeader(sim2, u) !== u) leaveTrail(u, dt);
@@ -4265,7 +4266,7 @@ function step(sim2, dt = 0.05) {
 }
 function unstick(sim2) {
   for (const u of alive(sim2)) {
-    if (u.stun > sim2.t || sim2.net && u.team === "enemy") {
+    if (u.stun > sim2.t || sim2.net && !sim2.net.stand && u.team === "enemy") {
       u.pin = null;
       continue;
     }
@@ -4381,7 +4382,7 @@ var afterWalk = (o2, id) => {
 function stepOut(sim2, u) {
   const f = sim2.formation;
   if (f?.order[0] !== u.id) return false;
-  const left = u.queue.slice(u.step + 1), cut = left.findIndex((q) => q.rejoin), own = cut < 0 ? left : left.slice(0, cut), rest2 = cut < 0 ? [] : left.slice(cut + 1);
+  const left2 = u.queue.slice(u.step + 1), cut = left2.findIndex((q) => q.rejoin), own = cut < 0 ? left2 : left2.slice(0, cut), rest2 = cut < 0 ? [] : left2.slice(cut + 1);
   const men = followersOf(sim2, u).map((o2) => o2.id).filter((id) => f.order.includes(id) && !afterWalk(sim2.byId[id], u.id).some(personal));
   if (!men.length || rest2.some(personal)) return false;
   const slots = freeze(f), next = nextFront(sim2, f, slots, men), walk = { type: "formation_follow", leader: next }, shared = afterWalk(sim2.byId[next], u.id), key = ++sim2.seq, alone2 = (l, exc) => l.map(({ own: _, ...q }) => ({ ...q, exc }));
@@ -4923,14 +4924,6 @@ function readReview(json, quiz2) {
   }) };
 }
 var localReview = (quiz2) => ({ overall: "", grades: quiz2.map((q) => ({ score: q.score, weight: q.weight, comment: q.comment })) });
-function localLogic(sim2) {
-  const part2 = (team2) => {
-    const l = sim2.units.filter((u) => u.team === team2);
-    return l.filter((u) => u.hp > 0).length / l.length;
-  };
-  const score = Math.round(sim2.over === "win" ? 55 + 45 * part2("ally") : 40 * (1 - part2("enemy")));
-  return { score, comment: "Bez AI se počítá jen z výsledku a ztrát." };
-}
 function total(review2) {
   const w = review2.grades.reduce((s, g) => s + g.weight, 0);
   return w ? Math.round(review2.grades.reduce((s, g) => s + g.score * g.weight, 0) / w) : null;
@@ -5011,15 +5004,15 @@ function readForms(t, sim2, living2, squadOf2, spear, refs = []) {
     return living2.filter((id) => set.has(id));
   };
   const tidyPiece = (p) => p.split(/\s+/).filter(Boolean).every((x) => FILL.test(x) || living2.some((id) => stemOf(id).test(x)) || /^(ja|me|mnou)$/.test(x) || ROLES.some(([re]) => re.test(x)));
-  for (const line of t.split(/[.;!?]/)) {
-    const hits = SHAPE_WORDS.flatMap(([shape, re]) => [...line.matchAll(re)].map((m) => ({ shape, i: m.index, end: m.index + m[0].length }))).sort((a, b) => a.i - b.i).filter((h, k, l) => !k || h.i >= l[k - 1].end);
+  for (const line2 of t.split(/[.;!?]/)) {
+    const hits = SHAPE_WORDS.flatMap(([shape, re]) => [...line2.matchAll(re)].map((m) => ({ shape, i: m.index, end: m.index + m[0].length }))).sort((a, b) => a.i - b.i).filter((h, k, l) => !k || h.i >= l[k - 1].end);
     let from = 0;
     hits.forEach((h, k) => {
-      if (refs.some((x) => x.shape === h.shape) && !MAKE.test(line) && !/\b(do|v|ve) $/.test(line.slice(0, h.i)) && !/^(do|v|ve) /.test(line.slice(h.i, h.end))) {
+      if (refs.some((x) => x.shape === h.shape) && !MAKE.test(line2) && !/\b(do|v|ve) $/.test(line2.slice(0, h.i)) && !/^(do|v|ve) /.test(line2.slice(h.i, h.end))) {
         from = h.end;
         return;
       }
-      const cut = (s) => s.split(/,|:|\ba\b|\bpak\b|\bpotom\b/), front = cut(line.slice(from, h.i)), back = cut(line.slice(h.end, hits[k + 1]?.i ?? line.length));
+      const cut = (s) => s.split(/,|:|\ba\b|\bpak\b|\bpotom\b/), front = cut(line2.slice(from, h.i)), back = cut(line2.slice(h.end, hits[k + 1]?.i ?? line2.length));
       let near = [front.pop()];
       while (front.length && tidyPiece(front.at(-1))) near.unshift(front.pop());
       const early = [];
@@ -5046,15 +5039,15 @@ function readForms(t, sim2, living2, squadOf2, spear, refs = []) {
         rear.push(p);
       }
       const before = people(near.join(" , ")), after = people(rear.join(" , ")), ids = before.length > 1 && !(before.length < living2.length && /\bz[e]?\b/.test(rear[0] ?? "") && after.length) ? before : [.../* @__PURE__ */ new Set([...before, ...after])];
-      const text = `${near.join(", ")} ${line.slice(h.i, h.end)}, ${[...early, ...rear].join(", ")}`, all = ids.length > 1 ? ids : living2, f = parseFormation(text, all, all.includes(spear) ? spear : null);
+      const text = `${near.join(", ")} ${line2.slice(h.i, h.end)}, ${[...early, ...rear].join(", ")}`, all = ids.length > 1 ? ids : living2, f = parseFormation(text, all, all.includes(spear) ? spear : null);
       ids.forEach((id) => named.add(id));
-      const ahead = /\b(?:vpredu|dopredu|v cele|v prvni rade)\b([^.;]*)/.exec(line)?.[1] ?? "", rank2 = (id) => {
+      const ahead = /\b(?:vpredu|dopredu|v cele|v prvni rade)\b([^.;]*)/.exec(line2)?.[1] ?? "", rank2 = (id) => {
         const x = sim2.byId[id].weapon;
         return x === "tate" && /stit/.test(ahead) ? 0 : ["jari", "nagae", "naginata"].includes(x) && /kop/.test(ahead) ? 1 : WEAPONS[x].ranged ? 3 : 2;
       };
       if (f && !f.explicit && /stit|kop/.test(ahead)) f.order = [...f.order].sort((a, b) => rank2(a) - rank2(b));
-      out.push({ ranked: !!ahead, shape: h.shape === "arrow" && all.length < 5 ? "wedge" : h.shape, order: f?.order ?? all, who: ids.length > 1 ? ids : null, explicit: !!f?.explicit, spacing: spacingIn(line) });
-      from = early.some((p) => p.trim()) ? line.indexOf(early.at(-1), h.end) + early.at(-1).length : h.end;
+      out.push({ ranked: !!ahead, shape: h.shape === "arrow" && all.length < 5 ? "wedge" : h.shape, order: f?.order ?? all, who: ids.length > 1 ? ids : null, explicit: !!f?.explicit, spacing: spacingIn(line2) });
+      from = early.some((p) => p.trim()) ? line2.indexOf(early.at(-1), h.end) + early.at(-1).length : h.end;
     });
   }
   return out;
@@ -5187,10 +5180,10 @@ function parseOrder(text, sim2, only = null) {
     const ref = sim2.byId[subj[0]];
     const place = findPlace(c, sim2.world, ref);
     const rest2 = place ? place.words.filter((_, i) => !place.used.includes(i)).join(" ") : c;
-    let left = /zleva|vlevo|levym|leve kridlo|doleva|z leva/.test(rest2), right = /zprava|vpravo|pravym|prave kridlo|doprava|z prava/.test(rest2);
-    const flanking = /obejd|obchva|obejit|kridl|zleva|zprava|z leva|z prava/.test(c) || (left || right) && /jdi|jdete|bez|pujd|utoc/.test(rest2);
-    if (flanking && !left && !right && place) {
-      left = !!place.q.left;
+    let left2 = /zleva|vlevo|levym|leve kridlo|doleva|z leva/.test(rest2), right = /zprava|vpravo|pravym|prave kridlo|doprava|z prava/.test(rest2);
+    const flanking = /obejd|obchva|obejit|kridl|zleva|zprava|z leva|z prava/.test(c) || (left2 || right) && /jdi|jdete|bez|pujd|utoc/.test(rest2);
+    if (flanking && !left2 && !right && place) {
+      left2 = !!place.q.left;
       right = !!place.q.right;
     }
     const side = place?.q.far ? "north" : place?.q.near ? "south" : void 0;
@@ -5723,17 +5716,17 @@ Oprav pouze tuto chybu a vrať celý platný JSON objekt: ${e.message.slice(0, 4
     };
     next();
   });
-  let left;
+  let left2;
   try {
     return await race(list2);
   } catch (e) {
     if (!Array.isArray(e)) throw e;
-    left = e;
+    left2 = e;
   }
-  if (left.length && stopped === epoch && Date.now() - begun < patience * 0.6) {
+  if (left2.length && stopped === epoch && Date.now() - begun < patience * 0.6) {
     await new Promise((r) => setTimeout(r, 1200));
     if (stopped === epoch) try {
-      return await race(left);
+      return await race(left2);
     } catch (e) {
       if (!Array.isArray(e)) throw e;
     }
@@ -5926,17 +5919,17 @@ function moveTo(sim2, d, ids, k) {
     d.msg = `${names} se ${come.length > 1 ? "přidají" : "přidá"} k formaci oddílu ${SQUADS[k]}${later ? ", až dodělají, co mají" : ""}.`;
     return;
   }
-  const full = formed(sim2, d).filter((q) => whole(formationOf(sim2, d, q), come)), left = come.filter((id) => !full.includes(squadOf(sim2, d, id)));
+  const full = formed(sim2, d).filter((q) => whole(formationOf(sim2, d, q), come)), left2 = come.filter((id) => !full.includes(squadOf(sim2, d, id)));
   for (const q of formed(sim2, d)) {
-    const out = left.filter((id) => formOf(sim2, d, id) && squadOf(sim2, d, id) === q);
+    const out = left2.filter((id) => formOf(sim2, d, id) && squadOf(sim2, d, id) === q);
     if (out.length) breakUp(sim2, d, q, out, k);
   }
-  for (const id of left) if (squadOf(sim2, d, id) !== k) {
+  for (const id of left2) if (squadOf(sim2, d, id) !== k) {
     if (listNow(sim2, d, id).some((s) => s.squad !== void 0)) fullList(sim2, d, id).push({ type: "break_up", key: ++sim2.seq, squad: k });
     else d.assign[id] = k;
   }
-  d.squad = left.length ? k : d.squad;
-  d.msg = left.length ? `${left.map((id) => NAMES[id]).join(", ")} → oddíl ${SQUADS[k]}. Rozkazy ${left.length > 1 ? "jim" : "mu"} zůstávají.` : "Formace má vždy svůj vlastní oddíl.";
+  d.squad = left2.length ? k : d.squad;
+  d.msg = left2.length ? `${left2.map((id) => NAMES[id]).join(", ")} → oddíl ${SQUADS[k]}. Rozkazy ${left2.length > 1 ? "jim" : "mu"} zůstávají.` : "Formace má vždy svůj vlastní oddíl.";
 }
 var stay = (steps) => ["take_cover", "hide_in_bush"].includes(steps.at(-1)?.type) ? [...steps, { type: "hold_position" }] : steps;
 function trip(list2, steps) {
@@ -6001,8 +5994,8 @@ var isHead = (f, id) => f.order[0] === id || f.chief === id;
 var charge = (s) => s.type === "engage" && (!s.target || s.target === "nearest");
 var muteText = (d, ids) => d.cmd ? "Jsi ve formaci: samotný Útok platí jen celé formaci. Chceš-li útočit sám, nejdřív se odděl." : `${ids.map((id) => NAMES[id]).join(", ")}: ve formaci samotný Útok nic neznamená. Dej ho celé formaci, nebo ${ids.length > 1 ? "je" : "ho"} nejdřív odděl.`;
 function standing(sim2, id, whole2 = false) {
-  const u = sim2.byId[id], left = u.queue.slice(u.step), cut = left.findIndex((s) => s.rejoin);
-  const mine = whole2 && cut >= 0 ? left.slice(cut + 1) : cut >= 0 ? left.slice(0, cut) : left;
+  const u = sim2.byId[id], left2 = u.queue.slice(u.step), cut = left2.findIndex((s) => s.rejoin);
+  const mine = whole2 && cut >= 0 ? left2.slice(cut + 1) : cut >= 0 ? left2.slice(0, cut) : left2;
   return mine.filter((s) => !["formation_follow", "away", "leave", "signal"].includes(s.type) && !s.reaction).map((s) => Object.fromEntries(Object.entries(s).filter(([k]) => !INNER.includes(k))));
 }
 function mark(sim2, d, id, only = false) {
@@ -6617,12 +6610,12 @@ function action(sim2, d, name) {
       const f2 = d.units[id]?.findLast((s) => s.type === "take_cover")?.feature ?? sim2.byId[id].hide?.id;
       if (f2) took[f2] = (took[f2] ?? 0) + 1;
     }
-    const left = [...ids], far = (id, q) => Math.hypot(sim2.byId[id].x - q.x, sim2.byId[id].z - q.z);
-    while (left.length) {
-      const room = Math.max(2, 1 + Math.min(...rocks.map((q2) => took[q2.id] ?? 0))), [id, q] = left.flatMap((id2) => rocks.filter((q2) => (took[q2.id] ?? 0) < room).map((q2) => [id2, q2])).sort((a, b) => far(...a) - far(...b))[0];
+    const left2 = [...ids], far = (id, q) => Math.hypot(sim2.byId[id].x - q.x, sim2.byId[id].z - q.z);
+    while (left2.length) {
+      const room = Math.max(2, 1 + Math.min(...rocks.map((q2) => took[q2.id] ?? 0))), [id, q] = left2.flatMap((id2) => rocks.filter((q2) => (took[q2.id] ?? 0) < room).map((q2) => [id2, q2])).sort((a, b) => far(...a) - far(...b))[0];
       plan[id] = q;
       took[q.id] = (took[q.id] ?? 0) + 1;
-      left.splice(left.indexOf(id), 1);
+      left2.splice(left2.indexOf(id), 1);
     }
     give(sim2, d, (id) => [{ type: "take_cover", feature: plan[id].id }], "schovat za úkryty u nás", true);
   } else if (name === "reset") Object.assign(d, { units: {}, per: {}, assign: {}, reactions: {}, soft: [], raw: {}, follow: null, marks: [], spot: null, sel: d.cmd ? [d.cmd] : [], used: false, squad: 0, msg: "Vše smazáno, platí dosavadní rozkazy." });
@@ -8381,9 +8374,9 @@ function createStage({ scene, pose }) {
     bow(id) {
       if (actors[id]) actors[id].act = { kind: "ukloni", t };
     },
-    showClues(left) {
+    showClues(left2) {
       clues.forEach((c, i) => {
-        c.visible = left.includes(i);
+        c.visible = left2.includes(i);
       });
     },
     inspect(i) {
@@ -8861,13 +8854,13 @@ function createView(canvas, labelLayer) {
         }
       }
       if (pts2.length < 2) continue;
-      const line = [];
+      const line2 = [];
       for (let i = 1; i < pts2.length; i++) for (let k = 0; k <= 1; k += 0.1) {
         const x = pts2[i - 1].x + (pts2[i].x - pts2[i - 1].x) * k, z = pts2[i - 1].z + (pts2[i].z - pts2[i - 1].z) * k;
-        line.push(new THREE6.Vector3(x, h(x, z) + 0.15, z));
+        line2.push(new THREE6.Vector3(x, h(x, z) + 0.15, z));
       }
-      overlay.add(new THREE6.Line(new THREE6.BufferGeometry().setFromPoints(line), new THREE6.LineBasicMaterial({ color: PATH_COLORS[id] })));
-      const a = line.at(-2), b = line.at(-1);
+      overlay.add(new THREE6.Line(new THREE6.BufferGeometry().setFromPoints(line2), new THREE6.LineBasicMaterial({ color: PATH_COLORS[id] })));
+      const a = line2.at(-2), b = line2.at(-1);
       if (a.distanceTo(b) > 0.01) {
         const head = mesh3(new THREE6.ConeGeometry(0.25, 0.65, 6), new THREE6.MeshBasicMaterial({ color: PATH_COLORS[id] }));
         head.position.copy(b);
@@ -9412,8 +9405,8 @@ function openFormation(sim2, d, body, done) {
             const l = ((LONG[sim2.byId[s.order[j]].weapon] ?? 0) + 0.3) * v.u, sx = o2.x + 0.36 * v.u;
             return n + (Math.abs(sx - x) < w && y + h > o2.y - l && y - h < o2.y ? 1 : 0);
           }, 0);
-          const line = at2.reduce((n, o2, j) => n + (j !== i && g > 6 && toLine(o2, at2[i], { x, y }) < R ? 1 : 0), 0);
-          const cost = Math.hypot(x - at2[i].x, y - at2[i].y) + spear * 14 + line * 18;
+          const line2 = at2.reduce((n, o2, j) => n + (j !== i && g > 6 && toLine(o2, at2[i], { x, y }) < R ? 1 : 0), 0);
+          const cost = Math.hypot(x - at2[i].x, y - at2[i].y) + spear * 14 + line2 * 18;
           if (!best || cost < best.cost) best = { x, y, w, h, cost };
         }
         if (!best) break;
@@ -9495,7 +9488,7 @@ function openFormation(sim2, d, body, done) {
       return { x: (e.clientX - r.left - r.width / 2) * k + W / 2, y: (e.clientY - r.top - r.height / 2) * k + H / 2 };
     };
     let hold = null;
-    const settle3 = (i, k) => {
+    const settle4 = (i, k) => {
       s.at[i] = { slot: k };
       s.pick = s.free = null;
       draw();
@@ -9504,7 +9497,7 @@ function openFormation(sim2, d, body, done) {
       const h = e.target.closest("[data-free]");
       if (!h) return;
       const k = +h.dataset.free;
-      if (s.pick) return settle3(s.order.indexOf(s.pick), k);
+      if (s.pick) return settle4(s.order.indexOf(s.pick), k);
       s.free = s.free === k ? null : k;
       draw();
     };
@@ -9526,7 +9519,7 @@ function openFormation(sim2, d, body, done) {
       const { id, moved } = hold, q = at2(e), p = spots();
       hold = null;
       if (!moved) {
-        if (s.free !== null) return settle3(s.order.indexOf(id), s.free);
+        if (s.free !== null) return settle4(s.order.indexOf(id), s.free);
         s.pick = s.pick === id ? null : id;
         return draw();
       }
@@ -9561,6 +9554,7 @@ __export(profile_exports, {
   brief: () => brief2,
   card: () => card,
   dayOf: () => dayOf,
+  deadDuels: () => deadDuels,
   exportData: () => exportData,
   goods: () => goods,
   hasBadge: () => hasBadge,
@@ -9572,6 +9566,7 @@ __export(profile_exports, {
   lastPick: () => lastPick,
   lockOf: () => lockOf,
   lookOf: () => lookOf,
+  openDuel: () => openDuel,
   packed: () => packed,
   points: () => points,
   priceOf: () => priceOf,
@@ -10587,8 +10582,8 @@ function knowledge(r, level2, s, used) {
     const four = l.slice(0, 4).sort((a, b) => (b[k[0]] - a[k[0]]) * (k[3] ?? 1)), id2 = "zbran:" + k[0] + four.map((w) => w.name).join();
     if (four[0][k[0]] !== four[1][k[0]] && !used.includes(id2)) return { type: "kviz", id: id2, q: `Která z těchto zbraní ve hře ${k[1]}?`, right: four[0].name, options: shuffle(r, four.map((w) => w.name)), why: four.map((w) => `${w.name} ${String(w[k[0]]).replace(".", ",")} ${k[2]}`).join(", ") + "." };
   }
-  const left = BANK.filter((q2) => !used.includes(q2[0])), again = left.filter((q2) => s.miss.includes(q2[0])), news = left.filter((q2) => !s.seen.includes(q2[0]));
-  const [id, q, right, wrong, why] = pick(r, again.length && r() < 0.45 ? again : news.length ? news : left);
+  const left2 = BANK.filter((q2) => !used.includes(q2[0])), again = left2.filter((q2) => s.miss.includes(q2[0])), news = left2.filter((q2) => !s.seen.includes(q2[0]));
+  const [id, q, right, wrong, why] = pick(r, again.length && r() < 0.45 ? again : news.length ? news : left2);
   return { type: "kviz", id, q, right, options: shuffle(r, [right, ...wrong]), why };
 }
 function makeRound(kind2, s, r = Math.random) {
@@ -10632,8 +10627,10 @@ function battles() {
   if (list2) return list2;
   return read(K.old, []).map((o2) => ({ d: o2.d, size: 3, win: null, memory: o2.score, logic: null, top: false }));
 }
-function saveBattle(b) {
-  const l = battles(), r = rank(l), honor = Math.max(0, r.points + honorFor(b, r.points));
+function saveBattle(b, again = false) {
+  const l = battles();
+  if (again) l.pop();
+  const r = rank(l), honor = Math.max(0, r.points + honorFor(b, r.points));
   l.push({ d: dayOf(), ...b, honor, gain: honor - r.points, best: Math.max(r.best, at(honor)) });
   write(K.battles, l.slice(-1e3));
   return l;
@@ -10681,6 +10678,17 @@ function todayLine() {
   }).filter(Boolean);
   return [`Dnes: ${l.length} ${l.length === 1 ? "bitva" : l.length < 5 ? "bitvy" : "bitev"}`, ...part2].join(" • ");
 }
+var OPEN = "busido.souboje";
+function openDuel(id, rec) {
+  const o2 = read(OPEN, {});
+  if (rec) o2[id] = { ...rec, beat: Date.now() };
+  else delete o2[id];
+  try {
+    Object.keys(o2).length ? localStorage.setItem(OPEN, JSON.stringify(o2)) : localStorage.removeItem(OPEN);
+  } catch {
+  }
+}
+var deadDuels = (age = 15e3) => Object.entries(read(OPEN, {})).filter(([, r]) => r && Date.now() - r.beat > age);
 var RANKS = [[0, "Ašigaru"], [100, "Samuraj"], [300, "Hatamoto"], [650, "Karó"], [1150, "Daimjó"], [1800, "Šógun"]];
 var GAIN = [24, 20, 17, 14.5, 12, 10];
 var PAIN = [0, 8, 14, 20, 27, 34];
@@ -10887,7 +10895,7 @@ function createMini({ root: root2, back, badges, today }) {
     ({ mista, zmena, hlaseni, poradi, lhar, kryt, kviz })[t.type](t);
     root2.querySelector(".page").scrollTop = 0;
   }
-  function watch(sec, body, then) {
+  function watch2(sec, body, then) {
     const mine = ++run;
     let done = false;
     frame(`${body}<div class="bar wait"><i style="animation-duration:${sec}s"></i></div><button class="seal" data-ready>Mám to v hlavě ▸</button>`);
@@ -10913,7 +10921,7 @@ function createMini({ root: root2, back, badges, today }) {
     };
   }
   function mista(t) {
-    watch(t.look, `<p class="ask">Zapamatuj si hlídku na dvoře.</p>${yard(t.size, group(t.size, t.men))}`, () => {
+    watch2(t.look, `<p class="ask">Zapamatuj si hlídku na dvoře.</p>${yard(t.size, group(t.size, t.men))}`, () => {
       const got = [], ask2 = () => {
         const a = t.ask[got.length];
         frame(`<p class="ask">${got.length + 1}. z ${t.ask.length}: ${a.by === "jméno" ? `Kde stál <b>${a.m.name}</b>?` : `Kde stál ten, kdo měl zbraň <b>${WEAPONS[a.m.arm].name}</b>? <svg viewBox="-17 -21 34 42">${ARM[a.m.arm]}</svg>`}</p>${yard(t.size, got.map((c) => mark2(t.size, c, "ym")).join(""))}`);
@@ -10928,7 +10936,7 @@ function createMini({ root: root2, back, badges, today }) {
     });
   }
   function zmena(t) {
-    watch(t.look, `<p class="ask">Dobře si hlídku prohlédni. Potom se něco změní.</p>${yard(t.size, group(t.size, t.men))}`, () => {
+    watch2(t.look, `<p class="ask">Dobře si hlídku prohlédni. Potom se něco změní.</p>${yard(t.size, group(t.size, t.men))}`, () => {
       const mine = ++run;
       frame('<p class="ask">Mrknul jsi…</p><div class="blink"></div>');
       setTimeout(() => {
@@ -10946,7 +10954,7 @@ function createMini({ root: root2, back, badges, today }) {
     return [h, () => all("[data-a]").forEach((b) => b.onclick = () => fn(+b.dataset.a))];
   };
   function hlaseni(t) {
-    watch(t.look, `<p class="ask">Zapamatuj si hlášení hlídek.</p>${t.facts.map((f) => `<p class="report">${esc(f.text)}</p>`).join("")}`, () => {
+    watch2(t.look, `<p class="ask">Zapamatuj si hlášení hlídek.</p>${t.facts.map((f) => `<p class="report">${esc(f.text)}</p>`).join("")}`, () => {
       const got = [], ask2 = () => {
         const a = t.asks[got.length], [html, bind] = choose(a.options, (i) => {
           got.push(a.options[i]);
@@ -13367,8 +13375,8 @@ function removeExtmapAllowMixed(window2, browserDetails) {
   const nativeSRD = window2.RTCPeerConnection.prototype.setRemoteDescription;
   window2.RTCPeerConnection.prototype.setRemoteDescription = function setRemoteDescription(desc) {
     if (desc && desc.sdp && desc.sdp.indexOf("\na=extmap-allow-mixed") !== -1) {
-      const sdp2 = desc.sdp.split("\n").filter((line) => {
-        return line.trim() !== "a=extmap-allow-mixed";
+      const sdp2 = desc.sdp.split("\n").filter((line2) => {
+        return line2.trim() !== "a=extmap-allow-mixed";
       }).join("\n");
       if (window2.RTCSessionDescription && desc instanceof window2.RTCSessionDescription) {
         arguments[0] = new window2.RTCSessionDescription({
@@ -15158,8 +15166,8 @@ function makeLink(conn, host, quit2) {
   conn.on("error", end);
   return link;
 }
-function openRoom({ code, say, guest, fail }) {
-  let peer = null, over = false, busy2 = false, ready2 = false, timer = 0;
+function openRoom({ code, say, guest, fail, again = () => false }) {
+  let peer = null, over = false, busy2 = null, ready2 = false, timer = 0;
   const stop = () => {
     over = true;
     clearInterval(timer);
@@ -15177,7 +15185,8 @@ function openRoom({ code, say, guest, fail }) {
   });
   peer.on("connection", (c) => c.on("open", () => {
     if (over) return c.close();
-    if (busy2) {
+    const back = again(c.metadata);
+    if (busy2 && !back) {
       try {
         c.send({ k: "full" });
       } catch {
@@ -15185,10 +15194,10 @@ function openRoom({ code, say, guest, fail }) {
       setTimeout(() => c.close(), 1500);
       return;
     }
-    busy2 = true;
+    busy2 = c;
     guest(makeLink(c, true, () => {
-      busy2 = false;
-    }));
+      if (busy2 === c) busy2 = null;
+    }), back);
   }));
   peer.on("error", (e) => {
     if (over || e.type === "peer-unavailable" || ready2) return;
@@ -15201,9 +15210,22 @@ function openRoom({ code, say, guest, fail }) {
     } catch {
     }
   }, 4e3);
-  return { stop };
+  const renew = () => {
+    if (!ready2 || over || peer.destroyed) return;
+    try {
+      if (!peer.disconnected) peer.disconnect();
+      setTimeout(() => {
+        if (!over && peer.disconnected && !peer.destroyed) try {
+          peer.reconnect();
+        } catch {
+        }
+      }, 150);
+    } catch {
+    }
+  };
+  return { stop, renew };
 }
-function meet({ mode: mode2, code, size: size2, say, ready: ready2, fail }) {
+function meet({ mode: mode2, code, size: size2, say, ready: ready2, fail, meta, wait = 15e3 }) {
   let peer = null, over = false, timer = 0, tries = 0;
   const stop = () => {
     over = true;
@@ -15283,12 +15305,12 @@ function meet({ mode: mode2, code, size: size2, say, ready: ready2, fail }) {
     const miss = () => mode2 === "random" ? host(id) : lose("Party s tímhle kódem jsem nenašel. Zkontroluj kód a jestli má kamarád hru otevřenou.");
     p.on("open", () => {
       if (over || p !== peer) return;
-      const c = p.connect(id, { reliable: true, serialization: "json" });
+      const c = p.connect(id, { reliable: true, serialization: "json", ...meta ? { metadata: meta } : {} });
       c.on("open", () => won(c, false));
       timer = setTimeout(() => {
         if (mode2 === "random") again();
         else lose(WHY.webrtc);
-      }, 15e3);
+      }, wait);
     });
     p.on("error", (e) => {
       if (over || p !== peer) return;
@@ -15306,7 +15328,7 @@ function meet({ mode: mode2, code, size: size2, say, ready: ready2, fail }) {
 var two = (v) => Math.round(v * 100) / 100;
 var num2 = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0;
 var team = (sim2, t) => sim2.units.filter((u) => u.team === t);
-var KINDS3 = ["hi", "start", "bye", "ready", "s", "tep", "again", "leave", "full", "msg", "pen", "offer", "yes", "no", "off"];
+var KINDS3 = ["hi", "start", "bye", "ready", "s", "tep", "again", "leave", "full", "msg", "pen", "offer", "yes", "no", "off", "sync", "snap", "end"];
 var short = (v) => typeof v === "string" ? v.length <= 240 : v === null || typeof v !== "object" || Object.keys(v).length <= 12 && Object.values(v).every((q) => typeof q === "string" && q.length < 40);
 function createGuard() {
   let tokens = 120, last2 = null, bad = 0;
@@ -15314,7 +15336,7 @@ function createGuard() {
     tokens = Math.min(120, tokens + (last2 === null ? 0 : (now - last2) / 1e3 * 40));
     last2 = now;
     if (--tokens < 0) return "cut";
-    const ok = m && typeof m === "object" && !Array.isArray(m) && KINDS3.includes(m.k) && Object.keys(m).length <= 8 && Object.entries(m).every(([k, v]) => ["u", "e", "w"].includes(k) || short(v)) && (m.u === void 0 || Array.isArray(m.u) && m.u.length <= 10 && m.u.every((q) => Array.isArray(q) && q.length <= 8)) && (m.e === void 0 || Array.isArray(m.e) && m.e.length <= 200 && m.e.every((q) => Array.isArray(q) && q.length <= 5)) && (m.w === void 0 || m.w === 0 || m.w === 1 || Array.isArray(m.w) && m.w.length <= 10) && (m.v === void 0 || typeof m.v === "string" && m.v.length < 12);
+    const ok = m && typeof m === "object" && !Array.isArray(m) && KINDS3.includes(m.k) && Object.keys(m).length <= 8 && Object.entries(m).every(([k, v]) => ["u", "e", "w", "m"].includes(k) || short(v)) && (m.m === void 0 || Array.isArray(m.m) && m.m.length <= 10 && m.m.every((q) => Array.isArray(q) && q.length <= 8)) && (m.u === void 0 || Array.isArray(m.u) && m.u.length <= 10 && m.u.every((q) => Array.isArray(q) && q.length <= 8)) && (m.e === void 0 || Array.isArray(m.e) && m.e.length <= 200 && m.e.every((q) => Array.isArray(q) && q.length <= 5)) && (m.w === void 0 || m.w === 0 || m.w === 1 || Array.isArray(m.w) && m.w.length <= 10) && (m.v === void 0 || typeof m.v === "string" && m.v.length < 12);
     if (ok) return "ok";
     return ++bad > 5 ? "cut" : "drop";
   };
@@ -15351,6 +15373,52 @@ function flow(sim2, all = false) {
   while (box3.length && (all || box3[0].t <= sim2.t + 0.03)) unpack2(sim2, box3.shift());
 }
 var tempo = (lead) => lead < 0.02 ? 1.12 : lead <= 0.5 ? 1 : Math.max(0, 1 - (lead - 0.5) / 0.4);
+var DROP = 1e4;
+var QUIET = 2e3;
+function stand(sim2) {
+  const N2 = sim2.net;
+  if (N2.stand) return;
+  flow(sim2, true);
+  N2.stand = true;
+  N2.out = [];
+  sim2.corps = [];
+  for (const u of team(sim2, "enemy")) Object.assign(u, { hp0: u.hp, go: u.to && Math.hypot(u.to.x - u.x, u.to.z - u.z) > 0.12 ? 0 : 1e9, via: null, lurk: false, path: [], goal: null, aim: 0 });
+}
+function settle3(sim2) {
+  const N2 = sim2.net;
+  N2.stand = false;
+  N2.out = [];
+  N2.box = [];
+  N2.owed = {};
+  N2.hits = {};
+  N2.t = sim2.t;
+  for (const u of team(sim2, "enemy")) Object.assign(u, { to: { x: u.x, z: u.z }, path: [], goal: null, hp0: 100 });
+}
+var rules = (me, he, host) => me.f !== he.f ? me.f < he.f : me.s !== he.s ? me.s > he.s : host;
+var line = (u, sgn) => [two(-u.x), two(-u.z), two(u.face + Math.PI), Math.round(u.hp), u.crouch ? 1 : 0, two(Math.min(9, sgn - u.atk)), two(u.aim), two(u.cooldown)];
+function snapshot2(sim2) {
+  flow(sim2, true);
+  const m = { k: "snap", t: two(sim2.t), u: team(sim2, "ally").map((u) => line(u, sim2.t)), m: team(sim2, "enemy").map((u) => line(u, sim2.t)) };
+  settle3(sim2);
+  return m;
+}
+function adopt(sim2, m) {
+  const ours = team(sim2, "ally"), foes = team(sim2, "enemy");
+  if (!Array.isArray(m.u) || !Array.isArray(m.m) || m.u.length !== foes.length || m.m.length !== ours.length) return false;
+  const lost2 = ours.reduce((a, u, i) => a + Math.max(0, u.hp - num2(m.m[i][3], 0, 200)), 0), can = foes.reduce((a, f) => a + WEAPONS[f.weapon].dmg * 1.6 * (2 + 13 / WEAPONS[f.weapon].cd), 0);
+  if (lost2 > can || Math.abs(num2(m.t, 0, 1e5) - sim2.t) > 14) return false;
+  sim2.t = num2(m.t, 0, 1e5);
+  sim2.projectiles = [];
+  const put = (u, q, own) => {
+    const x = num2(q[0], -20, 20), z = num2(q[1], -20, 20), p = own ? nearestFree(sim2.grid, x, z) : { x, z };
+    Object.assign(u, { x: p.x, z: p.z, face: num2(q[2], -99, 99), hp: Math.min(u.hp, num2(q[3], 0, 200)), crouch: !!q[4], atk: sim2.t - num2(q[5], 0, 9), aim: num2(q[6], 0, 2), cooldown: num2(q[7], 0, 30), path: [], goal: null });
+    if (own) Object.assign(u, { trail: [], tuck: null, pin: null, flee: null, nest: null, stun: 0 });
+  };
+  ours.forEach((u, i) => put(u, m.m[i], true));
+  foes.forEach((u, i) => put(u, m.u[i], false));
+  settle3(sim2);
+  return true;
+}
 function unpack2(sim2, m) {
   const foes = team(sim2, "enemy"), ours = team(sim2, "ally"), N2 = sim2.net, owed = N2.owed ??= {}, t = num2(m.t, 0, 1e5), gap = Math.max(0, t - (N2.t ?? t));
   N2.t = Math.max(N2.t ?? 0, t);
@@ -15413,14 +15481,14 @@ var TIMES = { 60: "rychlé", 90: "běžné", 180: "klidné" };
 var SIZES = [3, 5, 10];
 var IDLE = 6e4;
 var SILENT = 45e3;
-var cond = (m = {}) => ({ size: SIZES.includes(m.size) ? m.size : 3, even: m.even !== false, time: TIMES[m.time] ? +m.time : 90 });
+var cond = (m = {}) => ({ size: SIZES.includes(m.size) ? m.size : 3, even: m.even !== false, time: TIMES[m.time] ? +m.time : 90, rated: m.rated !== false });
 var tidyText = (t) => String(t ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
 function createParty({ version, me, busy: busy2, begin, changed, net = { openRoom, meet, newCode }, now = () => Date.now() }) {
   let P2 = null, note2 = "", seq = 0, lastSaid = 0, search = null;
-  const tell = (what = "") => changed(what), blank = (o2) => ({ code: "", host: false, link: null, other: null, chat: [], unread: 0, pen: null, penT: 0, cond: cond(), offer: null, agreed: null, game: null, quick: false, state: "opening", heard: now(), tries: 0, ...o2 });
+  const tell = (what = "") => changed(what), blank = (o2) => ({ code: "", host: false, link: null, other: null, chat: [], unread: 0, pen: null, penT: 0, cond: cond(), offer: null, agreed: null, game: null, quick: false, state: "opening", heard: now(), tries: 0, token: net.newCode() + net.newCode(), ...o2 });
   const send = (m) => P2?.link?.send(m), hello = () => {
     const m = me();
-    send({ k: "hi", v: version, n: String(m.name).slice(0, 18), p: Math.round(m.points) || 0, t: m.tag || void 0, l: m.look, w: busy2() ? 1 : 0 });
+    send({ k: "hi", v: version, n: String(m.name).slice(0, 18), p: Math.round(m.points) || 0, t: m.tag || void 0, l: m.look, w: busy2() ? 1 : 0, r: P2?.link?.host ? P2.token : void 0 });
   };
   const clear = () => Object.assign(P2, { pen: null, offer: null, agreed: null });
   function end(why = "") {
@@ -15452,12 +15520,27 @@ function createParty({ version, me, busy: busy2, begin, changed, net = { openRoo
     } else end(who2 ? `${who2} ${text}` : "Party skončila.");
   }
   function attach(link) {
-    const mine = P2, guard = createGuard();
-    mine.link = link;
+    const mine = P2;
     mine.state = "hello";
-    mine.heard = now();
     clear();
     mine.tries = 0;
+    bind(link);
+    hello();
+    tell();
+  }
+  function swap(link) {
+    const old = P2.link;
+    bind(link);
+    if (old && old !== link) {
+      old.on = old.gone = () => {
+      };
+      old.close();
+    }
+  }
+  function bind(link) {
+    const mine = P2, guard = createGuard();
+    mine.link = link;
+    mine.heard = now();
     link.on = (m) => {
       if (P2 !== mine || mine.link !== link) return;
       const g = guard(m);
@@ -15470,12 +15553,31 @@ function createParty({ version, me, busy: busy2, begin, changed, net = { openRoo
       read2(m);
     };
     link.gone = () => {
-      if (P2 !== mine || mine.link !== link) return;
-      if (mine.host || mine.quick) return parted("ztratil spojení.");
-      retry();
+      if (P2 !== mine || mine.link !== link || mine.game) return;
+      dropped();
     };
-    hello();
-    tell();
+  }
+  function dropped() {
+    if (P2.host || P2.quick) return parted("ztratil spojení.");
+    retry();
+  }
+  let mending = null;
+  function mend2(fresh3) {
+    const mine = P2, code = mine?.back ?? mine?.code;
+    if (!mine?.game) return;
+    if (mine.link?.host) {
+      if (fresh3) mine.room?.renew?.();
+      return;
+    }
+    if (mending || !code || !mine.token) return;
+    mending = net.meet({ mode: "join", code, meta: { r: mine.token }, wait: 4e3, say() {
+    }, fail: () => {
+      mending = null;
+    }, ready: (link) => {
+      mending = null;
+      if (P2 !== mine || !mine.game) return link.close();
+      swap(link);
+    } });
   }
   function retry() {
     const g = P2.game;
@@ -15511,10 +15613,15 @@ function createParty({ version, me, busy: busy2, begin, changed, net = { openRoo
     }, gone: () => {
     }, send: (m) => {
       if (P2 === mine && mine.game === ch) send(m);
+    }, mend: (fresh3) => {
+      if (P2 === mine && mine.game === ch) mend2(fresh3);
     }, close() {
       if (P2 !== mine || mine.game !== ch) return;
       mine.game = null;
+      mending?.stop();
+      mending = null;
       if (mine.quick) end();
+      else if (!mine.link?.open) dropped();
       else {
         hello();
         tell();
@@ -15526,9 +15633,20 @@ function createParty({ version, me, busy: busy2, begin, changed, net = { openRoo
     const c = P2.agreed;
     if (!c || !P2.link?.host) return;
     const seed2 = Math.floor(Math.random() * 1e9);
-    send({ k: "start", ...c, seed: seed2 });
+    if (P2.quick && !P2.room) {
+      P2.back = net.newCode();
+      P2.room = net.openRoom({ code: P2.back, say() {
+      }, fail() {
+      }, again: fits, guest: (l) => guest(l, true) });
+    }
+    send({ k: "start", ...c, seed: seed2, c: P2.back });
     go(c, seed2);
   }
+  const fits = (m) => !!P2 && typeof m?.r === "string" && m.r === P2.token;
+  const guest = (l, back) => {
+    if (P2?.game && back) swap(l);
+    else l.close();
+  };
   function go(c, seed2) {
     clear();
     P2.cond = c;
@@ -15557,6 +15675,7 @@ function createParty({ version, me, busy: busy2, begin, changed, net = { openRoo
         }
         return end(t);
       }
+      if (!P2.link.host && typeof m.r === "string") P2.token = m.r;
       const first = !o2;
       P2.other = { name: tidyText(m.n).slice(0, 18) || "Velitel", points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? "") ? m.t : "", look: m.l && typeof m.l === "object" ? m.l : null, busy: m.w === 1 };
       if (first) {
@@ -15599,6 +15718,7 @@ function createParty({ version, me, busy: busy2, begin, changed, net = { openRoo
       const c = cond(m);
       if (P2.game) return P2.game.on(m);
       if (P2.link.host || !Number.isSafeInteger(m.seed) || !P2.quick && (!P2.agreed || JSON.stringify(P2.agreed) !== JSON.stringify(c))) return;
+      P2.back = typeof m.c === "string" ? cleanCode(m.c) : void 0;
       return go(c, m.seed);
     }
     if (["pen", "offer", "yes", "no", "off"].includes(k)) {
@@ -15665,21 +15785,34 @@ function createParty({ version, me, busy: busy2, begin, changed, net = { openRoo
       const mine = P2;
       let tries = 0;
       const open = () => {
-        mine.room = net.openRoom({ code: mine.code, say: () => {
-          if (P2 !== mine) return;
-          if (mine.state === "opening") {
-            mine.state = "wait";
-            done?.(mine.code);
-            tell();
+        mine.room = net.openRoom({
+          code: mine.code,
+          say: () => {
+            if (P2 !== mine) return;
+            if (mine.state === "opening") {
+              mine.state = "wait";
+              done?.(mine.code);
+              tell();
+            }
+          },
+          again: fits,
+          guest: (l, back) => {
+            if (P2 !== mine) return l.close();
+            if (!mine.game) return attach(l);
+            if (back) return swap(l);
+            l.send({ k: "full" });
+            l.close();
+          },
+          // rozehranou bitvu cizí nenaruší
+          fail: (t) => {
+            if (P2 !== mine) return;
+            if (t === null && ++tries < 4) {
+              mine.code = net.newCode();
+              return open();
+            }
+            end(t ?? "Party se nepovedlo založit, zkus to znovu.");
           }
-        }, guest: (l) => P2 === mine ? attach(l) : l.close(), fail: (t) => {
-          if (P2 !== mine) return;
-          if (t === null && ++tries < 4) {
-            mine.code = net.newCode();
-            return open();
-          }
-          end(t ?? "Party se nepovedlo založit, zkus to znovu.");
-        } });
+        });
       };
       open();
       tell();
@@ -15703,7 +15836,7 @@ function createParty({ version, me, busy: busy2, begin, changed, net = { openRoo
       P2 = blank({ quick: true, state: "search", cond: cond(c) });
       const mine = P2;
       tell();
-      search = net.meet({ mode: "random", size: mine.cond.size, say() {
+      search = net.meet({ mode: "random", size: `${mine.cond.size}${mine.cond.rated ? "" : "-pratelsky"}`, say() {
       }, fail: (t) => P2 === mine && end(t), ready: (link) => {
         search = null;
         if (P2 !== mine) return link.close();
@@ -15782,8 +15915,8 @@ function createParty({ version, me, busy: busy2, begin, changed, net = { openRoo
       end(why);
     },
     tick() {
-      if (!P2?.link) return;
-      if (now() - P2.heard > SILENT) {
+      if (!P2?.link || P2.game && !P2.link.open) return;
+      if (now() - P2.heard > SILENT && !P2.game) {
         const l = P2.link;
         P2.link = null;
         l.close();
@@ -15823,7 +15956,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
     lastAt = now();
     await F().setDoc(at2("vizitky", uid), { ...body, at: F().serverTimestamp() });
   }
-  function watch(other) {
+  function watch2(other) {
     if (cards[other] || Object.keys(cards).length >= MAX) return;
     const c = cards[other] = { data: null, stop: () => {
     } };
@@ -15840,13 +15973,13 @@ function createSocial({ kit, card: card2, where, changed = () => {
     K2 = k;
     uid = k.uid;
     gone = false;
-    const mine = K2, alive2 = () => K2 === mine;
+    const mine = K2, alive3 = () => K2 === mine;
     st.on = true;
     st.error = "";
     tell();
     try {
       const own = await F().getDoc(at2("vizitky", uid));
-      if (!alive2()) return;
+      if (!alive3()) return;
       st.tag = own.exists() ? own.data().kod : "";
       for (let i = 0; !st.tag && i < 4; i++) {
         const t2 = newTag();
@@ -15857,11 +15990,11 @@ function createSocial({ kit, card: card2, where, changed = () => {
           if (i === 3) throw e;
         }
       }
-      if (!alive2()) return;
+      if (!alive3()) return;
       const sent = now();
       await publish(where(), true);
       const back = await F().getDoc(at2("vizitky", uid));
-      if (!alive2()) return;
+      if (!alive3()) return;
       const t = back.data()?.at?.toMillis?.();
       if (t) skew = t - sent;
       stops.push(F().onSnapshot(F().query(F().collection(K2.db, "pratele"), F().where("kdo", "array-contains", uid)), (s) => {
@@ -15874,7 +16007,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
           cards[o2].stop();
           delete cards[o2];
         }
-        Object.keys(pairs).forEach(watch);
+        Object.keys(pairs).forEach(watch2);
         tell("pratele");
       }, failed));
       stops.push(F().onSnapshot(F().query(F().collection(K2.db, "pozvanky"), F().where("komu", "==", uid)), (s) => {
@@ -15891,7 +16024,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
       }, beat2 / 4);
       tell();
     } catch (e) {
-      if (alive2()) {
+      if (alive3()) {
         stop();
         failed(e);
       }
@@ -16452,10 +16585,13 @@ function createCloud({ config, store, changed = () => {
 // src/peopleui.js
 var esc2 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var NAME = { 3: "Šarvátka 3 na 3", 5: "Střet 5 na 5", 10: "Velká bitva 10 na 10" };
-var describe2 = (c) => `${NAME[c.size]}, ${c.even ? "souměrná" : "různorodá"} mapa, ${TIMES[c.time]} tempo (${c.time} s na rozkaz)`;
+var describe2 = (c) => `${NAME[c.size]}, ${c.even ? "souměrná" : "různorodá"} mapa, ${TIMES[c.time]} tempo (${c.time} s na rozkaz), ${c.rated ? "hodnocená" : "přátelská"}`;
+var SHOUTS = { 3: 3, 5: 4, 10: 5 };
+var details = (c) => `<table class="terms">${[["Bitva", NAME[c.size]], ["Mapa", c.even ? "⚖️ Souměrná: obě strany mají stejný terén" : "🏞 Různorodá: každá strana má jiný terén a jiný počet úkrytů"], ["Čas na rozkaz", `${c.time} s v každé pauze (${TIMES[c.time]}), na první rozkaz 3 minuty`], ["Rozkazy týmu", `první a pak nejvýš ${SHOUTS[c.size]}× za bitvu`], ["Hodnocení", c.rated ? "🏆 S body cti a Logikou, kterou hodnotí AI" : "🤝 Přátelská: žádné body, žádné hodnocení"], ["Výpadek přes 10 s", c.rated ? "kdo ho způsobí nebo odejde, prohrává" : "bitva prostě skončí"]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>`;
 var STATE = { menu: "🟢 v menu", bitva: "⚔️ v bitvě", party: "👥 v party", pryc: "⚪ není ve hře" };
+var RATED = [[1, "🏆 S hodnocením a body cti"], ["", "🤝 Přátelská, bez hodnocení"]];
 function createPeople({ party: party2, social, cloud, store, open, show, redraw, view: view2, pick: pick2 }) {
-  let say = "", tab = "pratele", sure2 = "", chat = false, quick = { size: 3, even: true }, text = "", busy2 = false;
+  let say = "", tab = "pratele", sure2 = "", chat = false, quick = { size: 3, even: true, rated: true }, text = "", busy2 = false;
   const me = () => {
     const c = store.card();
     return { name: c.jmeno || "Velitel", points: c.body };
@@ -16483,10 +16619,10 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
   }
   function terms() {
     const p = party2.state, o2 = p.other, n = esc2(o2.name);
-    if (p.offer) return p.offer.mine ? `<p><b>Tvůj návrh:</b> ${describe2(p.offer.cond)}.</p><p class="small">Čekám, jestli ho ${n} přijme…</p><button class="shout" data-pp="recall">Vzít návrh zpět</button>` : `<p><b>${n} navrhuje:</b> ${describe2(p.offer.cond)}.</p><div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>`;
+    if (p.offer) return p.offer.mine ? `<p><b>Tvůj návrh:</b></p>${details(p.offer.cond)}<p class="small">Čekám, jestli ho ${n} přijme…</p><button class="shout" data-pp="recall">Vzít návrh zpět</button>` : `<p><b>${n} navrhuje:</b></p>${details(p.offer.cond)}<div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>`;
     if (p.agreed) return "<p>Domluveno, bitva začíná…</p>";
-    if (p.pen === "me") return `${chips("size", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], p.cond.size)}${chips("even", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], p.cond.even ? 1 : "")}${chips("time", Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), p.cond.time)}
-      <p class="small">${p.cond.even ? "Obě strany mají stejný terén." : "Každá strana má jiný terén a jiný počet úkrytů."} Čas platí na rozkaz v každé pauze.</p><button class="seal" data-pp="propose" ${o2.busy ? "disabled" : ""}>Navrhnout bitvu</button><button class="shout" data-pp="drop">Nechat výběr na druhém</button>`;
+    if (p.pen === "me") return `${chips("size", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], p.cond.size)}${chips("even", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], p.cond.even ? 1 : "")}${chips("time", Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), p.cond.time)}${chips("rated", RATED, p.cond.rated ? 1 : "")}
+      <p class="small">${p.cond.even ? "Obě strany mají stejný terén." : "Každá strana má jiný terén a jiný počet úkrytů."} Čas platí na rozkaz v každé pauze. ${p.cond.rated ? "Hodnocená bitva mění body cti a AI hodnotí Logiku." : "Přátelská bitva se nikam nezapočítá."}</p><button class="seal" data-pp="propose" ${o2.busy ? "disabled" : ""}>Navrhnout bitvu</button><button class="shout" data-pp="drop">Nechat výběr na druhém</button>`;
     const other = p.pen === "other" && !party2.canTake() ? `<p>${n} vybírá bitvu: ${describe2(p.cond)}…</p>` : "";
     return o2.busy ? `<p class="small">${n} je teď v bitvě. Až se vrátí do menu, můžete se domluvit.</p>` : other || `<button class="seal" data-pp="take">Vybrat bitvu</button><p class="small">Kdo začne první, ten vybírá podmínky. Druhý je přijme, nebo odmítne.</p>`;
   }
@@ -16500,7 +16636,7 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
     if (!p) return `${top}<button class="seal" data-pp="create">Založit party</button><p class="small">Dostaneš kód, který pošleš kamarádovi, nebo pozveš někoho z přátel.</p>${nameless()}
       <h3>Mám kód</h3><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-pp="join">Připojit se</button></div>
       <h3>Přátelé</h3>${signed() ? friendRows(social.friends().filter((f) => f.state !== "pryc").slice(0, 6)) || '<p class="small">Nikdo z přátel teď není ve hře.</p>' : ""}<button class="shout" data-go="friends">👥 Přátelé a žebříček</button>
-      <h3>Náhodný soupeř</h3>${chips("qsize", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], quick.size)}${chips("qeven", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], quick.even ? 1 : "")}<button class="shout" data-pp="random">Najít soupeře</button><p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
+      <h3>Náhodný soupeř</h3>${chips("qsize", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], quick.size)}${chips("qeven", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], quick.even ? 1 : "")}${chips("qrated", RATED, quick.rated ? 1 : "")}<button class="shout" data-pp="random">Najít soupeře</button><p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
       <p class="small">Hraje se přímo mezi oběma zařízeními, takže se dozvědí svoji IP adresu.</p>`;
     if (p.quick) return `${top}<p>${p.state === "search" ? `Hledám soupeře na ${p.cond.size} na ${p.cond.size}…` : "Soupeř nalezen, připravuji bojiště…"}</p><p class="small">Najdu jen toho, kdo hledá ve stejnou chvíli stejně velkou bitvu. Nech hru otevřenou.</p><button class="shout" data-pp="leave">Zrušit</button>`;
     const wait = { opening: "Zakládám party…", joining: "Připojuji se k party…", hello: "Spojuji se…", back: "Spojení vypadlo, zkouším to znovu…", wait: "" }[p.state];
@@ -16540,7 +16676,7 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
   document.body.append(news);
   function banner() {
     const p = party2.state, f = p?.offer && !p.offer.mine && open() !== "duel" ? p.offer : null, c = !f && signed() ? social.calls()[0] : null;
-    const html2 = open() === null ? "" : f ? `<p><b>${esc2(p.other.name)}</b> navrhuje: ${describe2(f.cond)}.</p><div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>` : c ? `<p><b>${esc2(c.name)}</b> tě zve do party.</p><div class="pair"><button class="seal" data-come="${c.uid}">Přidat se</button><button class="shout" data-nope="${c.uid}">Odmítnout</button></div>` : "";
+    const html2 = open() === null ? "" : f ? `<p><b>${esc2(p.other.name)}</b> navrhuje:</p>${details(f.cond)}<div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>` : c ? `<p><b>${esc2(c.name)}</b> tě zve do party.</p><div class="pair"><button class="seal" data-come="${c.uid}">Přidat se</button><button class="shout" data-nope="${c.uid}">Odmítnout</button></div>` : "";
     if (news.dataset.h !== html2) {
       news.dataset.h = html2;
       news.innerHTML = html2;
@@ -16628,9 +16764,9 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
     on2("[data-set]", (b) => {
       const i2 = b.dataset.set.indexOf(":"), k = b.dataset.set.slice(0, i2), v = b.dataset.set.slice(i2 + 1);
       if (k[0] === "q") {
-        quick = k === "qsize" ? { ...quick, size: +v } : { ...quick, even: !!v };
+        quick = k === "qsize" ? { ...quick, size: +v } : k === "qrated" ? { ...quick, rated: !!v } : { ...quick, even: !!v };
         refresh();
-      } else party2.set({ [k]: k === "even" ? !!v : +v });
+      } else party2.set({ [k]: ["even", "rated"].includes(k) ? !!v : +v });
     });
     on2("[data-ftab]", (b) => {
       tab = b.dataset.ftab;
@@ -16750,12 +16886,12 @@ function createAccount({ cloud, redraw }) {
   const field = (id, name, type, auto, more = "") => `<label>${name}<input id="${id}" type="${type}" autocomplete="${auto}" ${more}></label>`;
   const code = '<label>Kód z aplikace<input id="aCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>';
   const btn = (act, text, cls = "shout") => `<button class="${cls}" data-acc="${act}" ${busy2 ? "disabled" : ""}>${text}</button>`;
-  const line = (t) => t ? `<p class="small">${esc3(t)}</p>` : "";
+  const line2 = (t) => t ? `<p class="small">${esc3(t)}</p>` : "";
   function html() {
     const s = cloud.state;
     if (!s.on) return '<p class="small">Účty se připravují. Zatím se postup ukládá jen v tomhle prohlížeči.</p>';
     const top = `${say ? `<p class="hint">${esc3(say)}</p>` : ""}${s.note ? `<p class="hint">${esc3(s.note)}</p>` : ""}`;
-    if (!s.ready) return top + (s.sync ? line(s.sync) + btn("open", "Zkusit znovu") : '<p class="small">Připojuji se k účtu…</p>');
+    if (!s.ready) return top + (s.sync ? line2(s.sync) + btn("open", "Zkusit znovu") : '<p class="small">Připojuji se k účtu…</p>');
     if (s.second) return `${top}<p>Účet má dvoufázové ověření. Opiš šestimístný kód z aplikace.</p>${code}${btn("second", "Potvrdit", "seal")}${btn("secondNo", "Zpět")}`;
     if (!s.user) {
       if (s.askMail) return `${top}<p>Přihlašuješ se odkazem z e-mailu. Napiš e-mail, na který přišel.</p>${field("aMail", "E-mail", "email", "email")}${btn("finish", "Přihlásit", "seal")}`;
@@ -16901,7 +17037,7 @@ var MODES = {
 };
 var SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 };
 var campOf = (theme) => SCENES[theme] ?? 3;
-function createMenu({ root: root2, view: view2, start, startStory, showSettings: showSettings2, scene, startDuel: startDuel2, full, version }) {
+function createMenu({ root: root2, view: view2, start, startStory, showSettings: showSettings2, scene, startDuel: startDuel2, full, version, closing }) {
   let screen = null, pick2 = lastPick(), tab = "helmet", sure2 = false, note2 = "", buying = "";
   const earned = () => Object.entries(BADGES).filter(([k]) => hasBadge(k)).map(([, b]) => `${b[0]} ${b[1]}`);
   const games = createMini({ root: root2, back: () => api.show("mini"), badges: earned, today: () => dayOf() });
@@ -16955,7 +17091,13 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
   const people = createPeople({ party: party2, social, cloud, store: profile_exports, view: view2, open: () => screen, pick: () => pick2, show: (s) => api.show(s), redraw: go });
   setInterval(() => party2.tick(), 500);
   setInterval(() => people.refresh(), 5e3);
-  addEventListener("pagehide", () => party2.leave());
+  addEventListener("pagehide", () => {
+    closing?.();
+    party2.leave();
+  });
+  addEventListener("pageshow", (e) => {
+    if (e.persisted) location.reload();
+  });
   const api = {
     cloud,
     party: party2,
@@ -17049,7 +17191,7 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
     },
     stats() {
       const l = battles(), r = rank(l), recent = recentBattles(l);
-      const line = (v) => {
+      const line2 = (v) => {
         if (v.length < 2) return '<p class="small">Křivka se ukáže po druhé bitvě.</p>';
         const x = (i) => 26 + i / (v.length - 1) * 262, y = (q) => 74 - q * 0.64;
         return `<svg viewBox="0 0 300 82" role="img" aria-label="Vývoj průměru">${[0, 50, 100].map((q) => `<line x1="26" x2="288" y1="${y(q)}" y2="${y(q)}" class="gl"/><text x="21" y="${y(q) + 3}" text-anchor="end" class="ax">${q}</text>`).join("")}<polyline points="${v.map((q, i) => `${x(i).toFixed(1)},${y(q).toFixed(1)}`).join(" ")}" class="ln"/><circle cx="${x(v.length - 1)}" cy="${y(v.at(-1))}" r="3.5" class="pt"/></svg>`;
@@ -17065,7 +17207,7 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
       };
       const box3 = ([k, n]) => {
         const g = improvement(k, l);
-        return `<div class="stat"><b>${n}</b> <span class="num">${pct(g.avg)}</span> <span class="small">z ${g.n} ${g.n === 1 ? "bitvy" : "bitev"}</span>${line(g.line)}</div>`;
+        return `<div class="stat"><b>${n}</b> <span class="num">${pct(g.avg)}</span> <span class="small">z ${g.n} ${g.n === 1 ? "bitvy" : "bitev"}</span>${line2(g.line)}</div>`;
       };
       const prog = ([k, n]) => {
         const g = progress(k, l);
@@ -17225,20 +17367,20 @@ function createMenu({ root: root2, view: view2, start, startStory, showSettings:
 var esc5 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var LOOKS = 2;
 function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: home2, redraw }) {
-  let s = null, part2 = "load", line = 0, why = "", chosen = null, seen = null, own = "", note2 = "", run = 0, busy2 = false;
-  const speak2 = () => view2.stage.beat(line, s.scene.lines[line].who);
-  const left = () => s.scene.clues.map((_, i) => i).filter((i) => !s.found.includes(i));
+  let s = null, part2 = "load", line2 = 0, why = "", chosen = null, seen = null, own = "", note2 = "", run = 0, busy2 = false;
+  const speak2 = () => view2.stage.beat(line2, s.scene.lines[line2].who);
+  const left2 = () => s.scene.clues.map((_, i) => i).filter((i) => !s.found.includes(i));
   function goto(p) {
     part2 = p;
     note2 = "";
     if (p === "talk") {
-      line = 0;
+      line2 = 0;
       speak2();
     }
     if (p === "clues") {
       if (!s.scene.clues.length || s.found.length >= LOOKS) return goto("choice");
       view2.stage.back();
-      view2.stage.showClues(left());
+      view2.stage.showClues(left2());
     }
     if (p === "choice") {
       view2.stage.showClues([]);
@@ -17353,12 +17495,12 @@ function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: h
       return;
     }
     if (part2 === "talk") {
-      const l = S2.lines[line], name = nameOf2(S2, l.who);
-      c.innerHTML = `<div class="say${name ? "" : " tale"}">${name ? `<b>${esc5(name)}</b>` : ""}<p>${esc5(l.text)}</p></div><button class="seal" id="next">${line < S2.lines.length - 1 ? "Dál ▸" : S2.decision ? "Rozhlédnout se ▸" : "Konec ▸"}</button>
-        <div class="chips two">${line ? '<button id="prev">◂ Zpět</button>' : aiOn() ? '<button id="redo">🎬 Vymyslet jinou scénku</button>' : ""}${S2.lines.length - line > 2 ? skip.replace("shout", "") : ""}</div>${why ? `<details><summary class="small">Část scénky připravila hra</summary><pre class="err">${esc5(why)}</pre></details>` : ""}`;
+      const l = S2.lines[line2], name = nameOf2(S2, l.who);
+      c.innerHTML = `<div class="say${name ? "" : " tale"}">${name ? `<b>${esc5(name)}</b>` : ""}<p>${esc5(l.text)}</p></div><button class="seal" id="next">${line2 < S2.lines.length - 1 ? "Dál ▸" : S2.decision ? "Rozhlédnout se ▸" : "Konec ▸"}</button>
+        <div class="chips two">${line2 ? '<button id="prev">◂ Zpět</button>' : aiOn() ? '<button id="redo">🎬 Vymyslet jinou scénku</button>' : ""}${S2.lines.length - line2 > 2 ? skip.replace("shout", "") : ""}</div>${why ? `<details><summary class="small">Část scénky připravila hra</summary><pre class="err">${esc5(why)}</pre></details>` : ""}`;
       c.querySelector("#next").onclick = () => {
-        if (line < S2.lines.length - 1) {
-          line++;
+        if (line2 < S2.lines.length - 1) {
+          line2++;
           speak2();
           redraw();
         } else goto(S2.decision ? "clues" : "end");
@@ -17373,7 +17515,7 @@ function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: h
         open();
       };
       if (p) p.onclick = () => {
-        line--;
+        line2--;
         speak2();
         redraw();
       };
@@ -17383,7 +17525,7 @@ function createStory({ view: view2, show, withAI: withAI2, aiOn, battle, home: h
       };
     } else if (part2 === "clues") {
       const rest2 = LOOKS - s.found.length;
-      c.innerHTML = seen !== null ? `<div class="say"><b>${esc5(S2.clues[seen].name)}</b><p>${esc5(S2.clues[seen].text)}</p></div><button class="seal" id="ok">Zapamatovat ▸</button>` : `<p>Než se rozhodneš, stihneš si prohlédnout ${rest2 === 1 ? "ještě jednu věc" : S2.clues.length > 2 ? `${rest2} věci ze ${S2.clues.length}` : "obě věci"}. Co najdeš, využiješ v bitvě.</p>${left().map((i) => `<button class="opt" data-clue="${i}">🔍 ${esc5(S2.clues[i].name)}</button>`).join("")}<button class="shout" id="enough">Stačí, rozhodnout se ▸</button>`;
+      c.innerHTML = seen !== null ? `<div class="say"><b>${esc5(S2.clues[seen].name)}</b><p>${esc5(S2.clues[seen].text)}</p></div><button class="seal" id="ok">Zapamatovat ▸</button>` : `<p>Než se rozhodneš, stihneš si prohlédnout ${rest2 === 1 ? "ještě jednu věc" : S2.clues.length > 2 ? `${rest2} věci ze ${S2.clues.length}` : "obě věci"}. Co najdeš, využiješ v bitvě.</p>${left2().map((i) => `<button class="opt" data-clue="${i}">🔍 ${esc5(S2.clues[i].name)}</button>`).join("")}<button class="shout" id="enough">Stačí, rozhodnout se ▸</button>`;
       c.querySelectorAll("[data-clue]").forEach((b) => b.onclick = () => {
         seen = +b.dataset.clue;
         s.found.push(seen);
@@ -17659,8 +17801,8 @@ var gen = 0;
 var tale = null;
 var forgo = false;
 var SEG = 5;
-var VERSION = "3.4";
-var SHOUTS = { 3: 3, 5: 4, 10: 5 };
+var VERSION = "3.5";
+var SHOUTS2 = { 3: 3, 5: 4, 10: 5 };
 var DUEL_SEG = 7;
 var duel = null;
 async function newBattle(size2 = lastMode(), seed2 = Math.floor(Math.random() * 1e9), from = null, versus = null) {
@@ -17682,14 +17824,14 @@ async function newBattle(size2 = lastMode(), seed2 = Math.floor(Math.random() * 
   if (versus) sim.startFacts = [];
   else scout(sim);
   if (versus) {
-    Object.assign(versus, { mine: -1, theirs: -1, peerT: 0, again: false, wants: false, until: Date.now() + 18e4 });
+    Object.assign(versus, { mine: -1, theirs: -1, peerT: 0, again: false, wants: false, done: false, out: null, epoch: 0, back: 0, live: Date.now(), id: Math.random().toString(36).slice(2), until: Date.now() + 18e4 });
     sim.title = "Souboj hráčů";
     sim.briefing = `Proti tobě stojí živý člověk. ${versus.even ? "Mapa je souměrná" : "Mapa je různorodá: každá strana má jiný terén a jiný počet úkrytů"}, oba týmy začínají na stejných místech ze své strany a mají stejně životů.`;
-    sim.intel = ["Zbraně soupeře uvidíš až v boji.", `První rozkaz dáš celému týmu. V pauzách velíš jen sobě, celému týmu můžeš zavelet ${SHOUTS[size2]}× za bitvu.`, "Průzkum ani paměťové otázky tu nejsou.", `Na první rozkaz jsou 3 minuty, na každou pauzu ${versus.time} sekund.`];
+    sim.intel = ["Zbraně soupeře uvidíš až v boji.", `První rozkaz dáš celému týmu. V pauzách velíš jen sobě, celému týmu můžeš zavelet ${SHOUTS2[size2]}× za bitvu.`, "Průzkum ani paměťové otázky tu nejsou.", `Na první rozkaz jsou 3 minuty, na každou pauzu ${versus.time} sekund.`, versus.rated ? "Hodnocená bitva: počítají se body cti a Logika. Kdo odejde nebo mu spojení vypadne na víc než 10 sekund, prohrává." : "Přátelská bitva: nic se nepočítá ani nehodnotí."];
   }
   kind = "team";
   slot = 0;
-  shouts = SHOUTS[size2];
+  shouts = SHOUTS2[size2];
   paid = false;
   stash = {};
   quiz = [];
@@ -17799,8 +17941,8 @@ function renderCard() {
     $("cardTitle").textContent = "Čekám na soupeře";
     c.innerHTML = "<p>Tvůj rozkaz je hotový. Boj začne, jakmile ho dokončí i soupeř.</p>";
   } else if (phase === "gone") {
-    $("cardTitle").textContent = "Soupeř odešel";
-    c.innerHTML = '<p>Bitva skončila a nikam se nezapočítá.</p><button class="seal" id="home">⌂ Do menu</button>';
+    $("cardTitle").textContent = "Souboj skončil";
+    c.innerHTML = `<p>${esc6(endNote)}</p><button class="seal" id="home">${menu.party.state && !menu.party.state.quick ? "👥 Zpět do party" : "⌂ Do menu"}</button>`;
     $("home").onclick = goHome;
   } else if (phase === "order" || phase === "pause") renderText(c);
   else if (phase === "fight") {
@@ -18104,6 +18246,10 @@ function resume() {
 }
 function fight() {
   phase = "fight";
+  if (duel) {
+    duel.live = Date.now();
+    keepOpen();
+  }
   sim.seg = segment + 1;
   sim.segEnd = duel ? sim.segment0 = (sim.segment0 ?? 0) + DUEL_SEG : sim.t + SEG;
   renderCard();
@@ -18210,57 +18356,84 @@ async function reply(answer) {
   $("sent").textContent = "📝 Odpověď zapsána. Jak byla dobrá, se dozvíš po bitvě.";
   resume();
 }
-async function finish() {
+function battleBrief(B, end = "") {
+  const alive3 = (team2) => B.units.filter((u) => u.team === team2 && u.hp > 0).length;
+  return { vysledek: B.over === "win" ? "vítězství" : B.over ? "porážka" : "nedohráno", ...end ? { konec: end } : {}, trvala: Math.round(B.t) + " s", nasichPrezilo: `${alive3("ally")} z ${B.size}`, nepratelPrezilo: `${alive3("enemy")} z ${B.size}`, krajina: B.world.biome, naseZbrane: weaponList(), rozkazy: (B.orderLog ?? []).map((o2) => ({ komu: o2.kind, pauza: o2.seg, text: o2.text })) };
+}
+async function judge(Q2, battle, marks = []) {
+  const known = Q2.filter((q) => q.score !== null), logic2 = marks.length ? { score: Math.round(marks.reduce((a, b) => a + b, 0) / marks.length), comment: "Průměr známek, které dala AI jednotlivým rozkazům." } : null;
+  if (!battle.rozkazy.length && !Q2.length) return { ...localReview(known), logic: logic2, asked: known };
+  const res = await withAI(reviewPrompt(Q2.map((q) => ({ ...q, score: q.score ?? "zatím neohodnoceno" })), battle), (j) => {
+    const r = readReview(j, Q2);
+    if (!r.logic) throw new Error("Chybí známka za Logiku.");
+    return { ...r, full: true };
+  }, () => ({ ...localReview(known), logic: logic2 }));
+  return { ...res, asked: res.full ? Q2 : known };
+}
+var halved = (v, top) => v === null || v === void 0 ? null : top ? Math.round(v / 2) : v;
+async function finish(again = false) {
   phase = "end";
   setQuiz(false);
   planning = null;
   $("card").classList.remove("closed");
-  const T2 = tale;
-  if (T2) {
+  const D2 = duel, T2 = tale;
+  if (D2) {
+    D2.done = true;
+    D2.out = null;
+    openDuel(D2.id, D2.rated && !again && sim.over === "loss" && !sim.draw ? openRec("Porážka v boji.") : null);
+  }
+  if (D2 && !D2.rated) {
+    review = { friendly: true };
+    return renderCard();
+  }
+  if (T2 && !again) {
     battleDone(T2, sim);
     save(T2);
   }
-  const mine = gen, B = sim, Q2 = quiz, top = cheated, before = battles(), rank0 = rank(before), had = Object.keys(BADGES).filter((k) => hasBadge(k, before));
+  const mine = gen, B = sim, Q2 = quiz, top = cheated;
+  review = null;
   renderCard();
-  const known = Q2.filter((q) => q.score !== null), marks = (B.orderLog ?? []).map((o2) => o2.logic).filter(Number.isFinite);
-  const logic2 = marks.length ? { score: Math.round(marks.reduce((a, b) => a + b, 0) / marks.length), comment: "Průměr hodnocení jednotlivých rozkazů." } : localLogic(B);
-  const spare = () => ({ ...localReview(known), logic: logic2 });
-  const alive2 = (team2) => B.units.filter((u) => u.team === team2 && u.hp > 0).length;
-  const battle = { vysledek: B.over === "win" ? "vítězství" : "porážka", trvala: Math.round(B.t) + " s", nasichPrezilo: `${alive2("ally")} z ${B.size}`, nepratelPrezilo: `${alive2("enemy")} z ${B.size}`, krajina: B.world.biome, naseZbrane: weaponList(), rozkazy: (B.orderLog ?? []).map((o2) => ({ komu: o2.kind, pauza: o2.seg, text: o2.text })) };
-  const res = await withAI(reviewPrompt(Q2.map((q) => ({ ...q, score: q.score ?? "zatím neohodnoceno" })), battle), (j) => ({ ...readReview(j, Q2), full: true }), spare);
-  const r = { ...res, logic: res.logic ?? logic2, asked: res.full ? Q2 : known, top };
-  const half2 = (v) => v === null || v === void 0 ? null : top ? Math.round(v / 2) : v;
+  if (B.why && loadSettings().provider !== "offline") for (let i = 0; i < 40 && !await online(); i++) await new Promise((f) => setTimeout(f, 2500));
+  const r = { ...await judge(Q2, battleBrief(B, B.why ?? ""), (B.orderLog ?? []).map((o2) => o2.logic).filter(Number.isFinite)), top };
+  const saved2 = battles(), redo = again && B.saved === saved2.length, before = redo ? saved2.slice(0, -1) : saved2, rank0 = rank(before), had = Object.keys(BADGES).filter((k) => hasBadge(k, before));
   r.raw = total(r);
-  r.score = half2(r.raw);
-  r.logicScore = half2(r.logic.score);
-  const list2 = saveBattle({ size: B.size, win: B.over === "win", memory: r.score, logic: r.logicScore, top, ...B.draw ? { draw: true } : {}, ...T2 ? { story: true } : {} });
+  r.score = halved(r.raw, top);
+  r.logicScore = halved(r.logic?.score, top);
+  let list2 = saved2;
+  if (!again || redo) {
+    list2 = saveBattle({ size: B.size, win: B.over === "win", memory: r.score, logic: r.logicScore, top, ...B.draw ? { draw: true } : {}, ...T2 ? { story: true } : {} }, redo);
+    B.saved = list2.length;
+    if (D2) openDuel(D2.id);
+  }
   const now = rank(list2);
   r.honor = { gain: list2.at(-1).gain, ...now, fell: now.i < rank0.i };
   r.news = [...now.i > rank0.i ? [`Nová hodnost: ${now.name}`] : [], ...Object.keys(BADGES).filter((k) => !had.includes(k) && hasBadge(k, list2)).map((k) => `Odznak ${BADGES[k][0]} ${BADGES[k][1]}`)];
   if (mine !== gen) return;
   review = r;
   renderCard();
-  if (T2) saga.prepare(T2);
+  if (T2 && !again) saga.prepare(T2);
 }
 function renderEnd(c) {
   $("cardTitle").textContent = sim.draw ? "Remíza" : sim.over === "win" ? "Vítězství" : "Porážka";
   let out = "<p>Rádce vyhodnocuje bitvu…</p>";
-  if (review) {
+  if (review?.friendly) out = '<p class="big">🤝 Přátelská bitva</p><p class="small">Nic se nezapočítalo, body cti ani hodnocení se nemění.</p>';
+  else if (review) {
     const pen2 = (v) => review.top ? ` <span class="small">(před postihem ${v} %)</span>` : "";
     out = `${review.news.map((n) => `<p class="news">🎉 ${esc6(n)}</p>`).join("")}
       ${review.honor ? `<p class="big ${review.honor.gain < 0 ? "down" : "up"}">${review.honor.gain > 0 ? "+" : review.honor.gain < 0 ? "−" : "±"}${Math.abs(review.honor.gain)} cti</p><p class="small">${review.honor.fell ? '<b class="down">Klesáš na hodnost ' + review.honor.name + ".</b> " : ""}${review.honor.name}, ${review.honor.points} bodů cti${review.honor.next ? `, do hodnosti ${review.honor.next} chybí ${review.honor.need}` : ""}.</p>` : ""}
-      <p class="big">${review.score === null ? sim.net ? "Paměť: v souboji hráčů se nepočítá" : forgo ? "Paměť: úlohy vzdané, nepočítá se" : "Paměť: bez otázky" : `Paměť: ${review.score} %${pen2(review.raw)}`}</p><p class="big">Logika: ${review.logicScore} %${pen2(review.logic.score)}</p>
-      ${review.top ? '<p class="small">Pohled shora: −50 %.</p>' : ""}<p class="small">${esc6(review.logic.comment)}</p>${review.overall ? `<p class="small">${esc6(review.overall)}</p>` : ""}
+      <p class="big">${review.score === null ? sim.net ? "Paměť: v souboji hráčů se nepočítá" : forgo ? "Paměť: úlohy vzdané, nepočítá se" : "Paměť: bez otázky" : `Paměť: ${review.score} %${pen2(review.raw)}`}</p><p class="big">${review.logic ? `Logika: ${review.logicScore} %${pen2(review.logic.score)}` : "Logika: bez známky"}</p>
+      ${review.top ? '<p class="small">Pohled shora: −50 %.</p>' : ""}<p class="small">${review.logic ? esc6(review.logic.comment) : (sim.orderLog ?? []).length ? "Logiku hodnotí jen AI, ať je to pro všechny stejné. Teď ji ohodnotit nemohla, takže se do ničeho nepočítá." : "Nepadl žádný rozkaz, není co hodnotit."}</p>${!review.logic && (sim.orderLog ?? []).length ? loadSettings().provider === "offline" ? '<p class="small">AI zapneš v Nastavení (⚙).</p>' : '<button class="shout" id="judge">🧠 Zkusit hodnocení znovu</button>' : ""}${review.overall ? `<p class="small">${esc6(review.overall)}</p>` : ""}
       ${review.asked.map((q, i) => {
       const g = review.grades[i];
       return `<details><summary class="small">${i + 1}. otázka: <b>${g.score} %</b>${g.weight < 1 ? ` (váha ${g.weight})` : ""}</summary><div class="small"><p><b>${esc6(q.question)}</b></p><p>Ty: ${esc6(q.reply)}</p><p>Správně: ${esc6(q.answer)}</p><p>${esc6(g.comment)}</p>${q.effect.type !== "none" ? `<p>V boji – ${esc6(q.effect.who.map((id) => NAMES[id]).join(", "))}: ${esc6(EFFECTS[q.effect.type])}.</p>` : ""}</div></details>`;
     }).join("")}
       ${review.why ? `<details><summary class="small">Bez AI</summary><pre class="err">${esc6(review.why)}</pre></details>` : ""}`;
   }
-  c.innerHTML = `<p class="small">${sim.t.toFixed(0)} s boje, z našich přežilo ${ALLIES.filter((id) => sim.byId[id].hp > 0).length} z ${sim.size}.</p>${out}
-    ${sim.net && !duel ? '<p class="small">Soupeř už z bitvy odešel.</p>' : ""}<button class="${sim.net ? "shout" : "seal"}" id="again" ${sim.net && !duel ? "hidden" : ""}>${duel ? duel.again ? "Čekám, jestli soupeř přijme odvetu…" : duel.wants ? "Soupeř chce odvetu. Přijmout" : "Odveta" : tale ? "Pokračovat v příběhu" : "Nová bitva"}</button><button class="${sim.net ? "seal" : "shout"}" id="home">${sim.net && menu.party.state && !menu.party.state.quick ? "👥 Zpět do party" : "⌂ Do menu"}</button>`;
+  c.innerHTML = `${sim.why ? `<p>${esc6(sim.why)}</p>` : ""}<p class="small">${sim.t.toFixed(0)} s boje, z našich přežilo ${ALLIES.filter((id) => sim.byId[id].hp > 0).length} z ${sim.size}.</p>${out}
+    ${sim.net && !duel && !sim.why ? '<p class="small">Soupeř už z bitvy odešel.</p>' : ""}<button class="${sim.net ? "shout" : "seal"}" id="again" ${sim.net && !duel ? "hidden" : ""}>${duel ? duel.again ? "Čekám, jestli soupeř přijme odvetu…" : duel.wants ? "Soupeř chce odvetu. Přijmout" : "Odveta" : tale ? "Pokračovat v příběhu" : "Nová bitva"}</button><button class="${sim.net ? "seal" : "shout"}" id="home">${sim.net && menu.party.state && !menu.party.state.quick ? "👥 Zpět do party" : "⌂ Do menu"}</button>`;
   $("again").onclick = () => duel ? askAgain() : tale ? openStory() : newBattle(sim.size);
   $("home").onclick = goHome;
+  if ($("judge")) $("judge").onclick = () => finish(true);
 }
 function showPlan() {
   $("dlgTitle").textContent = "Plán AI";
@@ -18279,7 +18452,7 @@ function showSettings() {
     ${id === "openai" ? inp("baseUrl", "Base URL") + inp("oaModel", "Model") : ""}${inp(p.key, "API klíč", "password")}${id === "gemini" ? `<details><summary class="small">Modely</summary>${inp("model", "Hlavní")}${inp("middle", "Druhý")}${inp("fallback", "Třetí")}${inp("endpoint", "Vlastní adresa")}</details>` : ""}</details>`;
   $("dlgTitle").textContent = "Nastavení AI";
   $("dlgBody").innerHTML = `<label>Hlavní AI<select data-k="provider">${[["offline", "Vypnuto"], ...Object.entries(PROVIDERS).map(([k, p]) => [k, p.name])].map(([v, n]) => `<option value="${v}" ${s.provider === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-    <p class="small">Když hlavní AI nestíhá nebo neodpovídá, hra se sama zeptá další, ke které máš klíč. Čím víc klíčů, tím spolehlivěji. Kdyby selhaly všechny, zaskočí hra sama.</p>
+    <p class="small">Když hlavní AI nestíhá nebo neodpovídá, hra se sama zeptá další, ke které máš klíč. Čím víc klíčů, tím spolehlivěji. Kdyby selhaly všechny, zaskočí hra sama, jen Logika zůstane bez známky: tu hodnotí vždycky AI.</p>
     ${Object.entries(PROVIDERS).map(box3).join("")}
     <p class="small">Klíče zůstávají jen v tomhle prohlížeči, do zálohy se neukládají a každý jde jen ke své službě. Co napíšeš do rozkazů a odpovědí, vidí daná AI služba, tak tam nepiš nic osobního.</p>
     <button class="seal" id="test">Vyzkoušet všechny</button><pre id="testOut"></pre>`;
@@ -18342,13 +18515,13 @@ function showWeapons() {
   $("dlg").showModal();
 }
 function sure(b, go) {
-  if (phase === "end" || phase === "observe" || phase === "scout" || phase === "story" || b.dataset.sure) {
+  if (phase === "end" || phase === "observe" || phase === "scout" || phase === "story" || phase === "gone" || b.dataset.sure) {
     delete b.dataset.sure;
     b.textContent = b.dataset.t;
     return go();
   }
   b.dataset.sure = 1;
-  b.textContent = "Opravdu?";
+  b.textContent = atStake() ? "Prohrát?" : "Opravdu?";
   setTimeout(() => {
     delete b.dataset.sure;
     b.textContent = b.dataset.t;
@@ -18377,25 +18550,33 @@ function dropDuel() {
     duel = null;
   }
 }
-function startDuel(link, { size: size2, even, time }, seed2) {
+function startDuel(link, { size: size2, even, time, rated }, seed2) {
   if (duel) {
     duel.link.close();
     duel = null;
   }
   if ($("dlg").open) $("dlg").close();
-  const D2 = duel = { link, size: size2, even, time, quick: !!menu.party.state?.quick, heard: Date.now() };
+  const D2 = duel = { link, size: size2, even, time, rated: rated !== false, quick: !!menu.party.state?.quick, heard: Date.now() };
   link.on = (m) => {
     if (duel !== D2) return;
     D2.heard = Date.now();
+    if (phase !== "fight" || m.k === "s" && (m.g ?? 0) === D2.epoch && (m.t > D2.peerT || m.t >= sim.segEnd - 0.01) || !["s", "sync", "snap"].includes(m.k)) alive2(D2);
     if (m.k === "start") {
       if (!link.host && Number.isSafeInteger(m.seed) && phase === "end" && D2.again) newBattle(D2.size, m.seed, null, D2);
-    } else if (m.k === "bye") lost(D2);
-    else if (!sim?.net) return;
+    } else if (m.k === "bye") left(D2, "Soupeř odešel z bitvy.");
+    else if (m.k === "end") {
+      if (D2.out || Date.now() - D2.back < 4e3) conclude(D2, true);
+      else left(D2, "Soupeř bitvu ukončil.");
+    } else if (!sim?.net) return;
     else if (m.k === "ready" && Number.isInteger(m.n)) {
       D2.theirs = Math.max(D2.theirs, m.n);
       if (m.n === 0) takeWeapons(sim, m.w);
       if (phase === "wait" && D2.theirs >= segment) fight();
-    } else if (m.k === "s" && Number.isFinite(m.t) && m.s === sim.world.seed) {
+    } else if (m.k === "sync") synced(D2, m);
+    else if (m.k === "snap") restored(D2, m);
+    else if (m.k === "s" && Number.isFinite(m.t) && m.s === sim.world.seed && (m.g ?? 0) === D2.epoch && !D2.out?.solo) {
+      if (D2.out) resumed(D2);
+      caughtUp(D2, m);
       D2.peerT = Math.max(D2.peerT, m.t);
       receive(sim, m);
       if (phase !== "fight") flow(sim, true);
@@ -18408,12 +18589,12 @@ function startDuel(link, { size: size2, even, time }, seed2) {
       } else if (phase === "end") renderCard();
     }
   };
-  link.gone = () => lost(D2);
+  link.gone = () => left(D2, "Soupeř odešel z party.");
   newBattle(size2, seed2, null, D2);
 }
 function deal2(D2) {
   const seed2 = Math.floor(Math.random() * 1e9);
-  D2.link.send({ k: "start", size: D2.size, even: D2.even, time: D2.time, seed: seed2 });
+  D2.link.send({ k: "start", size: D2.size, even: D2.even, time: D2.time, rated: D2.rated, seed: seed2 });
   newBattle(D2.size, seed2, null, D2);
 }
 function askAgain() {
@@ -18423,10 +18604,13 @@ function askAgain() {
   if (duel.wants && duel.link.host) deal2(duel);
   else renderCard();
 }
-function lost(D2, say) {
+var endNote = "";
+function lost(D2, say, note2 = "Soupeř odešel. Bitva skončila a nikam se nezapočítá.") {
   if (duel !== D2) return;
+  openDuel(D2.id);
   D2.link.close();
   duel = null;
+  endNote = note2;
   if (say) {
     menu.party.expel(say);
     cancelAI();
@@ -18448,6 +18632,149 @@ function lost(D2, say) {
   $("card").classList.remove("closed");
   renderCard();
 }
+var atStake = () => !!duel && duel.rated && !duel.done && !!sim?.net && sim.t > 0;
+function decide2(D2, win, why) {
+  cancelAI();
+  gen++;
+  planning = null;
+  setBusy(false);
+  if ($("dlg").open) $("dlg").close();
+  sim.over = win ? "win" : "loss";
+  sim.draw = false;
+  sim.why = why;
+  D2.wants = D2.again = false;
+  finish();
+  D2.link.close();
+  duel = null;
+  renderCard();
+}
+function left(D2, text) {
+  if (duel !== D2) return;
+  if (D2.done || !atStake()) return lost(D2, void 0, `${text} Bitva se nikam nezapočítá.`);
+  decide2(D2, true, `${text} Vyhráváš.`);
+}
+var alive2 = (D2) => {
+  if (!D2.out) D2.live = Date.now();
+};
+async function online() {
+  if (navigator.onLine === false) return false;
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 2500);
+  try {
+    await fetch(`${location.pathname}?spojeni=${Date.now()}`, { method: "HEAD", cache: "no-store", signal: c.signal });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(t);
+  }
+}
+function dropout(D2, at2, mine) {
+  D2.out = { at: at2, fault: mine ? true : null, solo: false, asked: 0, online: false };
+}
+async function probe(D2, O) {
+  O.asked = Date.now();
+  const ok = await online();
+  if (duel !== D2 || D2.out !== O) return;
+  if (O.fault === null) O.fault = !ok;
+  if (ok && !O.online) {
+    O.online = true;
+    D2.link.mend?.(O.fault);
+  } else O.online = ok;
+}
+function watch() {
+  const D2 = duel;
+  if (!D2 || !sim?.net || D2.done || menu.open || !["observe", "order", "pause", "wait", "fight"].includes(phase)) return;
+  const now = Date.now();
+  if (now - D2.live > (phase === "fight" ? QUIET : QUIET * 2) && !D2.out) dropout(D2, D2.live, false);
+  const O = D2.out;
+  if (!O) return;
+  if (now - O.at > DROP) return conclude(D2, O.fault === true);
+  if ((O.fault === null || !O.online) && now - O.asked > 1e3 && !O.busy) {
+    O.busy = true;
+    probe(D2, O).finally(() => {
+      O.busy = false;
+    });
+  }
+  if (O.online) D2.link.mend?.(false);
+  if (O.fault === false && !O.solo && phase === "fight") {
+    O.solo = true;
+    stand(sim);
+  }
+  if (now - (O.sync ?? 0) > 500) {
+    O.sync = now;
+    sendSync(D2);
+  }
+}
+var sendSync = (D2) => D2.link.send({ k: "sync", g: D2.epoch, f: D2.out?.fault ? 1 : 0, s: D2.out?.solo ? 1 : 0, r: D2.mine, ...segment ? {} : { w: weaponsOf(sim) } });
+var caughtUp = (D2, m) => {
+  if (m.r === 0 && m.w && !segment && D2.theirs < 0) takeWeapons(sim, m.w);
+  if (Number.isInteger(m.r)) D2.theirs = Math.max(D2.theirs, m.r);
+  if (phase === "wait" && D2.theirs >= segment) fight();
+};
+function resumed(D2) {
+  if (D2.out) $("sent").textContent = "📡 Spojení obnoveno.";
+  D2.out = null;
+  D2.live = D2.back = Date.now();
+  D2.peerT = sim.t;
+}
+function synced(D2, m) {
+  if (Number.isInteger(m.r) && m.r >= 0 && sim.t === 0 && m.w) takeWeapons(sim, m.w);
+  if (rules({ f: D2.out?.fault ? 1 : 0, s: D2.out?.solo ? 1 : 0 }, { f: +!!m.f, s: +!!m.s }, D2.link.host) || (m.g ?? 0) < D2.epoch) {
+    if (m.g === D2.epoch) D2.epoch++;
+    D2.link.send({ ...snapshot2(sim), g: D2.epoch, r: D2.mine });
+    resumed(D2);
+    caughtUp(D2, m);
+  } else if (Date.now() - (D2.said ?? 0) > 300) {
+    D2.said = Date.now();
+    sendSync(D2);
+  }
+}
+function restored(D2, m) {
+  if (D2.done || !(m.g > D2.epoch)) return;
+  if (!adopt(sim, m)) return lost(D2, "Soupeřova hra poslala po výpadku nemožný stav bitvy. Souboj jsem ukončil a do pokroku se nepočítá.");
+  D2.epoch = m.g;
+  resumed(D2);
+  caughtUp(D2, m);
+}
+function conclude(D2, mine) {
+  if (duel !== D2 || D2.done) return;
+  D2.link.send({ k: "end" });
+  const why = mine ? "Spojení ti vypadlo na víc než 10 sekund." : "Soupeři vypadlo spojení na víc než 10 sekund.";
+  if (!atStake()) return lost(D2, void 0, `${why} ${D2.rated ? "Boj ještě nezačal, nic se nezapočítá." : "Bitva skončila a nic se nezapočítá."}`);
+  decide2(D2, !mine, `${why} ${mine ? "Souboj prohráváš." : "Vyhráváš."}`);
+}
+var stallText = () => {
+  const O = duel?.out;
+  if (!O) return "";
+  const left2 = Math.max(0, Math.ceil((DROP - Date.now() + O.at) / 1e3));
+  return O.fault ? `📡 Vypadlo ti spojení, připojuji tě zpátky (zbývá ${left2} s). Tvoji bojovníci se zatím brání sami.` : O.fault === false ? `📡 Soupeři vypadlo spojení. Hraj dál, na návrat má ${left2} s.` : "📡 Spojení vázne, zjišťuji proč…";
+};
+setInterval(watch, 250);
+var openRec = (end) => ({ size: sim.size, top: cheated, battle: { ...battleBrief(sim, end), vysledek: "porážka" }, marks: (sim.orderLog ?? []).map((o2) => o2.logic).filter(Number.isFinite) });
+function keepOpen() {
+  if (atStake() || duel?.rated && phase === "fight") openDuel(duel.id, openRec("Hráč z rozehrané bitvy odešel."));
+}
+setInterval(() => {
+  if (atStake() && phase !== "end") keepOpen();
+}, 2e3);
+var paying = /* @__PURE__ */ new Set();
+async function payOff(id, rec) {
+  if (paying.has(id)) return;
+  paying.add(id);
+  openDuel(id, rec);
+  const top = !!rec.top, r = await judge([], rec.battle, rec.marks ?? []);
+  const l = saveBattle({ size: rec.size, win: false, memory: null, logic: halved(r.logic?.score, top), top }), b = l.at(-1);
+  openDuel(id);
+  paying.delete(id);
+  if (!menu.open) return;
+  if ($("menu").className === "home") menu.show("home");
+  $("dlgTitle").textContent = "Nedohraný souboj";
+  $("dlgBody").innerHTML = `<p>Z hodnoceného souboje jsi odešel, počítá se jako prohra.</p><p class="big down">${b.gain > 0 ? "+" : b.gain < 0 ? "−" : "±"}${Math.abs(b.gain)} cti</p><p>${r.logic ? `Logika: ${b.logic} %. ${esc6(r.logic.comment)}` : "Logika: bez známky, AI ji teď ohodnotit nemohla."}</p>`;
+  if (!$("dlg").open) $("dlg").showModal();
+}
+var settleOld = () => {
+  for (const [id, rec] of deadDuels()) payOff(id, rec);
+};
 setInterval(() => {
   if (duel && sim?.net && !menu.open && (phase === "fight" || sim.net.out.length)) sendState();
 }, 80);
@@ -18456,13 +18783,13 @@ setInterval(() => {
   const nap = Date.now() - beat;
   beat = Date.now();
   if (!duel) return;
-  if (nap > 3e3) duel.heard = Date.now();
+  if (nap > 3e3 && !duel.out && !duel.done && sim?.net) dropout(duel, Date.now() - nap, true);
   if (sim?.net && !menu.open) sendState();
-  if (Date.now() - duel.heard > 25e3) return lost(duel);
+  if (duel.done && Date.now() - duel.heard > 25e3) return lost(duel);
   if (!["observe", "order", "pause"].includes(phase) || menu.open) return;
-  const left = Math.ceil((duel.until - Date.now()) / 1e3);
-  $("timer").textContent = `rozkaz ${Math.max(0, left)} s`;
-  if (left > 0 || busy) return;
+  const left2 = Math.ceil((duel.until - Date.now()) / 1e3);
+  $("timer").textContent = `rozkaz ${Math.max(0, left2)} s`;
+  if (left2 > 0 || busy) return;
   if ($("dlg").open) $("dlg").close();
   drafts.text = "";
   if (phase === "observe") {
@@ -18475,10 +18802,12 @@ setInterval(() => {
   $("sent").textContent = none ? "⏱ Čas na rozkaz vypršel, platí, co platilo." : "⏱ Čas na rozkaz vypršel, odeslalo se, co bylo naťukané.";
 }, 500);
 function sendState() {
-  duel.link.send({ ...pack(sim), s: sim.world.seed });
+  if (duel.out?.solo) return;
+  duel.link.send({ ...pack(sim), s: sim.world.seed, g: duel.epoch, r: duel.mine, ...segment || duel.mine ? {} : { w: weaponsOf(sim) } });
 }
 function goHome() {
-  const was = !!sim?.net;
+  const was = !!sim?.net, quit2 = atStake() ? { id: duel.id, rec: openRec("Hráč bitvu vzdal a odešel.") } : null;
+  if (duel) openDuel(duel.id);
   dropDuel();
   if (!saga.preparing) cancelAI();
   saga.stop();
@@ -18490,6 +18819,7 @@ function goHome() {
   planning = null;
   phase = "menu";
   menu.show(menu.party.state && was ? "duel" : "home");
+  if (quit2) payOff(quit2.id, quit2.rec);
 }
 for (const [id, go] of [["house", goHome], ["terrain", () => duel ? goHome() : !tale ? newBattle(sim.size) : tale.battle ? newBattle(tale.battle.size, tale.battle.seed, tale) : openStory()]]) {
   $(id).dataset.t = $(id).textContent;
@@ -18522,6 +18852,10 @@ var menu = createMenu({
   start: (size2) => newBattle(size2),
   full: () => toggleFull(),
   version: VERSION,
+  closing: () => {
+    keepOpen();
+    duel = null;
+  },
   startDuel,
   startStory: openStory,
   scene(seed2) {
@@ -18567,14 +18901,15 @@ function loop(now) {
     view.frame(sim, dt2, true, null, menu.area());
     return;
   }
+  if (duel && phase === "fight" && now - last > QUIET && !duel.out && !duel.done) dropout(duel, Date.now() - (now - last), true);
   const dt = Math.min(0.1, (now - last) / 1e3);
   last = now;
   if (phase === "fight" && (duel || !$("dlg").open)) {
-    const pace = duel && sim.units.some((u) => u.team === "enemy" && u.hp > 0) ? tempo(sim.t - duel.peerT) : 1;
+    const pace = duel?.out?.solo ? 1 : duel?.out?.fault ? 0 : duel && sim.units.some((u) => u.team === "enemy" && u.hp > 0) ? tempo(sim.t - duel.peerT) : 1;
     stalled = pace < 0.2 ? stalled + dt : 0;
     acc += dt * pace;
     while (acc >= 0.05 && phase === "fight") {
-      if (duel) flow(sim);
+      if (duel && !duel.out?.solo) flow(sim);
       step(sim);
       acc -= 0.05;
       if (sim.over) finish();
@@ -18584,8 +18919,9 @@ function loop(now) {
     stalled = 0;
     if (duel && sim?.net && !sim.over) drift(sim, dt);
   }
-  $("stall").classList.toggle("on", stalled > 0.5);
-  if (stalled > 0.5) $("stall").textContent = `⏳ Bitva stojí, čeká se na soupeře (${Math.floor(stalled)} s). Vypadlo spojení, nebo má hru na pozadí.`;
+  const stallNow = stallText() || (stalled > 0.8 ? "⏳ Čeká se na soupeře…" : "");
+  $("stall").classList.toggle("on", !!stallNow);
+  if (stallNow) $("stall").textContent = stallNow;
   if (!duel || phase === "fight" || phase === "wait") $("timer").textContent = phase === "fight" ? Math.max(0, sim.segEnd - sim.t).toFixed(1) + "s" : "";
   if (sim.byId[view.cam.who].hp <= 0 && view.cam.mode === "follow") {
     const next = ALLIES.find((id) => sim.byId[id].hp > 0);
@@ -18616,6 +18952,8 @@ else if (party) {
   phase = "menu";
   menu.show("home");
 }
+settleOld();
+setTimeout(settleOld, 2e4);
 if (menu.cloud.signed || /[?&]oobCode=/.test(location.search)) menu.cloud.open();
 if (/[?&]oobCode=/.test(location.search) && menu.open) menu.show("data");
 requestAnimationFrame(loop);

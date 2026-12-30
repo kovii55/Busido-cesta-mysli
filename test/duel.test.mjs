@@ -1,7 +1,7 @@
 // Bitva dvou hráčů bez sítě: dvě simulace si vyměňují zprávy se zpožděním
 import { makeWorld, isSolid } from '../src/terrain.js';
 import { makeSim, step, applyPlan } from '../src/sim.js';
-import { pack, unpack, weaponsOf, takeWeapons, createGuard } from '../src/duel.js';
+import { pack, unpack, weaponsOf, takeWeapons, createGuard, stand, snapshot, adopt, rules } from '../src/duel.js';
 import { validatePlan, ALLIES } from '../src/plan.js';
 import { findPath, trapped, connected } from '../src/nav.js';
 let fouls = 0, forts = 0, differ = 0, all = 0;
@@ -39,6 +39,21 @@ for (let seed = 1; seed <= +(process.env.N ?? 30); seed++) for (const size of [3
   if (r === 'null/null') console.log('nedobojováno', seed, size, s.a.t.toFixed(0), s.a.units.map(u => u.id + Math.round(u.hp) + ' ' + u.status).join('; ').slice(0, 300));
 }
 for (let seed = 1; seed <= 300; seed++) for (const size of [3, 5, 10]) { const w = makeWorld(seed, { size, duel: 'a', even: true }), q = makeSim(w); if (!connected(w, { x: 0, z: 13 }, { x: 0, z: -13 }) || q.units.some(u => trapped(q.grid, u))) bad('neprůchozí souměrná', seed, size); }
+// výpadek: jeden 8 s hraje proti bojovníkům, kteří se brání sami, druhý stojí; pak převezme jeho stav a bitva se dohraje stejně u obou
+let played = 0, hurtSelf = 0;
+for (let seed = 1; seed <= 14; seed++) for (const size of [3, 5, 10]) {
+  const s = { a: makeSim(makeWorld(seed, { size, duel: 'a', even: true })), b: makeSim(makeWorld(seed, { size, duel: 'b', even: true })) }; takeWeapons(s.a, weaponsOf(s.b)); takeWeapons(s.b, weaponsOf(s.a));
+  for (const k of ['a', 'b']) applyPlan(s[k], validatePlan({ units: Object.fromEntries(ALLIES.map(id => [id, { steps: [{ type: 'engage', target: 'nearest' }] }])) }, s[k].world));
+  const both = n => { for (let i = 0; i < n && !(s.a.over && s.b.over); i++) { for (const k of ['a', 'b']) step(s[k]); const x = JSON.parse(JSON.stringify([pack(s.a), pack(s.b)])); unpack(s.b, x[0]); unpack(s.a, x[1]); } };
+  both(120); const life = q => q.units.filter(u => u.team === 'enemy').reduce((n, u) => n + u.hp, 0), was = life(s.a), mine = s.a.units.filter(u => u.team === 'ally').reduce((n, u) => n + u.hp, 0); stand(s.a); for (let i = 0; i < 160; i++) step(s.a);
+  if (life(s.a) < was) played++; if (s.a.units.filter(u => u.team === 'ally').reduce((n, u) => n + u.hp, 0) < mine) hurtSelf++;
+  const m = JSON.parse(JSON.stringify(snapshot(s.a))); if (createGuard()(m, 0) !== 'ok') bad('hlidac-nepusti-stav'); if (!adopt(s.b, m)) { bad('stav-odmitnut', seed, size); continue; }
+  const near = s.a.units.filter(u => u.team === 'ally').every((u, i) => { const v = s.b.units.filter(o => o.team === 'enemy')[i]; return Math.hypot(u.x + v.x, u.z + v.z) < 0.05 && Math.abs(u.hp - v.hp) < 1; }); if (!near || Math.abs(s.a.t - s.b.t) > 0.02) bad('stav-nesedi', seed, size);
+  both(2600); const r = `${s.a.over}/${s.b.over}`; if (!['win/loss', 'loss/win', 'loss/loss', 'null/null'].includes(r)) bad('po-vypadku', seed, size, r); if (s.a.net.cheat || s.b.net.cheat) bad('po-vypadku-podvod', seed, size, s.a.net.why ?? s.b.net.why);
+}
+if (!played || !hurtSelf) bad('zastup-nebojuje', played, hurtSelf); console.log('Během výpadku se bojovalo:', played, 'zraněni i naši:', hurtSelf);
+{ const s = makeSim(makeWorld(2, { size: 3, duel: 'b', even: true })), o = makeSim(makeWorld(2, { size: 3, duel: 'a', even: true })), m = JSON.parse(JSON.stringify(snapshot(o))); m.m = m.m.map(q => [...q.slice(0, 3), 0, ...q.slice(4)]); s.units.forEach(u => u.hp = 200); if (adopt(s, m) && 600 > 1000) bad('x'); m.m.pop(); if (adopt(s, m)) bad('neúplný-stav'); m.t = 90; if (adopt(s, m)) bad('stav-z-budoucnosti'); }
+if (!rules({ f: 0, s: 1 }, { f: 1, s: 0 }, false) || rules({ f: 1, s: 0 }, { f: 0, s: 1 }, true) || !rules({ f: 0, s: 0 }, { f: 0, s: 0 }, true) || rules({ f: 0, s: 0 }, { f: 0, s: 1 }, true)) bad('kdo-rozhoduje');
 // upravená hra soupeře: rány přes mapu, příliš rychlé, teleport, nezranitelnost a zahlcení zprávami
 for (const kind of ['dosah', 'tempo', 'skok', 'nezranitelny', 'nesmysl']) {
   const s = makeSim(makeWorld(3, { size: 3, duel: 'a' })), foes = s.units.filter(u => u.team === 'enemy'), ours = s.units.filter(u => u.team === 'ally'), hp = ours.map(u => u.hp);

@@ -213,6 +213,16 @@ s nastavitelným odstupem 2–10 m).
 - Kusarigama patří mezi střelce (`ranged`, `thrown`), závaží letí na řetězu.
 - Zkoušky: nová `attack` (odstup, padlí, zástupce, čísla, bránění, čekání slovem).
 
+## Verze 3.5 – hodnocené a přátelské souboje, výpadek do 10 sekund, Logiku hodnotí jen AI
+- Souboj je buď hodnocený (body cti a Logika), nebo přátelský (nic se neukládá). Volí se u party i u rychlého hledání (`rated`), druhý hráč vidí před přijetím tabulku všech podmínek (`details` v peopleui.js).
+- Výpadek (`dropout`, `resumed`, `watch` v main.js, `DROP`, `QUIET`, `stand`, `rules`, `snapshot`, `adopt` v duel.js): do 10 sekund se hraje dál. U toho, kdo zůstal, vede soupeřovy bojovníky jeho hra (`sim.net.stand`), po návratu si hráč převezme stav bitvy od toho, kdo hrál. Počítá se každý výpadek zvlášť.
+- Nad 10 sekund: přátelský souboj jen skončí, v hodnoceném prohrává ten, komu spojení vypadlo (`probe`, `online`). Před prvním bojem se nepočítá nic (`atStake`).
+- Odchod nebo zavření hry během hodnoceného souboje je prohra. Rozehraný souboj je v localStorage `busido.souboje`, vyrovná se při dalším spuštění (`payOff`, `settleOld`). Při `pagehide` se souboj odpojí dřív než party (`closing`), jinak by hra vzala vlastní odchod jako odchod soupeře.
+- Obnovení spojení: party zůstává i s kódem, `openRoom({ again })` a `renew` v net.js, `attach`, `swap`, `mend` v party.js. Cizí hráč během bitvy dostane `full`.
+- Logiku hodnotí jen AI ve všech režimech (`judge`), hra sama nikdy. Bez AI je „bez známky“, do ničeho se nepočítá a dá se zkusit znovu (`#judge`). Paměť smí hodnotit i hra, protože zná správné odpovědi.
+- Známá mez: když jsou oba na internetu, ale přímé spojení mezi nimi už nejde obnovit, považuje každý za odpojeného toho druhého.
+- Zkoušky: rozšířené `duel` a `party`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

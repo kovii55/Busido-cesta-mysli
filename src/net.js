@@ -19,23 +19,27 @@ function makeLink(conn, host, quit) {
   return link;
 }
 // Party s kódem: zakladatel ji drží otevřenou, takže se dá přijít kdykoli a po výpadku se vrátit na stejný kód.
-export function openRoom({ code, say, guest, fail }) {
-  let peer = null, over = false, busy = false, ready = false, timer = 0;
+// again(meta) = je to ten samý hráč, kterému vypadlo spojení? Jeho nový kanál nahradí starý.
+export function openRoom({ code, say, guest, fail, again = () => false }) {
+  let peer = null, over = false, busy = null, ready = false, timer = 0;
   const stop = () => { over = true; clearInterval(timer); setTimeout(() => { try { peer?.destroy(); } catch {} }, 350); };
   peer = new Peer(PRE + code, OPTS);
   peer.on('open', () => { ready = true; if (!over) say(); });
   peer.on('connection', c => c.on('open', () => {
     if (over) return c.close();
-    if (busy) { try { c.send({ k: 'full' }); } catch {} setTimeout(() => c.close(), 1500); return; }
-    busy = true; guest(makeLink(c, true, () => { busy = false; }));
+    const back = again(c.metadata);
+    if (busy && !back) { try { c.send({ k: 'full' }); } catch {} setTimeout(() => c.close(), 1500); return; }
+    busy = c; guest(makeLink(c, true, () => { if (busy === c) busy = null; }), back);
   }));
   peer.on('error', e => { if (over || e.type === 'peer-unavailable' || ready) return; stop(); fail(e.type === 'unavailable-id' ? null : WHY[e.type] ?? 'Party se nepovedlo založit.'); });
   timer = setInterval(() => { if (ready && !over && peer.disconnected && !peer.destroyed) try { peer.reconnect(); } catch {} }, 4000); // seznamovací server vypadl, kód ale musí platit dál
-  return { stop };
+  // po vlastním výpadku: spojení se seznamovacím serverem se naváže znovu, i když vypadá živě
+  const renew = () => { if (!ready || over || peer.destroyed) return; try { if (!peer.disconnected) peer.disconnect(); setTimeout(() => { if (!over && peer.disconnected && !peer.destroyed) try { peer.reconnect(); } catch {} }, 150); } catch {} };
+  return { stop, renew };
 }
 
 // mode: 'join' (připojí se kódem), 'random' (kdokoli, kdo zrovna čeká na stejnou velikost)
-export function meet({ mode, code, size, say, ready, fail }) {
+export function meet({ mode, code, size, say, ready, fail, meta, wait = 15000 }) {
   let peer = null, over = false, timer = 0, tries = 0;
   const stop = () => { over = true; clearTimeout(timer); try { peer?.destroy(); } catch {} };
   const lose = t => { if (!over) { stop(); fail(t); } };
@@ -59,8 +63,8 @@ export function meet({ mode, code, size, say, ready, fail }) {
     if (over) return;
     const p = fresh(); say('join');
     const miss = () => mode === 'random' ? host(id) : lose('Party s tímhle kódem jsem nenašel. Zkontroluj kód a jestli má kamarád hru otevřenou.');
-    p.on('open', () => { if (over || p !== peer) return; const c = p.connect(id, { reliable: true, serialization: 'json' }); c.on('open', () => won(c, false));
-      timer = setTimeout(() => { if (mode === 'random') again(); else lose(WHY.webrtc); }, 15000); });
+    p.on('open', () => { if (over || p !== peer) return; const c = p.connect(id, { reliable: true, serialization: 'json', ...(meta ? { metadata: meta } : {}) }); c.on('open', () => won(c, false));
+      timer = setTimeout(() => { if (mode === 'random') again(); else lose(WHY.webrtc); }, wait); });
     p.on('error', e => { if (over || p !== peer) return; clearTimeout(timer); if (e.type === 'peer-unavailable') miss(); else lose(WHY[e.type] ?? 'Spojení se nepovedlo.'); });
   }
   const lobby = () => `${PRE}nahodny-${size}`;

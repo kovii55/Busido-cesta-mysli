@@ -412,12 +412,6 @@ export function readReview(json, quiz) {
   return { overall: String(json.overall ?? ''), logic: json.logic && Number.isFinite(l) ? { score: Math.round(Math.max(0, Math.min(100, l))), comment: String(json.logic.comment ?? '') } : null, grades: quiz.map((q, i) => { const x = g.find(o => Number(o.n) === i + 1) ?? g[i]; return { score: Math.round(Math.max(0, Math.min(100, Number(x.score)))), weight: weightOf(x.weight), comment: String(x.comment ?? '') }; }) };
 }
 export const localReview = quiz => ({ overall: '', grades: quiz.map(q => ({ score: q.score, weight: q.weight, comment: q.comment })) });
-// Logika bez AI: podle výsledku a ztrát
-export function localLogic(sim) {
-  const part = team => { const l = sim.units.filter(u => u.team === team); return l.filter(u => u.hp > 0).length / l.length; };
-  const score = Math.round(sim.over === 'win' ? 55 + 45 * part('ally') : 40 * (1 - part('enemy')));
-  return { score, comment: 'Bez AI se počítá jen z výsledku a ztrát.' };
-}
 export function total(review) {
   const w = review.grades.reduce((s, g) => s + g.weight, 0);
   return w ? Math.round(review.grades.reduce((s, g) => s + g.score * g.weight, 0) / w) : null;

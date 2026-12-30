@@ -5,11 +5,15 @@ import { showTag } from './social.js';
 import { explain } from './cloud.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NAME = { 3: 'Šarvátka 3 na 3', 5: 'Střet 5 na 5', 10: 'Velká bitva 10 na 10' };
-export const describe = c => `${NAME[c.size]}, ${c.even ? 'souměrná' : 'různorodá'} mapa, ${TIMES[c.time]} tempo (${c.time} s na rozkaz)`;
+export const describe = c => `${NAME[c.size]}, ${c.even ? 'souměrná' : 'různorodá'} mapa, ${TIMES[c.time]} tempo (${c.time} s na rozkaz), ${c.rated ? 'hodnocená' : 'přátelská'}`;
+const SHOUTS = { 3: 3, 5: 4, 10: 5 };
+// Všechno, na čem se dva hráči domlouvají, přehledně pod sebou
+export const details = c => `<table class="terms">${[['Bitva', NAME[c.size]], ['Mapa', c.even ? '⚖️ Souměrná: obě strany mají stejný terén' : '🏞 Různorodá: každá strana má jiný terén a jiný počet úkrytů'], ['Čas na rozkaz', `${c.time} s v každé pauze (${TIMES[c.time]}), na první rozkaz 3 minuty`], ['Rozkazy týmu', `první a pak nejvýš ${SHOUTS[c.size]}× za bitvu`], ['Hodnocení', c.rated ? '🏆 S body cti a Logikou, kterou hodnotí AI' : '🤝 Přátelská: žádné body, žádné hodnocení'], ['Výpadek přes 10 s', c.rated ? 'kdo ho způsobí nebo odejde, prohrává' : 'bitva prostě skončí']].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
 const STATE = { menu: '🟢 v menu', bitva: '⚔️ v bitvě', party: '👥 v party', pryc: '⚪ není ve hře' };
 
+const RATED = [[1, '🏆 S hodnocením a body cti'], ['', '🤝 Přátelská, bez hodnocení']];
 export function createPeople({ party, social, cloud, store, open, show, redraw, view, pick }) {
-  let say = '', tab = 'pratele', sure = '', chat = false, quick = { size: 3, even: true }, text = '', busy = false;
+  let say = '', tab = 'pratele', sure = '', chat = false, quick = { size: 3, even: true, rated: true }, text = '', busy = false;
   const me = () => { const c = store.card(); return { name: c.jmeno || 'Velitel', points: c.body }; };
   const invite = () => `${location.origin}${location.pathname}#party=${party.state.code}`;
   const who = p => `<div class="man"><b>${esc(p.name)}</b><small>${store.rankName(p.points)} · ${p.points}</small></div>`;
@@ -27,11 +31,11 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
   }
   function terms() { // domluva na bitvě
     const p = party.state, o = p.other, n = esc(o.name);
-    if (p.offer) return p.offer.mine ? `<p><b>Tvůj návrh:</b> ${describe(p.offer.cond)}.</p><p class="small">Čekám, jestli ho ${n} přijme…</p><button class="shout" data-pp="recall">Vzít návrh zpět</button>`
-      : `<p><b>${n} navrhuje:</b> ${describe(p.offer.cond)}.</p><div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>`;
+    if (p.offer) return p.offer.mine ? `<p><b>Tvůj návrh:</b></p>${details(p.offer.cond)}<p class="small">Čekám, jestli ho ${n} přijme…</p><button class="shout" data-pp="recall">Vzít návrh zpět</button>`
+      : `<p><b>${n} navrhuje:</b></p>${details(p.offer.cond)}<div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>`;
     if (p.agreed) return '<p>Domluveno, bitva začíná…</p>';
-    if (p.pen === 'me') return `${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10']], p.cond.size)}${chips('even', [[1, '⚖️ Souměrná mapa'], ['', '🏞 Různorodá mapa']], p.cond.even ? 1 : '')}${chips('time', Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), p.cond.time)}
-      <p class="small">${p.cond.even ? 'Obě strany mají stejný terén.' : 'Každá strana má jiný terén a jiný počet úkrytů.'} Čas platí na rozkaz v každé pauze.</p><button class="seal" data-pp="propose" ${o.busy ? 'disabled' : ''}>Navrhnout bitvu</button><button class="shout" data-pp="drop">Nechat výběr na druhém</button>`;
+    if (p.pen === 'me') return `${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10']], p.cond.size)}${chips('even', [[1, '⚖️ Souměrná mapa'], ['', '🏞 Různorodá mapa']], p.cond.even ? 1 : '')}${chips('time', Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), p.cond.time)}${chips('rated', RATED, p.cond.rated ? 1 : '')}
+      <p class="small">${p.cond.even ? 'Obě strany mají stejný terén.' : 'Každá strana má jiný terén a jiný počet úkrytů.'} Čas platí na rozkaz v každé pauze. ${p.cond.rated ? 'Hodnocená bitva mění body cti a AI hodnotí Logiku.' : 'Přátelská bitva se nikam nezapočítá.'}</p><button class="seal" data-pp="propose" ${o.busy ? 'disabled' : ''}>Navrhnout bitvu</button><button class="shout" data-pp="drop">Nechat výběr na druhém</button>`;
     const other = p.pen === 'other' && !party.canTake() ? `<p>${n} vybírá bitvu: ${describe(p.cond)}…</p>` : '';
     return o.busy ? `<p class="small">${n} je teď v bitvě. Až se vrátí do menu, můžete se domluvit.</p>` : other || `<button class="seal" data-pp="take">Vybrat bitvu</button><p class="small">Kdo začne první, ten vybírá podmínky. Druhý je přijme, nebo odmítne.</p>`;
   }
@@ -45,7 +49,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
     if (!p) return `${top}<button class="seal" data-pp="create">Založit party</button><p class="small">Dostaneš kód, který pošleš kamarádovi, nebo pozveš někoho z přátel.</p>${nameless()}
       <h3>Mám kód</h3><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-pp="join">Připojit se</button></div>
       <h3>Přátelé</h3>${signed() ? friendRows(social.friends().filter(f => f.state !== 'pryc').slice(0, 6)) || '<p class="small">Nikdo z přátel teď není ve hře.</p>' : ''}<button class="shout" data-go="friends">👥 Přátelé a žebříček</button>
-      <h3>Náhodný soupeř</h3>${chips('qsize', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10']], quick.size)}${chips('qeven', [[1, '⚖️ Souměrná mapa'], ['', '🏞 Různorodá mapa']], quick.even ? 1 : '')}<button class="shout" data-pp="random">Najít soupeře</button><p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
+      <h3>Náhodný soupeř</h3>${chips('qsize', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10']], quick.size)}${chips('qeven', [[1, '⚖️ Souměrná mapa'], ['', '🏞 Různorodá mapa']], quick.even ? 1 : '')}${chips('qrated', RATED, quick.rated ? 1 : '')}<button class="shout" data-pp="random">Najít soupeře</button><p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
       <p class="small">Hraje se přímo mezi oběma zařízeními, takže se dozvědí svoji IP adresu.</p>`;
     if (p.quick) return `${top}<p>${p.state === 'search' ? `Hledám soupeře na ${p.cond.size} na ${p.cond.size}…` : 'Soupeř nalezen, připravuji bojiště…'}</p><p class="small">Najdu jen toho, kdo hledá ve stejnou chvíli stejně velkou bitvu. Nech hru otevřenou.</p><button class="shout" data-pp="leave">Zrušit</button>`;
     const wait = { opening: 'Zakládám party…', joining: 'Připojuji se k party…', hello: 'Spojuji se…', back: 'Spojení vypadlo, zkouším to znovu…', wait: '' }[p.state];
@@ -79,7 +83,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
   const news = document.createElement('div'); news.id = 'zprava'; document.body.append(news);
   function banner() {
     const p = party.state, f = p?.offer && !p.offer.mine && open() !== 'duel' ? p.offer : null, c = !f && signed() ? social.calls()[0] : null;
-    const html = open() === null ? '' : f ? `<p><b>${esc(p.other.name)}</b> navrhuje: ${describe(f.cond)}.</p><div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>`
+    const html = open() === null ? '' : f ? `<p><b>${esc(p.other.name)}</b> navrhuje:</p>${details(f.cond)}<div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>`
       : c ? `<p><b>${esc(c.name)}</b> tě zve do party.</p><div class="pair"><button class="seal" data-come="${c.uid}">Přidat se</button><button class="shout" data-nope="${c.uid}">Odmítnout</button></div>` : '';
     if (news.dataset.h !== html) { news.dataset.h = html; news.innerHTML = html; news.classList.toggle('on', !!html); wire(news); }
   }
@@ -94,7 +98,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
       befriend: () => run(() => social.add(party.state.other.tag)), add: () => { const i = box.querySelector('#tag'); run(async () => { const t = await social.add(i.value); const n = root()?.querySelector('#tag'); if (n) n.value = ''; return t; }); },
     };
     on('[data-pp]', b => acts[b.dataset.pp]());
-    on('[data-set]', b => { const i = b.dataset.set.indexOf(':'), k = b.dataset.set.slice(0, i), v = b.dataset.set.slice(i + 1); if (k[0] === 'q') { quick = k === 'qsize' ? { ...quick, size: +v } : { ...quick, even: !!v }; refresh(); } else party.set({ [k]: k === 'even' ? !!v : +v }); });
+    on('[data-set]', b => { const i = b.dataset.set.indexOf(':'), k = b.dataset.set.slice(0, i), v = b.dataset.set.slice(i + 1); if (k[0] === 'q') { quick = k === 'qsize' ? { ...quick, size: +v } : k === 'qrated' ? { ...quick, rated: !!v } : { ...quick, even: !!v }; refresh(); } else party.set({ [k]: ['even', 'rated'].includes(k) ? !!v : +v }); });
     on('[data-ftab]', b => { tab = b.dataset.ftab; say = ''; refresh(); });
     on('[data-yes]', b => run(() => social.accept(b.dataset.yes)));
     on('[data-del]', b => { const u = b.dataset.del; if (!b.dataset.now && sure !== u) { sure = u; return refresh(); } sure = ''; run(() => social.remove(u)); });

@@ -15,8 +15,8 @@ export function battles() {
   // převod výsledků paměti ze starší verze
   return read(K.old, []).map(o => ({ d: o.d, size: 3, win: null, memory: o.score, logic: null, top: false }));
 }
-export function saveBattle(b) {
-  const l = battles(), r = rank(l), honor = Math.max(0, r.points + honorFor(b, r.points));
+export function saveBattle(b, again = false) { // again = oprava právě uložené bitvy (AI ji ohodnotila až napodruhé)
+  const l = battles(); if (again) l.pop(); const r = rank(l), honor = Math.max(0, r.points + honorFor(b, r.points));
   l.push({ d: dayOf(), ...b, honor, gain: honor - r.points, best: Math.max(r.best, at(honor)) });
   write(K.battles, l.slice(-1000)); return l;
 }
@@ -55,6 +55,11 @@ export function todayLine() {
   const part = CATS.map(([k, n]) => { const m = mean(values(l, k)); return m === null ? null : `${n} ${Math.round(m)} %`; }).filter(Boolean);
   return [`Dnes: ${l.length} ${l.length === 1 ? 'bitva' : l.length < 5 ? 'bitvy' : 'bitev'}`, ...part].join(' • ');
 }
+
+// Rozehrané hodnocené souboje. Kdo hru zavře, tomu se po novém spuštění souboj započítá jako prohra. beat = kdy hra naposledy žila (víc otevřených karet)
+const OPEN = 'busido.souboje';
+export function openDuel(id, rec) { const o = read(OPEN, {}); if (rec) o[id] = { ...rec, beat: Date.now() }; else delete o[id]; try { Object.keys(o).length ? localStorage.setItem(OPEN, JSON.stringify(o)) : localStorage.removeItem(OPEN); } catch {} }
+export const deadDuels = (age = 15000) => Object.entries(read(OPEN, {})).filter(([, r]) => r && Date.now() - r.beat > age);
 
 // --- hodnosti a odznaky ---
 // Body cti: výhra přidá, prohra ubere. S hodností se výhra vyplácí méně a prohra bolí víc; obojí mění Paměť a Logika.

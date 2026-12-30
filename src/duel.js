@@ -1,19 +1,21 @@
 // Bitva dvou hráčů. Každý počítá svůj tým a posílá jeho polohy, výstřely a rány; cizí tým je u něj loutka.
 // Mapa je souměrná a oba ji mají stejnou, soupeř je jen otočený o 180°. Zásah vždy vyhodnotí ten, komu bojovník patří.
 import { WEAPONS, setWeapon, remoteHit, remoteShot } from './sim.js';
+import { nearestFree } from './nav.js';
 const two = v => Math.round(v * 100) / 100, num = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0;
 const team = (sim, t) => sim.units.filter(u => u.team === t);
 
 // --- obrana proti upravené hře soupeře ---
 // Hlídač zpráv: jen známé druhy, rozumná velikost a rozumné tempo. 'cut' = spojení ukončit.
-const KINDS = ['hi', 'start', 'bye', 'ready', 's', 'tep', 'again', 'leave', 'full', 'msg', 'pen', 'offer', 'yes', 'no', 'off'];
+const KINDS = ['hi', 'start', 'bye', 'ready', 's', 'tep', 'again', 'leave', 'full', 'msg', 'pen', 'offer', 'yes', 'no', 'off', 'sync', 'snap', 'end'];
 const short = v => typeof v === 'string' ? v.length <= 240 : v === null || typeof v !== 'object' || (Object.keys(v).length <= 12 && Object.values(v).every(q => typeof q === 'string' && q.length < 40)); // text, číslo, nebo vzhled Velitele
 export function createGuard() {
   let tokens = 120, last = null, bad = 0;
   return function check(m, now = Date.now()) {
     tokens = Math.min(120, tokens + (last === null ? 0 : (now - last) / 1000 * 40)); last = now; // běžně chodí asi 14 zpráv za sekundu
     if (--tokens < 0) return 'cut';
-    const ok = m && typeof m === 'object' && !Array.isArray(m) && KINDS.includes(m.k) && Object.keys(m).length <= 8 && Object.entries(m).every(([k, v]) => ['u', 'e', 'w'].includes(k) || short(v))
+    const ok = m && typeof m === 'object' && !Array.isArray(m) && KINDS.includes(m.k) && Object.keys(m).length <= 8 && Object.entries(m).every(([k, v]) => ['u', 'e', 'w', 'm'].includes(k) || short(v))
+      && (m.m === undefined || (Array.isArray(m.m) && m.m.length <= 10 && m.m.every(q => Array.isArray(q) && q.length <= 8)))
       && (m.u === undefined || (Array.isArray(m.u) && m.u.length <= 10 && m.u.every(q => Array.isArray(q) && q.length <= 8)))
       && (m.e === undefined || (Array.isArray(m.e) && m.e.length <= 200 && m.e.every(q => Array.isArray(q) && q.length <= 5)))
       && (m.w === undefined || m.w === 0 || m.w === 1 || (Array.isArray(m.w) && m.w.length <= 10)) && (m.v === undefined || (typeof m.v === 'string' && m.v.length < 12));
@@ -46,6 +48,35 @@ export function flow(sim, all = false) {
 }
 // Jak rychle má běžet bitva u mě: kdo je napřed, zpomalí, kdo je pozadu, malinko přidá. 0 = bez soupeře to dál nejde.
 export const tempo = lead => lead < 0.02 ? 1.12 : lead <= 0.5 ? 1 : Math.max(0, 1 - (lead - 0.5) / 0.4);
+// --- výpadek spojení ---
+// Kdo je online, hraje dál a soupeřovi bojovníci se u něj zatím brání sami. Po návratu platí jeho stav bitvy a druhý ho převezme.
+export const DROP = 10000, QUIET = 2000; // ms: jak dlouho smí jeden výpadek trvat; po jak dlouhém tichu se za výpadek považuje
+export function stand(sim) {
+  const N = sim.net; if (N.stand) return; flow(sim, true); N.stand = true; N.out = []; sim.corps = [];
+  for (const u of team(sim, 'enemy')) Object.assign(u, { hp0: u.hp, go: u.to && Math.hypot(u.to.x - u.x, u.to.z - u.z) > 0.12 ? 0 : 1e9, via: null, lurk: false, path: [], goal: null, aim: 0 }); // kdo byl na cestě, jde dál
+}
+// srovnaný začátek další výměny: nic starého už neplatí
+function settle(sim) {
+  const N = sim.net; N.stand = false; N.out = []; N.box = []; N.owed = {}; N.hits = {}; N.t = sim.t;
+  for (const u of team(sim, 'enemy')) Object.assign(u, { to: { x: u.x, z: u.z }, path: [], goal: null, hp0: 100 });
+}
+// Čí stav platí: kdo výpadek nezavinil, pak kdo mezitím hrál, pak zakladatel. f = moje vina, s = hrál jsem dál
+export const rules = (me, he, host) => me.f !== he.f ? me.f < he.f : me.s !== he.s ? me.s > he.s : host;
+const line = (u, sgn) => [two(-u.x), two(-u.z), two(u.face + Math.PI), Math.round(u.hp), u.crouch ? 1 : 0, two(Math.min(9, sgn - u.atk)), two(u.aim), two(u.cooldown)];
+export function snapshot(sim) {
+  flow(sim, true); const m = { k: 'snap', t: two(sim.t), u: team(sim, 'ally').map(u => line(u, sim.t)), m: team(sim, 'enemy').map(u => line(u, sim.t)) };
+  settle(sim); return m;
+}
+// Vrací false, když je stav nemožný (víc ran, než soupeř za dobu výpadku stihne dát)
+export function adopt(sim, m) {
+  const ours = team(sim, 'ally'), foes = team(sim, 'enemy'); if (!Array.isArray(m.u) || !Array.isArray(m.m) || m.u.length !== foes.length || m.m.length !== ours.length) return false;
+  const lost = ours.reduce((a, u, i) => a + Math.max(0, u.hp - num(m.m[i][3], 0, 200)), 0), can = foes.reduce((a, f) => a + WEAPONS[f.weapon].dmg * 1.6 * (2 + 13 / WEAPONS[f.weapon].cd), 0);
+  if (lost > can || Math.abs(num(m.t, 0, 1e5) - sim.t) > 14) return false;
+  sim.t = num(m.t, 0, 1e5); sim.projectiles = [];
+  const put = (u, q, own) => { const x = num(q[0], -20, 20), z = num(q[1], -20, 20), p = own ? nearestFree(sim.grid, x, z) : { x, z }; Object.assign(u, { x: p.x, z: p.z, face: num(q[2], -99, 99), hp: Math.min(u.hp, num(q[3], 0, 200)), crouch: !!q[4], atk: sim.t - num(q[5], 0, 9), aim: num(q[6], 0, 2), cooldown: num(q[7], 0, 30), path: [], goal: null }); if (own) Object.assign(u, { trail: [], tuck: null, pin: null, flee: null, nest: null, stun: 0 }); };
+  ours.forEach((u, i) => put(u, m.m[i], true)); foes.forEach((u, i) => put(u, m.u[i], false));
+  settle(sim); return true;
+}
 export function unpack(sim, m) {
   const foes = team(sim, 'enemy'), ours = team(sim, 'ally'), N = sim.net, owed = N.owed ??= {}, t = num(m.t, 0, 1e5), gap = Math.max(0, t - (N.t ?? t)); N.t = Math.max(N.t ?? 0, t);
   if (Array.isArray(m.u)) foes.forEach((f, i) => {

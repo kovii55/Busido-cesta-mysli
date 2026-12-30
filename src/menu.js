@@ -21,7 +21,7 @@ const SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 }; // míst
 
 export const campOf = theme => SCENES[theme] ?? 3;
 
-export function createMenu({ root, view, start, startStory, showSettings, scene, startDuel, full, version }) {
+export function createMenu({ root, view, start, startStory, showSettings, scene, startDuel, full, version, closing }) {
   let screen = null, pick = store.lastPick(), tab = 'helmet', sure = false, note = '', buying = '';
   const earned = () => Object.entries(store.BADGES).filter(([k]) => store.hasBadge(k)).map(([, b]) => `${b[0]} ${b[1]}`);
   const games = createMini({ root, back: () => api.show('mini'), badges: earned, today: () => store.dayOf() });
@@ -40,7 +40,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
   const go = box => box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { note = ''; account.leave(); people.leave(); api.show(b.dataset.go); });
   const people = createPeople({ party, social, cloud, store, view, open: () => screen, pick: () => pick, show: s => api.show(s), redraw: go });
   setInterval(() => party.tick(), 500); setInterval(() => people.refresh(), 5000);
-  addEventListener('pagehide', () => party.leave());
+  addEventListener('pagehide', () => { closing?.(); party.leave(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   const api = {
     cloud, party,
     get open() { return screen !== null; },

@@ -798,7 +798,7 @@ const elbow = (sim, a, b) => {
 };
 // Těla jsou pevná: kdo se překrývá, odstrčí se. Jdoucí odtlačí stojícího víc než on jeho; kdo se protlačuje, sune se bokem.
 function separate(sim) {
-  const list = alive(sim), walks = u => u.path.length > 0 && u.movedT === sim.t, puppet = u => sim.net && u.team === 'enemy';
+  const list = alive(sim), walks = u => u.path.length > 0 && u.movedT === sim.t, puppet = u => sim.net && !sim.net.stand && u.team === 'enemy';
   for (let pass = 0; pass < 6; pass++) {
     let hit = false;
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
@@ -853,7 +853,7 @@ export function remoteHit(sim, src, tgt, sneak) { src.sneak = sneak; hurt(sim, s
 export function remoteShot(sim, src, tgt, blind) { fire(sim, src, tgt, blind ? 'porost' : null); if (sim.projectiles.length) sim.projectiles.at(-1).echo = true; }
 
 function hurt(sim, src, tgt, dmg) {
-  if (sim.net && tgt.team === 'enemy') { sim.net.last[tgt.id] = src.id; sim.net.out.push(['h', mate(sim, src), mate(sim, tgt), src.hidden ? 1 : 0]); return; } // ránu vyhodnotí soupeřovo zařízení
+  if (sim.net && !sim.net.stand && tgt.team === 'enemy') { sim.net.last[tgt.id] = src.id; sim.net.out.push(['h', mate(sim, src), mate(sim, tgt), src.hidden ? 1 : 0]); return; } // ránu vyhodnotí soupeřovo zařízení
   if (tgt.brace?.includes(src.id) && WEAPONS[src.weapon].ranged) { dmg = Math.round(dmg * 0.35); tgt.brace = null; sim.log.push({ t: sim.t, text: `${tgt.name} střelu čekal a uhnul` }); }
   if (src.edge?.includes(tgt.id)) { dmg = Math.round(dmg * 1.35); src.edge = null; }
   if (tgt.misled) { dmg = Math.round(dmg * 1.25); tgt.misled = false; }
@@ -890,7 +890,7 @@ function fire(sim, u, tgt, at = null) {
   const end = block ?? (over ? { x: tgt.x + (tgt.x - u.x) * far, z: tgt.z + (tgt.z - u.z) * far } : tgt);
   sim.projectiles.push({ from: { x: u.x, z: u.z }, to: { x: end.x, z: end.z }, k: 0, dur: dist(u, end) / w.speed, arc: !!w.arc, src: u.id, tgt: tgt.id, over, at, block: block ? block.feature?.id ?? 'ground' : null });
   sim.shotAt[u.id] = sim.t;
-  if (sim.net && u.team === 'ally') sim.net.out.push(tgt.id && !at ? ['s', mate(sim, u), mate(sim, tgt)] : ['s', mate(sim, u), -1, -tgt.x, -tgt.z]);
+  if (sim.net && !sim.net.stand && u.team === 'ally') sim.net.out.push(tgt.id && !at ? ['s', mate(sim, u), mate(sim, tgt)] : ['s', mate(sim, u), -1, -tgt.x, -tgt.z]);
   if (u.team === 'enemy') sim.lastEnemyShot = sim.t;
   if (u.weapon === 'teppo') sim.fx.push({ type: 'smoke', x: u.x, z: u.z, t: sim.t });
   if (u.team === 'enemy') sim.seen[u.id] = { x: u.x, z: u.z, t: sim.t, armed: true }; // výstřel ho prozradí
@@ -1818,7 +1818,7 @@ export function step(sim, dt = 0.05) {
   for (const u of alive(sim)) {
     if (u.hp <= 0) continue;
     if (u.team === 'ally') { enter(sim, u.squad); runStep(sim, u, dt); snipe(sim, u); }
-    else if (!sim.net) enemyAI(sim, u, dt);
+    else if (!sim.net || sim.net.stand) enemyAI(sim, u, dt); // stand = soupeři vypadlo spojení, jeho lidé se brání sami
     else if (u.to) follow(u, dt); // loutka soupeře
   }
   for (const u of alive(sim, 'ally')) if (u.followed > sim.t - 1 && !(u.squad === undefined) && formationLeader(sim, u) !== u) leaveTrail(u, dt);
@@ -1846,7 +1846,7 @@ export function step(sim, dt = 0.05) {
 // Záchrana: kdo se zasekl a nikam nemůže, objeví se na nejbližším místě, odkud se dá jít dál (nejvýš o 4 m vedle)
 function unstick(sim) {
   for (const u of alive(sim)) {
-    if (u.stun > sim.t || (sim.net && u.team === 'enemy')) { u.pin = null; continue; }
+    if (u.stun > sim.t || (sim.net && !sim.net.stand && u.team === 'enemy')) { u.pin = null; continue; }
     const wants = u.path.length > 0 && u.movedT === sim.t, p = u.pin;
     if (sim.tick % 20 === 0 && trapped(sim.grid, u)) u.jail = (u.jail ?? 0) + 1; else if (sim.tick % 20 === 0) u.jail = 0;
     if (!wants || !p || dist(p, u) > 0.6 || sim.t - Math.max(u.atk ?? -9, u.cutT ?? -9) < 1.5) u.pin = wants ? { x: u.x, z: u.z, t: sim.t } : p && sim.t - p.seen < 0.5 ? p : null;
