@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-eJcpj3cTKFLUndtb7zB/ysKqTFtBzuTHZg/JL71Kxj4=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://mqtt.eclipseprojects.io:443 wss://test.mosquitto.org:8081 http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-rR4wIAT7FgZLISQaHmleRWchN8KgfjJtojeWc6vd5XQ=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://mqtt.eclipseprojects.io:443 wss://test.mosquitto.org:8081 http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -25,7 +25,7 @@ html,body{height:100%;overflow:hidden;background:#3a2e25;color:#f1e4c9;font:15px
 #card.planning #cardBody{max-height:39vh}#card.planning .chips button{font-size:12px;padding:5px 8px}.hint{margin:3px 0;color:#f0d9a0}
 .tabs button{padding:5px 7px}#card.busy{pointer-events:none;opacity:.8}#cardBody summary{font-size:13px}
 .shout{width:100%;margin-top:6px;font-size:13px}.shout:disabled{opacity:.5}.ask{font-size:16px;margin:4px 0 8px}.big{font-size:20px;color:#f0d9a0;margin:2px 0 6px}
-.quiz #c{filter:blur(16px) brightness(.55)}.quiz #labels,.quiz #zoom,.quiz #sent{display:none}.quiz #hud button:not(#gear):not(#terrain){pointer-events:none;opacity:.35}
+.quiz #c{filter:blur(16px) brightness(.55)}.quiz #labels,.quiz #zoom,.quiz #sent{display:none}.quiz #hud button:not(#gear):not(#terrain):not(#house){pointer-events:none;opacity:.35}
 .stick{position:sticky;bottom:0}
 .weapon{margin:0 0 9px;font-size:13px}.weapon b{font-size:15px;color:#f0d9a0}.weapon span{opacity:.75}
 .label.place{font-size:10px;background:#3a2e2599;border-style:dashed;color:#f0d9a0}
@@ -74,9 +74,10 @@ input[type=range]{padding:0;accent-color:#b8292f}
 #cupBot{display:flex;gap:8px}#cupBot button{flex:1}.vitez{position:fixed;inset:0;background:#1a120cd9;display:flex;align-items:center;justify-content:center;text-align:center;z-index:5;padding:20px}.vitez h2{color:#ffd978;margin:8px 0}.pohar{animation:pohar .9s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 0 18px #ffd97888)}@keyframes pohar{from{transform:scale(0) rotate(-25deg)}to{transform:none}}
 #coach{position:fixed;left:6px;right:48px;top:calc(44px + env(safe-area-inset-top));max-width:460px;margin:auto;display:none;gap:9px;background:#f0e2bff2;color:#2a1a10;border:2px solid #b8292f;border-radius:12px;padding:8px 10px;z-index:6;box-shadow:0 4px 16px #0008}#coach.on{display:flex}#coach .face{font-size:28px;line-height:1}#coach p{font-size:14px;line-height:1.35}#coach .chips{align-items:center;margin:6px 0 0}#coach button{background:#b8292f;border-color:#8c1d23;color:#fff;font-size:13px}#coach button[data-coach=off]{background:none;color:#5a3a22;border-color:#b79a68}#coach small{margin-left:auto;opacity:.7;font-size:12px}
 .lit{outline:3px solid #ffd978!important;outline-offset:2px;animation:lit .9s ease-in-out infinite alternate}@keyframes lit{from{box-shadow:0 0 0 #ffd97800}to{box-shadow:0 0 14px #ffd978}}
-.bout #terrain{display:none}.crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin:6px 0}.crew .man{background:#2f251d;border:1px solid #8a7050;border-radius:10px;padding:6px;text-align:center;overflow:hidden}.crew .man small{display:block;font-size:11.5px;opacity:.85}
+.play.on{font-size:18px;letter-spacing:2px}.mode.stay{cursor:default;border:1px solid #8a7050}.grid button:disabled{opacity:.45;cursor:default}.chips button:disabled{opacity:.45;cursor:default}.bout #terrain,.begun #terrain{display:none}.crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin:6px 0}.crew .man{background:#2f251d;border:1px solid #8a7050;border-radius:10px;padding:6px;text-align:center;overflow:hidden}.crew .man small{display:block;font-size:11.5px;opacity:.85}
 .terms td{vertical-align:top;font-size:13px;padding:4px 5px}.terms td:first-child{opacity:.75;white-space:nowrap}
-.secs{display:inline-flex;align-items:center;gap:5px}.secs input{width:52px;font-size:16px;padding:3px 5px;text-align:center}
+/* vypadá jako ostatní „Čekat…“: jedno tlačítko v jednom rámečku */
+.secs{display:inline-flex;align-items:center;gap:5px;background:#4a3a2c;border:1px solid #8a7050;border-radius:8px;padding-left:8px;font-size:12px;overflow:hidden}.secs input{width:38px;font-size:16px;padding:0 3px;height:22px;text-align:center;border-radius:5px}.chips .secs button{align-self:stretch;border:0;border-left:1px solid #8a7050;border-radius:0;background:#b8292f33;margin-left:2px}
 #stall{position:fixed;left:50%;transform:translateX(-50%);top:calc(78px + env(safe-area-inset-top));background:#3a2e25ee;border:1px solid #e0b45a;border-radius:10px;padding:7px 12px;font-size:13px;pointer-events:none;display:none;text-align:center;max-width:86vw;z-index:4}#stall.on{display:block}.quiz #stall,.menu #stall{display:none}
 #ucet .key{font-size:16px;letter-spacing:1px;overflow-wrap:anywhere}#ucet a{color:#e0b45a}
 #lide .duo{align-items:center}.duo,.pair{display:flex;gap:8px;align-items:stretch}.pair>button{flex:1;margin-top:6px}.duo{align-items:center;margin:6px 0}.duo .man{flex:1;background:#2f251d;border:1px solid #8a7050;border-radius:10px;padding:8px;text-align:center}.man small,.friend small{display:block;opacity:.85;font-size:12.5px}.mids{justify-content:center}
@@ -335,13 +336,23 @@ function risky(fear, a, b) {
     return d < Math.min(f.r * 0.9, Math.hypot(a.x - f.x, a.z - f.z), Math.hypot(b.x - f.x, b.z - f.z)) - 0.15;
   });
 }
-function findPath(g, from, to, fear = null) {
-  const goal = nearestFree(g, to.x, to.z), shy = !!fear?.length;
-  if (clearLine(g, from, goal) && !(shy && risky(fear, from, goal))) return [goal];
-  const dread = shy ? (n) => {
-    const x = toWorld(n % N), z = toWorld(n / N | 0);
+function findPath(g, from, to, fear = null, shade = null) {
+  const goal = nearestFree(g, to.x, to.z), shy = !!fear?.length, known2 = shade && new Float32Array(N * N).fill(-1);
+  const lit = shade ? (x, z) => {
+    const n = idx(toCell(x), toCell(z));
+    return known2[n] < 0 ? known2[n] = shade(toWorld(n % N), toWorld(n / N | 0)) : known2[n];
+  } : null;
+  const along = (a, b) => {
     let c = 0;
-    for (const f of fear) {
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    for (let t2 = 0.5; t2 < d; t2++) c += lit(a.x + (b.x - a.x) * t2 / d, a.z + (b.z - a.z) * t2 / d);
+    return c;
+  };
+  if (clearLine(g, from, goal) && !(shy && risky(fear, from, goal)) && !(lit && along(from, goal) > 0)) return [goal];
+  const dread = shy || lit ? (n) => {
+    const x = toWorld(n % N), z = toWorld(n / N | 0);
+    let c = lit ? lit(x, z) : 0;
+    if (shy) for (const f of fear) {
       const d = Math.hypot(f.x - x, f.z - z);
       if (d < f.r) c += 9 * (1 - d / f.r) + 2;
     }
@@ -400,7 +411,7 @@ function findPath(g, from, to, fear = null) {
   let cur = from, k = 0;
   while (k < cells.length) {
     let far = k;
-    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m]) && !(shy && risky(fear, cur, cells[m]))) {
+    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m]) && !(shy && risky(fear, cur, cells[m])) && !(lit && along(cur, cells[m]) > cells.slice(k, m + 1).reduce((a, q) => a + lit(q.x, q.z), 0) + 0.4)) {
       far = m;
       break;
     }
@@ -503,8 +514,8 @@ function placeForts({ r, size: size3, world, features, base, trees }) {
   return forts;
 }
 function turnFort(f) {
-  const back2 = { s: "n", n: "s", e: "w", w: "e" };
-  const q = { ...f, x0: -f.x1, x1: -f.x0, z0: -f.z1, z1: -f.z0, x: -f.x, z: -f.z, home: -f.home, stairs: f.stairs.map((s) => ({ ...s, dir: back2[s.dir], a: -s.b, b: -s.a })) };
+  const back3 = { s: "n", n: "s", e: "w", w: "e" };
+  const q = { ...f, x0: -f.x1, x1: -f.x0, z0: -f.z1, z1: -f.z0, x: -f.x, z: -f.z, home: -f.home, stairs: f.stairs.map((s) => ({ ...s, dir: back3[s.dir], a: -s.b, b: -s.a })) };
   q.walls = wallsOf(q);
   q.spots = spotsOf(q);
   return q;
@@ -807,7 +818,7 @@ function makeWorld(seed2 = Date.now(), { size: size3 = 3, duel: duel2 = null, ev
 }
 var turn = (o2) => ({ ...o2, x: -o2.x, z: -o2.z, ...o2.pts ? { pts: o2.pts.map((p) => ({ ...p, x: -p.x, z: -p.z })) } : {} });
 function turnWorld(w, sideOf) {
-  const n = {}, back2 = (l) => l.map(turn), forts = w.forts.map((f) => ({ ...turnFort(f) }));
+  const n = {}, back3 = (l) => l.map(turn), forts = w.forts.map((f) => ({ ...turnFort(f) }));
   const features = w.features.map((f) => {
     const q = turn(f);
     q.side = f.side === "middle" ? "middle" : sideOf(q.z);
@@ -824,9 +835,9 @@ function turnWorld(w, sideOf) {
     ...w,
     features,
     forts,
-    hills: back2(w.hills),
-    trees: back2(w.trees),
-    solids: back2(w.solids),
+    hills: back3(w.hills),
+    trees: back3(w.trees),
+    solids: back3(w.solids),
     crossings: w.crossings.map((c) => ({ ...c, x: -c.x })),
     river: w.river && { ...w.river, p: -w.river.p },
     riverZ: (x) => -w.riverZ(-x),
@@ -1453,7 +1464,12 @@ var CLOSE = 2.5;
 var noticedBy = (sim2, u) => foesOf(sim2, u).some((f) => dist(f, u) <= NOTICE && !blockedBy(sim2, f, u) && !terrainBlocked(sim2, f, u));
 function updateStealth(sim2, initial = false) {
   for (const u of sim2.units) {
-    const inside2 = !!bushAt(sim2, u);
+    const den = bushAt(sim2, u), inside2 = !!den;
+    if (u.team === "enemy" && den) u.den = den.id;
+    if (u.team === "enemy" && !initial) {
+      if (u.wasHid && !u.hidden && u.den) flushed(sim2, u.den);
+      u.wasHid = u.hidden;
+    }
     if (inside2 && !u.inBush) u.spotted = !initial && noticedBy(sim2, u);
     if (!inside2) u.spotted = false;
     u.inBush = inside2;
@@ -1561,11 +1577,11 @@ function endMarch(sim2) {
   const formed2 = order.length > 1;
   sim2.formation = formed2 ? { ...m.restore, order } : null;
   if (formed2) {
-    const [head, ...rest2] = order;
-    if (marched(head)) resetUnit(sim2.byId[head], [...m.goal ? [{ type: "move_to", point: m.goal, peace: true }] : [], { type: "hold_position" }]);
-    for (const id of rest2) resetUnit(sim2.byId[id], [{ type: "formation_follow", leader: head }]);
-    if (marched(head)) {
-      startTrail(sim2, sim2.byId[head], []);
+    const [head2, ...rest2] = order;
+    if (marched(head2)) resetUnit(sim2.byId[head2], [...m.goal ? [{ type: "move_to", point: m.goal, peace: true }] : [], { type: "hold_position" }]);
+    for (const id of rest2) resetUnit(sim2.byId[id], [{ type: "formation_follow", leader: head2 }]);
+    if (marched(head2)) {
+      startTrail(sim2, sim2.byId[head2], []);
       sim2.formUp = 0;
     }
   }
@@ -1676,6 +1692,14 @@ function formTogether(sim2, u, s) {
   sim2.formUp = sim2.t + 7 + order.length / 3;
   return true;
 }
+function denOf(sim2, u) {
+  const s = u.queue[u.step];
+  if (s && !["take_cover", "hide_in_bush", "ambush_in_bush", "hold_position", "wait_until"].includes(s.type) && !(s.type === "follow_group" && u.duck)) return null;
+  const rock2 = u.hide && dist(u, u.hide) < 1.6 && sim2.world.features.find((f) => f.id === u.hide.id);
+  if (rock2) return rock2.type === "boulder" ? rock2 : null;
+  const bush = u.bush && sim2.world.features.find((f) => f.id === u.bush);
+  return bush && dist(u, bush) < bush.radius + 0.6 ? bush : null;
+}
 function followed(sim2, who2) {
   if (who2.unit) {
     const u = sim2.byId[who2.unit], f2 = u.hp > 0 && formationIn(sim2, u.squad);
@@ -1693,8 +1717,16 @@ function suspect(sim2, id) {
   return true;
 }
 var inSuspect = (sim2, e) => Object.entries(sim2.suspects).find(([id, s]) => !s.empty && dist(e, s) < sim2.world.features.find((f) => f.id === id).radius + 0.3);
+function flushed(sim2, id) {
+  for (const o2 of alive(sim2, "ally")) for (const q of o2.queue.slice(o2.step)) if (q.type === "fire_at" && q.feature === id) q.off = true;
+}
 function rustle(sim2, src, p) {
   const f = sim2.world.features.find((q) => q.id === p.at), foe = alive(sim2, "enemy").filter((e) => dist(e, f) < f.radius + 0.4).sort((a, b) => dist(a, f) - dist(b, f))[0];
+  const luck2 = rng(sim2.world.seed + Math.floor(sim2.t * 20)), told = !!sim2.suspects[p.at] || !foe?.hidden;
+  if (foe && !told && luck2() >= 1 / 3) {
+    sim2.log.push({ t: sim2.t, text: `${src.name} vystřelil do místa „${f.name}“ – nic se nepohnulo` });
+    return;
+  }
   if (!foe) {
     sim2.log.push({ t: sim2.t, text: `${src.name} vystřelil do místa „${f.name}“ – nic se nepohnulo` });
     if (sim2.suspects[p.at]) sim2.suspects[p.at].empty = true;
@@ -1709,7 +1741,7 @@ function rustle(sim2, src, p) {
   sim2.seen[foe.id] = { x: foe.x, z: foe.z, t: sim2.t, armed: true };
   if (was) foe.stun = sim2.t + 1.5;
   sim2.log.push({ t: sim2.t, text: `${src.name} vystřelil do místa „${f.name}“ a někdo tam byl!` });
-  if (rng(sim2.world.seed + Math.floor(sim2.t * 20))() < 0.7) hurt(sim2, src, foe, WEAPONS[src.weapon].dmg);
+  if (!told || luck2() < 0.7) hurt(sim2, src, foe, WEAPONS[src.weapon].dmg);
 }
 function release(sim2, u, inherit = true) {
   enter(sim2, u.squad);
@@ -1793,9 +1825,9 @@ function applyOne(sim2, plan2) {
     next[boss] = [{ type: "away", own: true }, ...own2, { type: "move_to", rejoin: true }, ...before];
     sim2.formUp = 0;
   } else if (plan2.formation || next[boss]) sim2.away = null;
-  const head = old?.order[0];
-  if (head && quiet(head) && !alone2) {
-    for (const id of old.order) if (!next[id] && followStep(sim2.byId[id])) next[id] = next[head].map((s) => ({ ...s }));
+  const head2 = old?.order[0];
+  if (head2 && quiet(head2) && !alone2) {
+    for (const id of old.order) if (!next[id] && followStep(sim2.byId[id])) next[id] = next[head2].map((s) => ({ ...s }));
   }
   const movers = alive3.filter((id) => quiet(id) && next[id].some((s) => s.peace && TRAVEL.includes(s.type)));
   const way = (id) => signature(next[id].filter((s) => TRAVEL.includes(s.type)));
@@ -1882,8 +1914,8 @@ function startTrail(sim2, lead, steps2) {
   lead.course = lead.heading;
   lead.lateT = 0;
 }
-function trailPoint(lead, back2) {
-  let prev = lead, left2 = back2;
+function trailPoint(lead, back3) {
+  let prev = lead, left2 = back3;
   const trail = lead.trail ?? [];
   for (let i = trail.length - 1; i >= 0; i--) {
     const p = trail[i], d = dist(prev, p);
@@ -1939,16 +1971,16 @@ function slotPoint(sim2, u, leaderId) {
     const from = !sim2.muster && !rigid && f.shape === "double" && q.back > 0 ? trailPoint(real, gap2 * q.back) : { x: lead.x - Math.sin(h) * gap2 * q.back, z: lead.z - Math.cos(h) * gap2 * q.back };
     p = { x: from.x + Math.cos(h) * gap2 * q.side, z: from.z - Math.sin(h) * gap2 * q.side };
     const bank = (o2) => sim2.world.river ? Math.sign(o2.z - sim2.world.riverZ(o2.x)) : 0, ok = (o2) => walkable(sim2.grid, o2.x, o2.z) && !fortOf(sim2, o2) && (!sim2.world.river || bank(o2) === bank(lead) || real.path?.length && Math.abs(lead.z - sim2.world.riverZ(lead.x)) < sim2.world.river.w);
-    const old = u.tuck, keep = old?.lead === leaderId && !sim2.muster && sim2.t - old.seen < 0.2;
-    const sq = keep ? old.sq : !sim2.muster && squeezed(sim2, real, f), aim = 1 + (q.back < 0 ? -0.6 * q.back : q.back) + Math.abs(q.side) * 0.45, rank2 = rankOf(sim2, u, leaderId) + 1;
+    const old = u.tuck, keep2 = old?.lead === leaderId && !sim2.muster && sim2.t - old.seen < 0.2;
+    const sq = keep2 ? old.sq : !sim2.muster && squeezed(sim2, real, f), aim = 1 + (q.back < 0 ? -0.6 * q.back : q.back) + Math.abs(q.side) * 0.45, rank2 = rankOf(sim2, u, leaderId) + 1;
     const lane = sq || stands || rigid || sim2.muster || aim >= rank2 ? trail : trailPoint(real, gap2 * aim);
     const full = p, at2 = (k) => ({ x: full.x + (lane.x - full.x) * k, z: full.z + (lane.z - full.z) * k });
-    const want = keep ? old.want : sq ? 1 : [0, 0.3, 0.6, 0.85].find((k) => {
+    const want = keep2 ? old.want : sq ? 1 : [0, 0.3, 0.6, 0.85].find((k) => {
       const c = at2(k);
       return ok(c) && (stands || sim2.muster || clearLine(sim2.grid, c, lane));
     }) ?? 1;
     const was = old?.lead === leaderId && sim2.t - old.t < 1 ? old : { k: want, t: sim2.t }, step2 = 1.4 * (sim2.t - was.t);
-    u.tuck = { lead: leaderId, t: sim2.t, want, sq, seen: keep ? old.seen : sim2.t, k: was.k + Math.max(-step2, Math.min(step2 * 1.5, want - was.k)) };
+    u.tuck = { lead: leaderId, t: sim2.t, want, sq, seen: keep2 ? old.seen : sim2.t, k: was.k + Math.max(-step2, Math.min(step2 * 1.5, want - was.k)) };
     p = at2(u.tuck.k);
   }
   return nearestFree(sim2.grid, p.x, p.z);
@@ -1956,8 +1988,8 @@ function slotPoint(sim2, u, leaderId) {
 function rearPoint(sim2, s) {
   const lead = sim2.muster ?? sim2.byId[s.leader], f = sim2.formation;
   const depth = f ? Math.max(...layout(f).map((p2) => p2.back)) * f.spacing : 0;
-  const back2 = depth + s.tail;
-  const p = sim2.muster ? { x: lead.x - Math.sin(lead.face) * back2, z: lead.z - Math.cos(lead.face) * back2 } : trailPoint(lead, back2);
+  const back3 = depth + s.tail;
+  const p = sim2.muster ? { x: lead.x - Math.sin(lead.face) * back3, z: lead.z - Math.cos(lead.face) * back3 } : trailPoint(lead, back3);
   return nearestFree(sim2.grid, p.x, p.z);
 }
 var followersOf = (sim2, u) => alive(sim2, u.team).filter((o2) => o2.queue[o2.step]?.type === "formation_follow" && !o2.queue[o2.step].tail && o2.queue[o2.step].leader === u.id);
@@ -2042,13 +2074,54 @@ function goTo(sim2, u, p, exact2 = false) {
 var solo = (sim2, u) => u.team === "ally" && !!WEAPONS[u.weapon].ranged && u.queue[u.step]?.type !== "formation_follow" && !(sim2.formation?.order[0] === u.id && sim2.away !== u.id && followersOf(sim2, u).length);
 var blades = (sim2, u, far) => foesOf(sim2, u).filter((f) => !WEAPONS[f.weapon].ranged && !f.hidden && !f.lurk && dist(f, u) < far);
 var pressed = (sim2, u) => !(WEAPONS[u.weapon].range < 4 && u.queue[u.step]?.type === "engage") && blades(sim2, u, 6).some((f) => !(f.stun > sim2.t) && dist(f, u) < WEAPONS[f.weapon].range + (f.cooldown < 0.6 ? 1.4 : 0.5));
+var DETOUR = 5;
+var lengthOf = (from, path) => {
+  let d = 0, a = from;
+  for (const q of path) {
+    d += dist(a, q);
+    a = q;
+  }
+  return d;
+};
+function litBy(sim2, f) {
+  const at2 = { x: Math.round(f.x * 2) / 2, z: Math.round(f.z * 2) / 2 }, r = WEAPONS[f.weapon].range, key = `${at2.x},${at2.z},${r}`, box3 = sim2.sight ??= /* @__PURE__ */ new Map();
+  let seen = box3.get(key);
+  if (!seen) {
+    if (box3.size > 40) box3.clear();
+    box3.set(key, seen = /* @__PURE__ */ new Map());
+  }
+  return (x, z) => {
+    const k = x * 100 + z;
+    let v = seen.get(k);
+    if (v === void 0) {
+      const q = { x, z };
+      seen.set(k, v = dist(at2, q) <= r && !blockedBy(sim2, at2, q) && !terrainBlocked(sim2, at2, q));
+    }
+    return v;
+  };
+}
 function walkTo(sim2, u, p, exact2 = false) {
-  const near = solo(sim2, u) ? blades(sim2, u, 11) : [];
-  if (!near.length || u.goal && dist(u.goal, p) <= 0.8 && !u.path.length) return goTo(sim2, u, p, exact2);
+  const lone = solo(sim2, u), near = lone ? blades(sim2, u, 11) : [], going = lone && u.queue[u.step]?.type !== "engage";
+  const guns = going ? foesOf(sim2, u).filter((f) => {
+    const w = WEAPONS[f.weapon];
+    return w.range > 5 && !w.arc && !f.hidden && !f.lurk && dist(f, u) < w.range + 5;
+  }) : [];
+  if (!near.length && !guns.length || u.goal && dist(u.goal, p) <= 0.8 && !u.path.length) return goTo(sim2, u, p, exact2);
   if (u.goal && dist(u.goal, p) <= 0.8 && sim2.t < (u.wary ?? 0)) return;
-  u.wary = sim2.t + 0.35;
+  u.wary = sim2.t + (near.length ? 0.35 : 1.2);
   u.goal = { x: p.x, z: p.z };
-  u.path = findPath(sim2.grid, u, p, near.map((f) => ({ x: f.x + (f.vel?.x ?? 0) * 0.5, z: f.z + (f.vel?.z ?? 0) * 0.5, r: WEAPONS[f.weapon].range + 1.9 })));
+  const round = (k) => near.map((f) => ({ x: f.x + (f.vel?.x ?? 0) * 0.5, z: f.z + (f.vel?.z ?? 0) * 0.5, r: (WEAPONS[f.weapon].range + 1.9) * k }));
+  const plain2 = findPath(sim2.grid, u, p), legs2 = [u, ...plain2], wall2 = round(1).filter((f) => legs2.some((q, i) => i && risky([f], legs2[i - 1], q))).length, most = lengthOf(u, plain2) + DETOUR * Math.max(1, Math.min(3, wall2));
+  const lit = guns.map((f) => litBy(sim2, f)), shade = guns.length ? (x, z) => lit.reduce((n, see2) => n + (see2(x, z) ? 0.7 : 0), 0) : null;
+  const ways = [...shade ? [() => findPath(sim2.grid, u, p, round(1), shade)] : [], ...near.length ? [1, 0.65].map((k) => () => findPath(sim2.grid, u, p, round(k))) : []];
+  u.path = plain2;
+  for (const way of ways) {
+    const l = way();
+    if (l.length && lengthOf(u, l) <= most) {
+      u.path = l;
+      break;
+    }
+  }
   if (exact2 && walkable(sim2.grid, p.x, p.z) && u.path.length) u.path[u.path.length - 1] = { x: p.x, z: p.z };
 }
 function makeWay(sim2, o2, u, p) {
@@ -2057,8 +2130,8 @@ function makeWay(sim2, o2, u, p) {
   if (o2.aside) return true;
   if (o2.queue[o2.step]?.guard) return false;
   if (!o2.waiting || o2.hide || o2.bush || o2.crouch || o2.stun > sim2.t) return false;
-  const others = alive(sim2, "ally").filter((q) => q !== o2), h = Math.atan2(o2.x - p.x, o2.z - p.z), back2 = (sim2.squads[u.squad]?.muster ?? sim2.muster)?.face ?? u.face;
-  for (const R of [1.6, 2.4]) for (const a of [back2 + Math.PI, back2 + 2.5, back2 - 2.5, back2 + 1.6, back2 - 1.6, h]) {
+  const others = alive(sim2, "ally").filter((q) => q !== o2), h = Math.atan2(o2.x - p.x, o2.z - p.z), back3 = (sim2.squads[u.squad]?.muster ?? sim2.muster)?.face ?? u.face;
+  for (const R of [1.6, 2.4]) for (const a of [back3 + Math.PI, back3 + 2.5, back3 - 2.5, back3 + 1.6, back3 - 1.6, h]) {
     const q = { x: o2.x + Math.sin(a) * R, z: o2.z + Math.cos(a) * R };
     if (walkable(sim2.grid, q.x, q.z) && clearLine(sim2.grid, o2, q) && others.every((m) => dist(m, q) > 1.1 && !(m.goal && dist(m.goal, q) < 1.1))) {
       o2.aside = { ...q, t: sim2.t + 2 };
@@ -2108,7 +2181,7 @@ function move(sim2, u, dt, mult = 1) {
     u.path.shift();
     return !u.path.length;
   }
-  if (u.path.length === 1 && d < 1.2 && !(u.hide && dist(p, u.hide) < 0.05)) {
+  if (u.path.length === 1 && d < 1.2 && !(u.hide && dist(p, u.hide) < 0.05) && !(u.duck && u.nestAt)) {
     const there = alive(sim2, u.team).find((o2) => o2 !== u && !o2.path.length && dist(o2, p) < elbow(sim2, o2, u) * 0.94);
     if (there && !makeWay(sim2, there, u, p)) {
       u.path = [];
@@ -2119,11 +2192,11 @@ function move(sim2, u, dt, mult = 1) {
   u.face = nudge ? u.course : a0;
   const others = alive(sim2).filter((o2) => o2 !== u);
   const offs = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
-  const clear = (off) => {
+  const clear2 = (off) => {
     const x = u.x + Math.sin(a0 + off) * 0.6, z = u.z + Math.cos(a0 + off) * 0.6;
     return walkable(sim2.grid, x, z) && others.every((o2) => Math.hypot(o2.x - x, o2.z - z) > Math.min(0.85, elbow(sim2, o2, u) * 0.9) || Math.hypot(o2.x - x, o2.z - z) >= dist(o2, u));
   };
-  const best = d > 1 ? offs.find(clear) : void 0;
+  const best = d > 1 ? offs.find(clear2) : void 0;
   for (const off of best === void 0 ? offs : [best, ...offs]) {
     const nx = u.x + Math.sin(a0 + off) * v, nz = u.z + Math.cos(a0 + off) * v;
     if (!walkable(sim2.grid, nx, nz)) continue;
@@ -2340,12 +2413,12 @@ function drawShot(sim2, u, tgt) {
 function snipe(sim2, u) {
   const w = WEAPONS[u.weapon], s = u.queue[u.step];
   if (!w.ranged || u.aimT === sim2.t || u.stun > sim2.t || s?.peace || s?.type === "hide_in_bush" && u.inBush) return;
-  const clear = (f) => dist(u, f) <= w.range * 0.95 && canSee(sim2, u, f) && !blockedBy(sim2, u, f, w.arc);
+  const clear2 = (f) => dist(u, f) <= w.range * 0.95 && canSee(sim2, u, f) && !blockedBy(sim2, u, f, w.arc);
   if (u.path.length && !(u.slip > sim2.t) && solo(sim2, u) && pressed(sim2, u)) {
     u.aim = 0;
     return;
   }
-  const t = u.cooldown > 0 ? null : foesOf(sim2, u).filter(clear).sort((a, b) => dist(a, u) - dist(b, u))[0];
+  const t = u.cooldown > 0 ? null : foesOf(sim2, u).filter(clear2).sort((a, b) => dist(a, u) - dist(b, u))[0];
   if (t) drawShot(sim2, u, t);
   else u.aim = 0;
 }
@@ -2358,10 +2431,10 @@ function attack(sim2, u, tgt, dt, mult = 1) {
       goTo(sim2, u, tgt);
       move(sim2, u, dt, mult);
     } else {
-      const back2 = d < 4 && !(u.team === "ally" && sim2.formation?.order.includes(u.id) && sim2.away !== u.id) && // ve formaci se neuhýbá
+      const back3 = d < 4 && !(u.team === "ally" && sim2.formation?.order.includes(u.id) && sim2.away !== u.id) && // ve formaci se neuhýbá
       nearestFree(sim2.grid, u.x + (u.x - tgt.x) / d * 3, u.z + (u.z - tgt.z) / d * 3);
-      if (back2 && dist(back2, u) > 1 && dist(back2, tgt) > d + 1 && u.cooldown > 0) {
-        goTo(sim2, u, back2);
+      if (back3 && dist(back3, u) > 1 && dist(back3, tgt) > d + 1 && u.cooldown > 0) {
+        goTo(sim2, u, back3);
         move(sim2, u, dt);
       } else {
         u.path = [];
@@ -2472,7 +2545,7 @@ function perch(sim2, u, foes, tgt, only) {
   const steel = foes.filter((f) => !isRanged(f)), guns = foes.filter((f) => WEAPONS[f.weapon].range > 5);
   const mine = flood(g, [u]), safe = Math.min(reach2, 15) + 7;
   const theirs = steel.length ? flood(g, steel.map((f) => ({ x: f.x, z: f.z, late: dist(f, u) > 4 && mates.some((o2) => dist(o2, f) < 3.2) ? 6 : dist(f, u) > 5 && Math.hypot(f.vel?.x ?? 0, f.vel?.z ?? 0) < 0.4 ? 3 : 0 }))) : null;
-  const load3 = w.cd > 4 && u.cooldown > 1.5 && guns.length > 0, list2 = [];
+  const load4 = w.cd > 4 && u.cooldown > 1.5 && guns.length > 0, list2 = [];
   for (let c = 0; c < N * N; c++) {
     const m = mine[c];
     if (m > 24 || g[c] === BLOCK || m > 3 && (c + (c / N | 0)) % 2) continue;
@@ -2494,7 +2567,7 @@ function perch(sim2, u, foes, tgt, only) {
   const look = (q) => {
     const hit = (f) => dist(f, q.p) <= w.range * 0.92 && !blockedBy(sim2, q.p, f) && !terrainBlocked(sim2, q.p, f), shown = guns.reduce((n2, o2) => n2 + (dist(o2, q.p) <= WEAPONS[o2.weapon].range && !blockedBy(sim2, o2, q.p, WEAPONS[o2.weapon].arc) && !terrainBlocked(sim2, o2, q.p) ? o2.weapon === "teppo" ? 1.6 : 1 : 0), 0);
     q.hit = hit(q.f) || !only && foes.some(hit);
-    return (hit(q.f) ? load3 ? 2 : 5 : !only && foes.some(hit) ? load3 ? 1 : 2 : 0) - Math.min(3, shown) * (load3 ? 1.5 : 0.8);
+    return (hit(q.f) ? load4 ? 2 : 5 : !only && foes.some(hit) ? load4 ? 1 : 2 : 0) - Math.min(3, shown) * (load4 ? 1.5 : 0.8);
   };
   list2.sort((a, b) => b.v - a.v);
   const here = list2.find((q) => dist(q.p, u) < 0.8);
@@ -2686,10 +2759,9 @@ function cutShort(sim2, u, s) {
   }
   if (s.guard && ["enemy_near", "enemy_fires_or_near"].includes(w.until.event) && !settled(sim2, u, s)) return false;
   if (!eventMet(sim2, u, w)) return false;
-  finished(u, s);
   u.crouch = false;
   u.step++;
-  nextStep(u, true);
+  nextStep(u);
   u.heard = sim2.t;
   u.flee = null;
   return true;
@@ -2706,14 +2778,7 @@ function countdown(sim2, u) {
   if (w.until.event !== "after_seconds") return s === w ? "" : { any_fires: "do výstřelu", enemy_fires: "do výstřelu nepřítele", ally_fires: "do výstřelu spolubojovníka", enemy_near: "než přijdou blízko", enemy_fires_or_near: "do výstřelu nebo než přijdou blízko" }[w.until.event] ?? "";
   return s === w && lead === u ? "" : `ještě ${Math.max(0, (w.until.value ?? 3) - lead.stepT).toFixed(1).replace(".", ",")} s`;
 }
-function finished(u, s) {
-  if (s && !s.reaction) {
-    (u.did ??= []).push({ s, len: u.stepT, t: u.now ?? 0 });
-    if (u.did.length > 30) u.did.shift();
-  }
-}
-function nextStep(u, quiet = false) {
-  if (!quiet) finished(u, u.queue[u.step]);
+function nextStep(u) {
   u.step++;
   u.again = 0;
   u.stepT = 0;
@@ -2803,6 +2868,33 @@ function bushSpot(sim2, u, f) {
   if (sim2.size <= 3) return { x: f.x, z: f.z };
   const i = ALLIES.indexOf(u.id), d = f.radius * 0.7 * Math.sqrt(i % 5 / 5);
   return { x: f.x + Math.cos(i * 2.4) * d, z: f.z + Math.sin(i * 2.4) * d };
+}
+function nestSpot(sim2, u, f) {
+  const others = alive(sim2, u.team).filter((o2) => o2 !== u).map((o2) => o2.duck && o2.bush === f.id && o2.nestAt ? o2.nestAt : o2), free = (q) => walkable(sim2.grid, q.x, q.z) && others.every((o2) => dist(o2, q) > 0.92);
+  if (u.nestAt?.id === f.id && free(u.nestAt)) return u.nestAt;
+  for (const r of [Math.max(1, f.radius * 0.72), f.radius, f.radius + 0.9]) {
+    const list2 = Array.from({ length: r > 1.6 ? 9 : 6 }, (_, i) => ({ id: f.id, x: f.x + Math.sin(i * 6.283 / (r > 1.6 ? 9 : 6)) * r, z: f.z + Math.cos(i * 6.283 / (r > 1.6 ? 9 : 6)) * r })).filter(free);
+    if (list2.length) return u.nestAt = list2.sort((a, b) => dist(a, u) - dist(b, u))[0];
+  }
+  return u.nestAt = { id: f.id, ...nearestFree(sim2.grid, f.x, f.z) };
+}
+function nestle(sim2, u, f, dt) {
+  const q = nestSpot(sim2, u, f);
+  u.hide = null;
+  u.duck = true;
+  u.bush = f.id;
+  const within = dist(u, f) < f.radius;
+  u.nestT = within ? u.nestT ?? sim2.t : null;
+  u.waiting = dist(u, q) < ((u.waiting || u.slip > sim2.t) && within ? 0.7 : 0.3) || within && sim2.t - u.nestT > 2.5;
+  u.crouch = u.waiting;
+  if (u.waiting) {
+    u.path = [];
+    u.goal = null;
+  } else {
+    if (!u.path.length) u.goal = null;
+    goTo(sim2, u, q, true);
+    move(sim2, u, dt);
+  }
 }
 function buildRoute(sim2, u, s) {
   const w = sim2.world, pts = [];
@@ -2991,16 +3083,16 @@ function holdFormation(sim2, u, s, men, dt) {
   }
   s.face ??= u.course ?? u.face;
   u.rigid = sim2.t;
-  const c = u.course ?? u.face, F = { x: Math.sin(c), z: Math.cos(c) }, S2 = { x: Math.cos(c), z: -Math.sin(c) }, back2 = mean2("back");
+  const c = u.course ?? u.face, F = { x: Math.sin(c), z: Math.cos(c) }, S2 = { x: Math.cos(c), z: -Math.sin(c) }, back3 = mean2("back");
   const same2 = sim2.squads.map((_, k) => k).filter((k) => {
     const g = formationIn(sim2, k), q = g && sim2.byId[g.order[0]].queue[sim2.byId[g.order[0]].step];
     return k === sim2.cur || q?.guard && q.at && dist(q.at, s.at) < 1.5;
   }), i = same2.length > 1 ? same2.indexOf(sim2.cur) : -1;
   const wide = (most("side") - Math.min(...spots.map((p2) => p2.side)) * gap2) / 2 + 0.7, shift = i < 0 ? 0 : [wide, -wide, 0, 0][i % 4], along = i < 2 ? 0 : (i % 2 ? -1 : 1) * (most("back") / 2 + 0.7);
-  const put = (ext) => ({ x: s.at.x + F.x * (back2 + along + ext) - S2.x * (mean2("side") - shift), z: s.at.z + F.z * (back2 + along + ext) - S2.z * (mean2("side") - shift) });
+  const put = (ext) => ({ x: s.at.x + F.x * (back3 + along + ext) - S2.x * (mean2("side") - shift), z: s.at.z + F.z * (back3 + along + ext) - S2.z * (mean2("side") - shift) });
   let to = put(0);
   const e = !isRanged(u) && foesOf(sim2, u).filter((q) => !q.hidden && canSee(sim2, u, q)).sort((a, b) => dist(a, to) - dist(b, to))[0], reach2 = WEAPONS[u.weapon].range;
-  if (e && dist(e, to) < reach2 + 3) to = put(Math.max(0, Math.min(most("back") - back2 + 1, dist(e, to) - reach2 * 0.8)));
+  if (e && dist(e, to) < reach2 + 3) to = put(Math.max(0, Math.min(most("back") - back3 + 1, dist(e, to) - reach2 * 0.8)));
   const p = nearestFree(sim2.grid, to.x, to.z), d = dist(u, p);
   u.crouch = false;
   if (d > 0.25) {
@@ -3338,7 +3430,7 @@ function runStep(sim2, u, dt) {
     case "fire_at": {
       s.feature ??= sim2.world.features.filter((q) => q.type === "bush").sort((a, b) => dist(a, u) - dist(b, u))[0]?.id;
       const f = sim2.world.features.find((q) => q.id === s.feature), w = WEAPONS[u.weapon];
-      if (!f || !w.ranged || u.fired === s.feature) {
+      if (!f || !w.ranged || u.fired === s.feature || s.off) {
         u.fired = null;
         done2();
         return;
@@ -3349,7 +3441,7 @@ function runStep(sim2, u, dt) {
       u.waiting = false;
       if (d > w.range * SHOT || d > 5 && (blockedBy(sim2, u, spot, w.arc) || !w.arc && terrainBlocked(sim2, u, spot))) {
         if (!u.path.length) u.goal = null;
-        goTo(sim2, u, spot);
+        walkTo(sim2, u, spot);
         move(sim2, u, dt);
         return;
       }
@@ -3435,9 +3527,35 @@ function runStep(sim2, u, dt) {
           a = g.lead.trail[i];
         }
       }
-      const off = dist(u, g.lead), back2 = walked >= need ? trailPoint(g.lead, need) : off > need ? { x: g.lead.x + (u.x - g.lead.x) * need / off, z: g.lead.z + (u.z - g.lead.z) * need / off } : u;
-      const p = back2 === u ? u : nearestFree(sim2.grid, back2.x + Math.cos(h) * side, back2.z - Math.sin(h) * side), d = dist(u, p);
+      const off = dist(u, g.lead), back3 = walked >= need ? trailPoint(g.lead, need) : off > need ? { x: g.lead.x + (u.x - g.lead.x) * need / off, z: g.lead.z + (u.z - g.lead.z) * need / off } : u;
+      const p = back3 === u ? u : nearestFree(sim2.grid, back3.x + Math.cos(h) * side, back3.z - Math.sin(h) * side), d = dist(u, p);
       u.waiting = d < 0.8;
+      const nest = denOf(sim2, g.lead);
+      if (nest?.type === "boulder") {
+        u.bush = null;
+        u.duck = true;
+        updateCover(sim2, u, nest);
+        u.status = `V krytu, jde za: ${g.lead.name}`;
+        u.waiting = !!u.hide && dist(u, u.hide) < 0.5;
+        keepCover(sim2, u, dt);
+        strikeInReach(sim2, u);
+        if (u.waiting && u.queue[u.step + 1] && idle(g.lead) && u.stepT > 1) done2();
+        return;
+      }
+      if (nest) {
+        u.status = `V keři, jde za: ${g.lead.name}`;
+        nestle(sim2, u, nest, dt);
+        strikeInReach(sim2, u);
+        if (u.waiting && u.queue[u.step + 1] && idle(g.lead) && u.stepT > 1) done2();
+        return;
+      }
+      if (u.duck) {
+        u.duck = false;
+        u.hide = null;
+        u.bush = null;
+        u.nestAt = null;
+        u.nestT = null;
+      }
       const halt = !g.lead.path.length && (u.hide || d < 2 && sim2.t - (u.peltT ?? -9) < 3), stone = halt && (u.hide ? sim2.world.features.find((f) => f.id === u.hide.id) : sim2.world.features.filter((f) => f.type === "boulder" && dist(f, u) < 6).sort((a, b) => dist(a, u) - dist(b, u))[0]);
       if (stone) {
         updateCover(sim2, u, stone);
@@ -3539,7 +3657,7 @@ function runStep(sim2, u, dt) {
           }
         }
       }
-      const still = !leadStep || ["take_cover", "hide_in_bush", "ambush_in_bush", "hold_position", "wait_until"].includes(leadStep.type);
+      const still = !leadStep || ["take_cover", "hide_in_bush", "ambush_in_bush", "hold_position", "wait_until"].includes(leadStep.type) || leadStep.type === "follow_group" && lead.duck;
       const rock2 = still && lead.hide && dist(lead, lead.hide) < 1.6 && sim2.world.features.find((f) => f.id === lead.hide.id);
       if (rock2) {
         updateCover(sim2, u, rock2);
@@ -3551,6 +3669,18 @@ function runStep(sim2, u, dt) {
       }
       u.hide = null;
       const thicket = still && lead.bush && sim2.world.features.find((f) => f.id === lead.bush), bush = thicket && dist(lead, thicket) < thicket.radius + 0.6 ? thicket : null;
+      if (bush && lead.duck) {
+        u.status = `V keři s: ${lead.name}`;
+        nestle(sim2, u, bush, dt);
+        if (strike) strikeInReach(sim2, u);
+        return;
+      }
+      if (u.duck) {
+        u.duck = false;
+        u.bush = null;
+        u.nestAt = null;
+        u.nestT = null;
+      }
       if (bush) {
         const off = rankOf(sim2, u, s.leader) ? 0.7 : -0.7, own2 = bushSpot(sim2, u, bush), q = sim2.size > 3 ? nearestFree(sim2.grid, own2.x, own2.z) : nearestFree(sim2.grid, bush.x + off, bush.z);
         u.status = `V keři s: ${lead.name}`;
@@ -3841,12 +3971,12 @@ function enemyAI(sim2, u, dt) {
   }
   const focus = sim2.byId[sim2.mind?.focus], aggro = DOCTRINES[sim2.doctrine].aggro;
   if (w.ranged) {
-    const d = near ? dist(near, u) : 99, back2 = d < 2.1 && u.cooldown > 0.5 && (u.kite ?? 0) < 1.6 && nearestFree(sim2.grid, u.x + (u.x - near.x) / d * 2.5, u.z + (u.z - near.z) / d * 2.5);
-    u.kite = back2 ? u.kite ?? 0 : Math.max(0, (u.kite ?? 0) - dt * 0.4);
-    if (back2 && dist(back2, near) > d + 0.8) {
+    const d = near ? dist(near, u) : 99, back3 = d < 2.1 && u.cooldown > 0.5 && (u.kite ?? 0) < 1.6 && nearestFree(sim2.grid, u.x + (u.x - near.x) / d * 2.5, u.z + (u.z - near.z) / d * 2.5);
+    u.kite = back3 ? u.kite ?? 0 : Math.max(0, (u.kite ?? 0) - dt * 0.4);
+    if (back3 && dist(back3, near) > d + 0.8) {
       u.kite += dt;
       u.status = "Couvá";
-      goal(back2);
+      goal(back3);
       move(sim2, u, dt, 0.9);
       return;
     }
@@ -4076,9 +4206,9 @@ function handOver(sim2, from, to, task) {
       len += dist(a, track[i]);
       a = track[i];
     }
-    for (const [id, back2] of f.order.map((id2, i) => [id2, (spots[i].back - own2) * f.spacing]).sort((a2, b) => a2[1] - b[1])) {
+    for (const [id, back3] of f.order.map((id2, i) => [id2, (spots[i].back - own2) * f.spacing]).sort((a2, b) => a2[1] - b[1])) {
       const o2 = sim2.byId[id];
-      if (o2 !== to && o2.hp > 0 && back2 > len + 0.3 && following(o2, to.id)) track.unshift({ x: o2.x, z: o2.z });
+      if (o2 !== to && o2.hp > 0 && back3 > len + 0.3 && following(o2, to.id)) track.unshift({ x: o2.x, z: o2.z });
     }
   }
   const tail = track[0], then = track[1] ?? to, heading2 = tail && dist(tail, then) > 0.2 ? Math.atan2(then.x - tail.x, then.z - tail.z) : turn2;
@@ -4107,14 +4237,14 @@ var alone = (q) => q.own || q.rejoin || q.type === "away" || q.type === "formati
 function mend(sim2) {
   const f = sim2.formation;
   if (!f || f.order.every((id) => sim2.byId[id].hp > 0)) return;
-  const slots = freeze(f), old = sim2.byId[f.order[0]], men = f.order.filter((id) => sim2.byId[id].hp > 0), keep = { chief: men.includes(f.chief) ? f.chief : void 0, rank: numbers(f).filter((id) => men.includes(id)) };
+  const slots = freeze(f), old = sim2.byId[f.order[0]], men = f.order.filter((id) => sim2.byId[id].hp > 0), keep2 = { chief: men.includes(f.chief) ? f.chief : void 0, rank: numbers(f).filter((id) => men.includes(id)) };
   if (sim2.march) sim2.march.ids = sim2.march.ids.filter((id) => sim2.byId[id].hp > 0);
   if (old.hp > 0) {
-    sim2.formation = men.length > 1 ? { ...f, ...keep, slots, order: men } : null;
+    sim2.formation = men.length > 1 ? { ...f, ...keep2, slots, order: men } : null;
     return;
   }
   const here = men.filter((id) => following(sim2.byId[id], old.id)), free = here.filter((id) => !afterWalk(sim2.byId[id], old.id).some(personal)), next = men.length ? nextFront(sim2, f, slots, free.length ? free : here.length ? here : men) : null, u = sim2.byId[next];
-  sim2.formation = men.length > 1 ? { ...f, ...keep, slots, order: [next, ...men.filter((id) => id !== next)] } : null;
+  sim2.formation = men.length > 1 ? { ...f, ...keep2, slots, order: [next, ...men.filter((id) => id !== next)] } : null;
   if (sim2.away === old.id) sim2.away = null;
   if (!u) return;
   let task = old.queue.slice(old.step).filter((q) => !alone(q) && !personal(q)).map((q) => ({ ...q }));
@@ -4214,7 +4344,7 @@ __export(lang_exports, {
   context: () => context,
   counted: () => counted,
   current: () => current,
-  finished: () => finished2,
+  finished: () => finished,
   foreign: () => foreign,
   holes: () => holes,
   known: () => known,
@@ -4561,13 +4691,13 @@ var own = (c) => {
 };
 async function dictOf(c) {
   if (c === "cs") return {};
-  const get = async (f) => {
+  const get2 = async (f) => {
     const r = await fetch(`jazyky/${f}.json`, { cache: "no-cache" });
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   };
-  if (READY.includes(c)) return get(c);
-  const en = await get("en");
+  if (READY.includes(c)) return get2(c);
+  const en = await get2("en");
   size = Object.keys(en).length;
   return { ...en, ...own(c) };
 }
@@ -4606,7 +4736,7 @@ var setPause = (ms) => {
 var PACK = 3200;
 var DONE = (c) => OWN(c) + ".verze";
 var started = (c) => Object.keys(own(c)).length > 0;
-var finished2 = (c) => READY.includes(c) || !!read(DONE(c)) && read(DONE(c)) === String(size);
+var finished = (c) => READY.includes(c) || !!read(DONE(c)) && read(DONE(c)) === String(size);
 async function translateAll(c, ask2, tell = () => {
 }) {
   const src = await (await fetch("jazyky/en.json")).json(), have = own(c), all = Object.entries(src);
@@ -4926,8 +5056,8 @@ function readScenario(json, sim2, doctrine = null, story = !!doctrine) {
   const rc = sim2.recon, hasty = rc && rc.kind !== "zvedove", spare = (rc?.who ?? WITNESS).filter((p) => (rc || !["Hattori", "Takeda"].includes(p)) && !reports.some((q) => q.who.includes(p)));
   for (const q of reports) {
     if (EXPOSED.test(q.who) || hasty && !rc.who.some((p) => q.who.includes(p))) q.who = spare.splice(Math.floor(Math.random() * spare.length), 1)[0] ?? (hasty ? rc.who[0] : "Poutník");
-    const kept = (q.text.match(/[^.!?]+[.!?]*["“”]?\s*/g) ?? []).filter((t) => !EXPOSED.test(t)).join("").trim();
-    if (kept.length > 14) q.text = kept;
+    const kept2 = (q.text.match(/[^.!?]+[.!?]*["“”]?\s*/g) ?? []).filter((t) => !EXPOSED.test(t)).join("").trim();
+    if (kept2.length > 14) q.text = kept2;
   }
   if (hasty) {
     for (let i = reports.length - 1; i >= 0; i--) if (LATE.test(reports[i].text)) reports.splice(i, 1);
@@ -5309,8 +5439,8 @@ function fullList(sim2, d, id, next) {
 var tidy = (l) => l.filter((s, i) => {
   if (!ENDLESS.includes(s.type) || s.until || s.guard && l[i + 1]?.type === "wait_until") return true;
   if (s.together) return !l.slice(i + 1).some((q) => q.type !== "formation_follow" && !q.rejoin && q.type !== "signal");
-  const later = l.slice(i + 1), back2 = s.own ? later.findIndex((q) => q.rejoin) : -1;
-  return !(back2 < 0 ? later : later.filter((q, k) => k < back2 || q.own || ["form_up", "break_up"].includes(q.type))).some((q) => q.type !== "formation_follow" && !q.rejoin);
+  const later = l.slice(i + 1), back3 = s.own ? later.findIndex((q) => q.rejoin) : -1;
+  return !(back3 < 0 ? later : later.filter((q, k) => k < back3 || q.own || ["form_up", "break_up"].includes(q.type))).some((q) => q.type !== "formation_follow" && !q.rejoin);
 }).filter((s, i, a) => s.type !== "formation_follow" || a[i + 1]?.type !== "formation_follow");
 var settle = (d, id) => {
   if (d.raw[id] && !d.units[id].length) d.units[id].push({ type: "hold_position" });
@@ -5438,10 +5568,10 @@ function moveTo(sim2, d, ids, k) {
 }
 var stay = (steps2) => ["take_cover", "hide_in_bush"].includes(steps2.at(-1)?.type) ? [...steps2, { type: "hold_position" }] : steps2;
 function trip(list2, steps2, all = false) {
-  const end = cutLasting(list2), back2 = list2.at(-1)?.rejoin ? list2.pop() : null;
-  if (back2) dropStill(list2, steps2[0]);
+  const end = cutLasting(list2), back3 = list2.at(-1)?.rejoin ? list2.pop() : null;
+  if (back3) dropStill(list2, steps2[0]);
   else list2.push({ type: "away", own: true });
-  list2.push(...stay(steps2).map((s) => ({ ...s, own: true, ...all && s.type === "hold_position" && !s.guard ? { together: true } : {} })), back2 ?? { type: "move_to", rejoin: true }, ...end);
+  list2.push(...stay(steps2).map((s) => ({ ...s, own: true, ...all && s.type === "hold_position" && !s.guard ? { together: true } : {} })), back3 ?? { type: "move_to", rejoin: true }, ...end);
 }
 function waitApart(sim2, d, f, step2) {
   const lead = f.order[0], l = listNow(sim2, d, lead), sig = l.at(-1), still = l.findIndex((s) => s.together), others = f.order.slice(1);
@@ -5574,8 +5704,8 @@ function mergePlan(sim2, d, plan2, { append = false } = {}) {
     if (add(id)) return fullList(sim2, d, id, steps2[0]).push(...steps2), d.units[id];
     const n = fresh3(id, steps2), l = fullList(sim2, d, id);
     if (!n.all) {
-      const kept = [...n.kept];
-      d.units[id] = l.filter((s) => linked(s) || s.exc !== void 0 || !bare(s) || kept[0] === sign(s) && kept.shift());
+      const kept2 = [...n.kept];
+      d.units[id] = l.filter((s) => linked(s) || s.exc !== void 0 || !bare(s) || kept2[0] === sign(s) && kept2.shift());
     }
     d.units[id].push(...n.rest);
     return d.units[id];
@@ -5630,8 +5760,8 @@ function mergePlan(sim2, d, plan2, { append = false } = {}) {
     for (const id of order) {
       const mine = steps2(id), n = add(id) ? { all: true, rest: mine } : mine.length ? fresh3(id, mine) : { all: true, rest: [] }, l = fullList(sim2, d, id);
       if (!n.all) {
-        const kept = [...n.kept];
-        d.units[id] = l.filter((s) => linked(s) || s.exc !== void 0 || !bare(s) || kept[0] === sign(s) && kept.shift());
+        const kept2 = [...n.kept];
+        d.units[id] = l.filter((s) => linked(s) || s.exc !== void 0 || !bare(s) || kept2[0] === sign(s) && kept2.shift());
       }
       d.units[id].push(...id === order[0] ? [] : n.rest.filter((s) => ["take_cover", "wait_until"].includes(s.type)), { type: "form_up", key, f: g, after: g, squad: k, of: k }, ...id === order[0] ? n.rest : []);
     }
@@ -6044,9 +6174,9 @@ function action(sim2, d, name) {
         if (name === "fresh") {
           const shared = (key) => everyone(sim2).some((o2) => !ids.includes(o2) && listNow(sim2, d, o2).some((s) => s.key === key));
           for (const s of l.filter((s2) => ["form_up", "break_up"].includes(s2.type) && !shared(s2.key))) dropKey(sim2, d, s.key);
-          const keep = d.units[id].filter((s) => ["form_up", "break_up"].includes(s.type) || s.type === "signal" && shared(s.key)), head = formOf(sim2, d, id)?.order[0], member = head && id !== head;
-          d.units[id] = [...walk ? [walk] : [], ...keep, ...member && keep.length && keep.at(-1).type !== "form_up" ? [{ type: "formation_follow", leader: head }] : []];
-          if (!walk && !keep.length && member) d.units[id].push({ type: "formation_follow", leader: head });
+          const keep2 = d.units[id].filter((s) => ["form_up", "break_up"].includes(s.type) || s.type === "signal" && shared(s.key)), head2 = formOf(sim2, d, id)?.order[0], member = head2 && id !== head2;
+          d.units[id] = [...walk ? [walk] : [], ...keep2, ...member && keep2.length && keep2.at(-1).type !== "form_up" ? [{ type: "formation_follow", leader: head2 }] : []];
+          if (!walk && !keep2.length && member) d.units[id].push({ type: "formation_follow", leader: head2 });
           settle(d, id);
           done2.push(NAMES[id]);
           continue;
@@ -6224,19 +6354,6 @@ function stepText(sim2, s) {
   if (s.type === "engage") return sim2.byId[s.target] ? `útok na ${markNo(sim2, s.target)}` : s.target === "shooter" ? "útok na střelce" : "útok";
   return { flank: `obchvat ${s.side === "right" ? "zprava" : "zleva"}`, retreat_to: "ústup", shield_wall: "štítová hradba", aim_and_fire: "střelba", protect_ally: `chrání: ${NAMES[s.ally] ?? ""}`, feint_and_retreat: "klamný výpad", detach_from_formation: "oddělit" }[s.type] ?? s.type;
 }
-var MADE = { move_to: "přesun", engage: "útok", wait_until: "", formation_follow: "", form_up: "", signal: "", leave: "", away: "" };
-function doneText(sim2, since) {
-  const lines = {};
-  for (const id of everyone(sim2)) {
-    const list2 = (sim2.byId[id].did ?? []).filter((q) => q.t > since && !q.s.rejoin && !(q.s.type === "hold_position" && !q.s.guard));
-    const text2 = list2.map(({ s, len }) => {
-      const what = MADE[s.type] === "" ? s.type === "wait_until" ? "čekání" : "" : s.type === "move_to" ? `přesun${s.feature ? `: ${featureName(sim2, s.feature)}` : ""}` : stepText(sim2, s);
-      return what && `${what}${["engage", "wait_until", "follow_group"].includes(s.type) || s.guard ? ` ${len.toFixed(1).replace(".", ",")} s` : ""}`;
-    }).filter(Boolean).join(" → ");
-    if (text2) (lines[text2] ??= []).push(NAMES[id]);
-  }
-  return Object.entries(lines).map(([t, who2]) => `✓ ${who2.join(", ")}: ${t}`);
-}
 function describeAll(sim2, d) {
   const at2 = d.squad, used = d.cmd ? [at2] : usedSquads(sim2, d);
   const out = used.flatMap((k) => {
@@ -6255,8 +6372,8 @@ function describe(sim2, d, k = d.squad) {
     if (p.march?.order.includes(id) && d.units[id]) return `${p.march.order.indexOf(id) + 1}. ${NAMES[id]}: ${d.units[id].map((s) => stepText(sim2, s)).join(" → ")} (${SHAPE[p.march.shape]} jen na cestu)`;
     if (n > 0 && !d.units[id]) return `${pre}${NAMES[id]}: ${f.order[0] !== p.command && d.units[f.order[0]] ? "zůstává s formací" : "jde s formací"} (${SHAPE[f.shape]}, ${f.spacing} m)`;
     const rest2 = d.units[id] ? [] : standing(sim2, id);
-    const back2 = d.units[id] && (n > 0 || n === 0 && p.command !== id) ? " → zpět do formace" : "";
-    return `${pre}${NAMES[id]}: ${d.units[id] ? d.units[id].map((s) => stepText(sim2, s)).join(" → ") + back2 : rest2.length ? rest2.map((s) => stepText(sim2, s)).join(" → ") + " (platí dál)" : "beze změny (" + anon(sim2, sim2.byId[id].status) + ")"}`;
+    const back3 = d.units[id] && (n > 0 || n === 0 && p.command !== id) ? " → zpět do formace" : "";
+    return `${pre}${NAMES[id]}: ${d.units[id] ? d.units[id].map((s) => stepText(sim2, s)).join(" → ") + back3 : rest2.length ? rest2.map((s) => stepText(sim2, s)).join(" → ") + " (platí dál)" : "beze změny (" + anon(sim2, sim2.byId[id].status) + ")"}`;
   });
 }
 var shooters = (sim2, d) => d.sel.filter((id) => WEAPONS[sim2.byId[id].weapon].ranged);
@@ -6267,8 +6384,8 @@ var shotHint = (sim2, d) => {
 function reach(sim2, d) {
   if (d.spot !== "shoot") return null;
   const all = routes(sim2, d, false), guns = shooters(sim2, d).map((id) => {
-    const f = formationOf(sim2, d, squadOf(sim2, d, id)), head = f?.order.includes(id) && !d.units[id] ? f.order[0] : id, r = all.find((q) => q.id === (d.units[head] ? head : id)), p = d.units[head] ? r.pts.at(-1) : sim2.byId[id], w = WEAPONS[sim2.byId[id].weapon];
-    return { id, x: p.x, z: p.z, r: w.range * SHOT, arc: !!w.arc, moved: !!d.units[head] };
+    const f = formationOf(sim2, d, squadOf(sim2, d, id)), head2 = f?.order.includes(id) && !d.units[id] ? f.order[0] : id, r = all.find((q) => q.id === (d.units[head2] ? head2 : id)), p = d.units[head2] ? r.pts.at(-1) : sim2.byId[id], w = WEAPONS[sim2.byId[id].weapon];
+    return { id, x: p.x, z: p.z, r: w.range * SHOT, arc: !!w.arc, moved: !!d.units[head2] };
   });
   const goals = sim2.world.features.filter((f) => f.type === "bush").map((f) => ({ id: f.id, x: f.x, z: f.z, radius: f.radius, ok: guns.filter((g) => Math.hypot(g.x - f.x, g.z - f.z) <= g.r).length, all: guns.length }));
   return { guns, goals };
@@ -6329,7 +6446,7 @@ function cardHtml(sim2, d, first) {
     return `<p class="small hint">${d.msg || (d.spot === "shoot" ? shotHint(sim2, d) : hint)}</p><div class="chips">${main2}${list2.map(([k, t]) => b("open:" + k, `${k === now?.[0] ? "▾" : "▸"} ${t}`, k === now?.[0])).join("")}</div>${now ? `<div class="drawer">${now[2]}</div>` : ""}`;
   };
   const row = (...l) => `<div class="chips">${l.join("")}</div>`, steps2 = (list2) => list2.length ? `<ul class="small">${list2.map((t) => `<li>${t}</li>`).join("")}</ul>` : "";
-  const waits = ["any_fires", "enemy_fires", "ally_fires", "enemy_near", "enemy_fires_or_near"].map((e, i) => b("wait:" + e, ["na výstřel", "na výstřel nepřítele", "na výstřel spolubojovníka", "dokud nebude nepřítel skoro na dosah", "na výstřel nepřítele nebo dokud nebude skoro na dosah"][i])).join("") + `<span class="secs small">Čekat <input id="secs" inputmode="decimal" maxlength="5" value="${String(d.secs ?? 3).replace(".", ",")}" aria-label="Kolik sekund čekat"> s <button data-secs>+ Přidat</button></span>`;
+  const waits = ["any_fires", "enemy_fires", "ally_fires", "enemy_near", "enemy_fires_or_near"].map((e, i) => b("wait:" + e, ["na výstřel", "na výstřel nepřítele", "na výstřel spolubojovníka", "dokud nebude nepřítel skoro na dosah", "na výstřel nepřítele nebo dokud nebude skoro na dosah"][i])).join("") + `<span class="secs">Čekat <input id="secs" inputmode="decimal" maxlength="5" value="${String(d.secs ?? 3).replace(".", ",")}" aria-label="Kolik sekund čekat"> s <button data-secs>+ Přidat</button></span>`;
   const main = [
     b("undo", "↶ Zpět"),
     b("reset", "🔄 Smazat změny"),
@@ -6346,7 +6463,7 @@ function cardHtml(sim2, d, first) {
   ].join("");
   const shown = everyone(sim2).length <= 5 ? used : used.filter((k) => k === d.squad || inSquad(sim2, d, k).some((id) => d.sel.includes(id)));
   const todo = d.cmd ? describe(sim2, d) : shown.flatMap((k) => describe(sim2, d, k));
-  const orders = `<div class="orders"><b class="small">📜 Rozkazy</b>${steps2(todo)}${first ? "" : steps2(doneText(sim2, sim2.from ?? 0))}</div>`;
+  const orders = `<div class="orders"><b class="small">📜 Rozkazy</b>${steps2(todo)}</div>`;
   if (d.cmd) return `<div class="chips">${chip(d.cmd)}</div>
     ${menu2("Velíš jen sobě. Ťukni na mapu, nebo vyber pokyn.", main + (formOf(sim2, d, d.cmd) && !d.quiet ? b("detach", "Oddělit se") : ""), [["wait", "⏳ Čekat", row(waits)]])}
     ${orders}
@@ -6379,10 +6496,10 @@ var see = (q) => {
 };
 var PLAN2 = [
   { t: "Vítej! Jsi Velitel a vedeš tři samuraje. V boji nikoho neovládáš přímo, jen dáváš rozkazy. Já jsem rádce a provedu tě první bitvou.", next: true, when: (s) => s.phase === "observe" },
-  { t: "Rozhlédni se. Táhni prstem nebo myší po bojišti, přibližuj tlačítky + a −. Nahoře ťukni na jméno a kamera půjde za tím bojovníkem.", at: () => see("#who"), next: true, when: (s) => s.phase === "observe", done: (s) => s.looked },
+  { t: "Rozhlédni se. Táhni prstem nebo myší po bojišti, přibližuj tlačítky + a −. Nahoře ťukni na jméno a kamera půjde za tím bojovníkem. Rozkazy se tam nedávají, je to jen pohled.", at: () => see("#who"), next: true, when: (s) => s.phase === "observe", done: (s) => s.looked },
   { t: "Dole je hlášení tvých lidí. Zapamatuj si, co hlásí. V boji už to neuvidíš a hra se tě na to zeptá. Pak ťukni na „Vydat první rozkaz“.", at: () => see("#go"), done: (s) => s.phase !== "observe" },
   { t: "Rozkaz můžeš napsat běžnou větou, namluvit, nebo naklikat. Teď ho naklikáme: ťukni na „Klikat na mapě“.", at: () => see('[data-mode="map"]'), when: (s) => s.phase === "order", done: (s) => s.mode === "map" },
-  { t: "Nejdřív označ, komu rozkaz dáváš. Ťukni na „Všichni“.", at: () => see("[data-all]"), when: (s) => s.phase === "order", done: (s) => s.plan.sel.length === 3 },
+  { t: "Nejdřív označ, komu rozkaz dáváš: ťuknutím na mapě, nebo na jména tady dole. Teď ťukni na „Všichni“.", at: () => see("[data-all]"), when: (s) => s.phase === "order", done: (s) => s.plan.sel.length === 3 },
   { t: "Pohromadě jste silnější. Otevři „Formace“ a vyber Klín. Čelo udeří první a ostatní mu hned pomůžou.", at: () => see('[data-act="wedge"]') ?? see('[data-act="open:form"]'), when: (s) => s.phase === "order", done: (s) => !!formationOf(s.sim, s.plan) },
   { t: "Teď cesta. Ťukni na mapu kousek před své lidi, směrem k nepříteli.", when: (s) => s.phase === "order", done: (s) => steps(s.plan).some((q) => ["move_to", "take_cover", "hide_in_bush"].includes(q.type)) },
   { t: "Pokyny se plní popořadě. Otevři „Čekat“ a vyber „dokud nebude nepřítel skoro na dosah“. Čekání patří k pokynu před sebou, potom se jde na další.", at: () => see('[data-act="wait:enemy_near"]') ?? see('[data-act="open:wait"]'), when: (s) => s.phase === "order", done: (s) => has(s.plan, "wait_until") },
@@ -6499,7 +6616,7 @@ function createTutor({ state: state2, stop }) {
   } };
 }
 var farewell = (win) => `<p>${win ? "Výborně, první vítězství je tvoje!" : "Tentokrát to nevyšlo, ale na to je cvičení. Zkus to klidně znovu."}</p>
-  <ul class="small"><li>Po opravdové bitvě dostaneš známku za Paměť a za Logiku a podle výsledku body cti.</li><li>Logiku hodnotí jen AI. Zapneš ji v Nastavení (⚙), klíč ke Gemini je zdarma. AI pak rozumí i volně psaným rozkazům a vymýšlí otázky.</li><li>Střelci mají radši odstup, kopí dosáhne nejdál a štít zepředu chrání. Popis zbraní je nahoře pod 🗡.</li><li>S kamarády hraješ v režimech Proti hráči a Turnaj hráčů. Paměť si procvičíš i v Minihrách.</li></ul>`;
+  <ul class="small"><li>Po opravdové bitvě dostaneš známku za Paměť a za Logiku a podle výsledku body cti.</li><li>Logiku hodnotí jen AI. Zapneš ji v Nastavení (⚙), klíč ke Gemini je zdarma. AI pak rozumí i volně psaným rozkazům a vymýšlí otázky.</li><li>Střelci mají radši odstup, kopí dosáhne nejdál a štít zepředu chrání. Popis zbraní je nahoře pod 🗡.</li><li>Bitvu nemusíš dohrát najednou. Když hru zavřeš nebo ti vypadne, vrátí tě přesně na stejné místo. Dokud nedohraješ, nic jiného ale začít nejde.</li><li>S kamarády hraješ v režimech Proti hráči a Turnaj hráčů. Paměť si procvičíš i v Minihrách.</li></ul>`;
 
 // src/parser.js
 var norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -6555,13 +6672,13 @@ function readForms(t, sim2, living3, squadOf2, spear, refs = []) {
         from = h.end;
         return;
       }
-      const cut2 = (s) => s.split(/,|:|\ba\b|\bpak\b|\bpotom\b/), front = cut2(line2.slice(from, h.i)), back2 = cut2(line2.slice(h.end, hits[k + 1]?.i ?? line2.length));
+      const cut2 = (s) => s.split(/,|:|\ba\b|\bpak\b|\bpotom\b/), front = cut2(line2.slice(from, h.i)), back3 = cut2(line2.slice(h.end, hits[k + 1]?.i ?? line2.length));
       let near = [front.pop()];
       while (front.length && tidyPiece(front.at(-1))) near.unshift(front.pop());
       const early = [];
       if (hits[k + 1]) {
         const own2 = people(near.join(" , "));
-        for (const p of back2) {
+        for (const p of back3) {
           const w = people(p);
           if (!w.length && !p.trim()) {
             early.push(p);
@@ -6574,7 +6691,7 @@ function readForms(t, sim2, living3, squadOf2, spear, refs = []) {
       const earlier = people(front.join(" , "));
       earlier.forEach((id) => named.add(id));
       const rear = [];
-      if (!hits[k + 1]) for (const p of back2) {
+      if (!hits[k + 1]) for (const p of back3) {
         if (!tidyPiece(p)) {
           if (!rear.length && !/utoc|napad|jd|bez|vyraz/.test(p)) rear.push(p);
           break;
@@ -7174,13 +7291,13 @@ ${msg}`), { transient: res.status >= 500, status: res.status, text: msg });
 }
 async function ask(s, { id, model }, prompt, temperature, mine) {
   if (id !== "gemini") {
-    const P2 = PROVIDERS[id], base2 = (id === "openai" ? s.baseUrl : P2.base).replace(/\/+$/, ""), head = s[P2.key] ? { Authorization: "Bearer " + s[P2.key] } : {}, plainBody = { model, messages: [{ role: "user", content: prompt }] };
+    const P2 = PROVIDERS[id], base2 = (id === "openai" ? s.baseUrl : P2.base).replace(/\/+$/, ""), head2 = s[P2.key] ? { Authorization: "Bearer " + s[P2.key] } : {}, plainBody = { model, messages: [{ role: "user", content: prompt }] };
     let d2;
     try {
-      d2 = await post(base2 + "/chat/completions", { ...plainBody, temperature, ...P2.extra }, head, mine);
+      d2 = await post(base2 + "/chat/completions", { ...plainBody, temperature, ...P2.extra }, head2, mine);
     } catch (e) {
       if (e.status !== 400) throw e;
-      d2 = await post(base2 + "/chat/completions", plainBody, head, mine);
+      d2 = await post(base2 + "/chat/completions", plainBody, head2, mine);
     }
     if (d2.error) throw Object.assign(new Error(`Chyba služby: ${d2.error.message ?? JSON.stringify(d2.error)}`), { transient: true, status: +d2.error.code || 503, text: String(d2.error.message) });
     const out2 = d2.choices?.[0]?.message?.content ?? "";
@@ -7201,9 +7318,9 @@ function rest(q, e) {
   if (ms) resting.set(nameOf(q), { until: Date.now() + ms, why: `HTTP ${e.status}` });
 }
 async function callTacticalAI(s, prompt, check = () => {
-}, temperature = 0.2, keep = false, plain2 = false) {
+}, temperature = 0.2, keep2 = false, plain2 = false) {
   if (!plain2) prompt += note2();
-  const all = runners(s), errors = [], mine = Object.assign(/* @__PURE__ */ new Set(), { keep }), epoch = stopped, begun = Date.now(), halted = () => !keep && stopped !== epoch;
+  const all = runners(s), errors = [], mine = Object.assign(/* @__PURE__ */ new Set(), { keep: keep2 }), epoch = stopped, begun = Date.now(), halted = () => !keep2 && stopped !== epoch;
   if (!all.length) throw new Error(`Chybí API klíč (Nastavení AI)${s.provider !== "offline" ? ": " + PROVIDERS[s.provider].name : ""}.`);
   let list2 = all.filter((q) => (resting.get(nameOf(q))?.until ?? 0) < Date.now());
   if (list2.length) {
@@ -7912,11 +8029,11 @@ function buildScenery(w, r, group2) {
   const blade = new THREE2.ConeGeometry(0.055, 1, 3);
   blade.translate(0, 0.5, 0);
   const dry = (x, z, pad = 0.5) => !w.river || Math.abs(z - w.riverZ(x)) > w.river.w + pad;
-  const clear = (x, z) => dry(x, z) && roadDist(x, z) > 1.1 && !w.solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 0.15);
+  const clear2 = (x, z) => dry(x, z) && roadDist(x, z) > 1.1 && !w.solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 0.15);
   const tufts = [], pebbles = [], flowers = [], reeds = [];
   for (let i = 0; i < 420; i++) {
     const x = between(-24, 24), z = between(-24, 24);
-    if (!clear(x, z) || fbm(x * 0.2, z * 0.2) < 0.4) continue;
+    if (!clear2(x, z) || fbm(x * 0.2, z * 0.2) < 0.4) continue;
     for (let k = 0; k < 4; k++) {
       const px = x + between(-0.25, 0.25), pz = z + between(-0.25, 0.25);
       tufts.push([px, h(px, pz) - 0.03, pz, between(0.7, 1.2), between(0.22, L.snow ? 0.34 : 0.5), r() * 6, between(-0.35, 0.35), pickOf([...L.bush, L.grass[1]])]);
@@ -7928,7 +8045,7 @@ function buildScenery(w, r, group2) {
   }
   for (let i = 0; i < 60; i++) {
     const x = between(-19, 19), z = between(-19, 19);
-    if (clear(x, z)) for (let k = 0; k < 4; k++) {
+    if (clear2(x, z)) for (let k = 0; k < 4; k++) {
       const px = x + between(-0.5, 0.5), pz = z + between(-0.5, 0.5);
       flowers.push([px, h(px, pz) + 0.16, pz, 0.055, 0.045, 0, 0, r() < 0.7 ? L.flower : "#f3e6c4"]);
     }
@@ -8058,8 +8175,8 @@ function buildScenery(w, r, group2) {
     g.children[1].rotation.z = Math.PI / 2;
     place2(shade(g), x, z);
   };
-  for (const [x, z] of [[-6.5, 17.5], [6, 17.5]]) if (clear(x, z)) banner(x, z, "#9e1b24");
-  for (const f of w.features.filter((q) => q.type === "torii")) for (const s of [-3.7, 3.4]) if (clear(f.x + s, f.z - 0.8)) banner(f.x + s, f.z - 0.8, "#23262f");
+  for (const [x, z] of [[-6.5, 17.5], [6, 17.5]]) if (clear2(x, z)) banner(x, z, "#9e1b24");
+  for (const f of w.features.filter((q) => q.type === "torii")) for (const s of [-3.7, 3.4]) if (clear2(f.x + s, f.z - 0.8)) banner(f.x + s, f.z - 0.8, "#23262f");
   for (const f of w.forts ?? []) if (f.kind === "tower") banner(f.x0 + 0.35, f.home > 0 ? f.z0 + 0.35 : f.z1 - 0.35, f.home > 0 ? "#9e1b24" : "#23262f");
   const cone2 = (rad, H) => new THREE2.ConeGeometry(rad, H, 9);
   for (const q of w.trees) {
@@ -8410,14 +8527,14 @@ var STANCE = {
   raneny: [0.53, -1.5, 0.3, -1.25, 0.95, 0.28]
 };
 function bend(v, stance, k, step2 = 0) {
-  const [drop, a, b, c, d, lean] = STANCE[stance] ?? STANCE.podrep, [r, l] = v.legs, q = lean * k;
+  const [drop2, a, b, c, d, lean] = STANCE[stance] ?? STANCE.podrep, [r, l] = v.legs, q = lean * k;
   v.upper.rotation.x = q;
   v.upper.position.set(0, HIP * (1 - Math.cos(q)), -HIP * Math.sin(q));
   for (const [leg, t, s, dir] of [[r, a, b, 1], [l, c, d, -1]]) {
     leg.rotation.x = leg.rotation.x * (1 - k) + (t + step2 * dir * 0.35) * k;
     leg.userData.shin.rotation.x = s * k;
   }
-  return drop * k;
+  return drop2 * k;
 }
 
 // src/pieces.js
@@ -9330,10 +9447,10 @@ function createView(canvas, labelLayer) {
       overlay.add(new THREE6.Line(new THREE6.BufferGeometry().setFromPoints(line2), new THREE6.LineBasicMaterial({ color: PATH_COLORS[id] })));
       const a = line2.at(-2), b = line2.at(-1);
       if (a.distanceTo(b) > 0.01) {
-        const head = mesh3(new THREE6.ConeGeometry(0.25, 0.65, 6), new THREE6.MeshBasicMaterial({ color: PATH_COLORS[id] }));
-        head.position.copy(b);
-        head.quaternion.setFromUnitVectors(new THREE6.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-        overlay.add(head);
+        const head2 = mesh3(new THREE6.ConeGeometry(0.25, 0.65, 6), new THREE6.MeshBasicMaterial({ color: PATH_COLORS[id] }));
+        head2.position.copy(b);
+        head2.quaternion.setFromUnitVectors(new THREE6.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        overlay.add(head2);
       }
     }
   }
@@ -9857,7 +9974,7 @@ function openFormation(sim2, d, body, done2) {
   };
   const arm2 = (id) => WEAPONS[sim2.byId[id].weapon].name;
   function labels(p, holes2) {
-    for (const clear of [true, false]) for (const k of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
+    for (const clear2 of [true, false]) for (const k of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
       v = view2([...p, ...holes2], k);
       const gone = holes2.map((q) => ({ x: v.ox + q.x * v.u, y: v.oy + q.y * v.u })), hole = Math.max(7, v.u * 0.42);
       const at2 = p.map((q) => ({ x: v.ox + q.x * v.u, y: v.oy + q.y * v.u })), R = Math.max(9, v.u * 0.5), taken = [], out = [];
@@ -9870,7 +9987,7 @@ function openFormation(sim2, d, body, done2) {
           const x = Math.abs(Math.cos(t)) < 0.01 ? at2[i].x : cx, y = cy;
           if (x - w < 2 || x + w > W - 2 || y - h < 18 || y + h > H - 20) continue;
           if (at2.some((o2) => Math.abs(o2.x - x) < w + R * 0.8 && Math.abs(o2.y - y) < h + R * 0.75)) continue;
-          if (clear && gone.some((o2) => Math.abs(o2.x - x) < w + hole * 0.8 && Math.abs(o2.y - y) < h + hole * 0.7)) continue;
+          if (clear2 && gone.some((o2) => Math.abs(o2.x - x) < w + hole * 0.8 && Math.abs(o2.y - y) < h + hole * 0.7)) continue;
           if (taken.some((o2) => Math.abs(o2.x - x) < o2.w + w && Math.abs(o2.y - y) < o2.h + h)) continue;
           const spear = at2.reduce((n, o2, j) => {
             const l = ((LONG[sim2.byId[s.order[j]].weapon] ?? 0) + 0.3) * v.u, sx = o2.x + 0.36 * v.u;
@@ -10180,7 +10297,7 @@ function settle2(scene, backdrop, set, actors, beats) {
     taken.push(a.at);
   }
   const walls = [...new Set(Object.values(actors).filter((a) => a.where === "na_hradbe").map((a) => a.at[0] > 0 ? 0 : 1))].map((k) => ({ key: "ochoz", at: [WALL[k][0] + 0.4 * (k ? -1 : 1), WALL[k][1]], turn: 0, size: 1.1 }));
-  const clear = set.filter((p) => !walls.some((q) => Math.abs(q.at[0] - p.at[0]) < 3 && Math.abs(q.at[1] - p.at[1]) < 2.2) && !Object.values(actors).some((a) => Math.hypot(a.at[0] - p.at[0], a.at[1] - p.at[1]) < (SIZE[p.key] ?? 0.6) * p.size * 0.8));
+  const clear2 = set.filter((p) => !walls.some((q) => Math.abs(q.at[0] - p.at[0]) < 3 && Math.abs(q.at[1] - p.at[1]) < 2.2) && !Object.values(actors).some((a) => Math.hypot(a.at[0] - p.at[0], a.at[1] - p.at[1]) < (SIZE[p.key] ?? 0.6) * p.size * 0.8));
   const now = Object.fromEntries(Object.entries(actors).map(([k, a]) => [k, a.at])), on = (id) => Math.abs(now[id][0]) < 7;
   const apart = (id, to) => {
     const over = Object.keys(actors).filter((o2) => actors[o2].where === "proti" && on(o2)), y = HEROES.filter(on).map((h) => now[h][1]);
@@ -10206,7 +10323,7 @@ function settle2(scene, backdrop, set, actors, beats) {
     if (STILL2.includes(a.state) && ["vstan", "poklekni", "sedni", "padni"].includes(d.act)) return null;
     return d;
   }).filter(Boolean) }));
-  return { backdrop, set: [...clear, ...walls], actors, beats: plays };
+  return { backdrop, set: [...clear2, ...walls], actors, beats: plays };
 }
 function readDirection(j, scene, strict = false) {
   const spare = autoDirect(scene), n = scene.lines.length, key = (v, map) => map[v] ? v : Object.keys(map).find((k) => plain(k) === plain(v ?? "").replace(/\s+/g, "_")) ?? null;
@@ -10273,7 +10390,7 @@ var GUESS = [[/hrad|bran[au]|nadvor/, "hrad"], [/klaster|mnich|chram|zvon/, "kla
 var FALLS = { sakura: "kvety", podzim: "listi", zima: "snih", bambus: "svetlusky", ryze: "nic" };
 function autoDirect(scene) {
   const text2 = plain([scene.title, ...scene.lines.map((l) => l.text)].join(" ")), backdrop = GUESS.map(([re, k2]) => [k2, (text2.match(new RegExp(re.source, "g")) ?? []).length]).sort((a, b) => b[1] - a[1])[0];
-  const back2 = backdrop[1] ? backdrop[0] : "tabor", spots = [[0, 0.9], [-4.6, 4.4], [4.6, 4.2], [-3.3, 5.3], [3.2, 5.4], [5.2, 2.2]];
+  const back3 = backdrop[1] ? backdrop[0] : "tabor", spots = [[0, 0.9], [-4.6, 4.4], [4.6, 4.2], [-3.3, 5.3], [3.2, 5.4], [5.2, 2.2]];
   const set = [...new Set(scene.props.length ? scene.props : ["ohniste", "lucerna"])].slice(0, 6).map((key, i) => ({ key, at: key === "ohniste" ? spots[0] : spots[1 + i % 5], turn: i % 2 ? -14 : 16, size: 1 }));
   const taken = [], actors = {};
   let g = 0;
@@ -10307,7 +10424,7 @@ function autoDirect(scene) {
     last2 = id;
     return { do: doing, shot };
   });
-  return { backdrop: back2, weather: /dout|popel|hori/.test(text2) && back2 === "vypalena" ? "popel" : FALLS[scene.theme] ?? "nic", set, actors, crowd: [], beats };
+  return { backdrop: back3, weather: /dout|popel|hori/.test(text2) && back3 === "vypalena" ? "popel" : FALLS[scene.theme] ?? "nic", set, actors, crowd: [], beats };
 }
 var EXAMPLE = {
   backdrop: "klaster",
@@ -10981,7 +11098,7 @@ var memory = {
     const n = Math.min(6, 2 + Math.ceil(level2 / 2)), who2 = shuffle(r, PEOPLE).slice(0, n), nums = shuffle(r, [5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 18, 20]);
     const what = shuffle(r, [["jezdce", "jezdců"], ["lučištníky", "lučištníků"], ["kopiníky", "kopiníků"], ["vozy", "vozů"], ["praporce", "praporců"], ["bubny", "bubnů"], ["ohně", "ohňů"]]), where = shuffle(r, ["u mostu", "u brány", "v bambusu", "na kopci", "u brodu", "za zdí", "u studny"]);
     const facts2 = who2.map((p, i) => ({ who: p.name, num: nums[i], what: what[i], where: where[i], text: `${p.name} napočítal ${where[i]} ${nums[i]} ${what[i][1]}.` }));
-    const others = (f, get, spare) => shuffle(r, [.../* @__PURE__ */ new Set([...facts2.filter((q) => q !== f).map(get), ...spare])].filter((v) => v !== get(f))).slice(0, 3);
+    const others = (f, get2, spare) => shuffle(r, [.../* @__PURE__ */ new Set([...facts2.filter((q) => q !== f).map(get2), ...spare])].filter((v) => v !== get2(f))).slice(0, 3);
     const kinds = shuffle(r, [
       (f) => ({ q: `Kolik ${f.what[1]} napočítal ${f.who}?`, right: String(f.num), wrong: others(f, (q) => String(q.num), nums.map(String)) }),
       (f) => ({ q: `Kde ${f.who} hlídal?`, right: f.where, wrong: others(f, (q) => q.where, where) }),
@@ -11324,6 +11441,131 @@ function importData(text2) {
   return list2.length;
 }
 
+// src/resume.js
+var HEAD = "busido.rozehrano";
+var BODY2 = "busido.rozehrano.stav";
+var SKIP = { sim: ["grid", "chase", "sight"] };
+function encode(root2) {
+  const nodes = [], ids = /* @__PURE__ */ new Map(), world = root2.sim?.world, part2 = /* @__PURE__ */ new Map();
+  if (world) {
+    part2.set(world, ["w"]);
+    for (const k of ["features", "forts", "crossings"]) (world[k] ?? []).forEach((f, i) => part2.has(f) || part2.set(f, ["w", k, i]));
+  }
+  const val = (v) => {
+    if (v === void 0 || typeof v === "function") return ["u"];
+    if (typeof v === "number" && !Number.isFinite(v)) return [Number.isNaN(v) ? "n" : v > 0 ? "+" : "-"];
+    if (v === null || typeof v !== "object") return v;
+    if (part2.has(v)) return part2.get(v);
+    if (!ids.has(v)) put(v);
+    return [ids.get(v)];
+  };
+  const put = (o2) => {
+    const i = nodes.length;
+    ids.set(o2, i);
+    nodes.push(null);
+    if (o2 instanceof RegExp) return void (nodes[i] = ["r", o2.source, o2.flags]);
+    if (o2 instanceof Set) return void (nodes[i] = ["s", ...[...o2].map(val)]);
+    if (o2 instanceof Map) return void (nodes[i] = ["m", ...[...o2].map(([k, v]) => [val(k), val(v)])]);
+    if (ArrayBuffer.isView(o2)) return void (nodes[i] = ["s"]);
+    if (Array.isArray(o2)) return void (nodes[i] = ["a", ...o2.map(val)]);
+    const out = {}, skip = o2 === root2.sim ? SKIP.sim : [];
+    for (const k of Object.keys(o2)) if (!skip.includes(k) && k !== "__proto__") out[k] = val(o2[k]);
+    nodes[i] = out;
+  };
+  const top = val(root2);
+  return { top, nodes, ...world ? { land: { seed: world.seed, size: world.size, names: world.features.map((f) => f.name ?? null) } } : {} };
+}
+function decode(data) {
+  const { nodes, land } = data, made = [], world = land ? makeWorld(land.seed, { size: land.size }) : null;
+  if (world) {
+    setTeam(land.size);
+    if (world.features.length !== land.names.length) throw new Error("krajina");
+    world.features.forEach((f, i) => {
+      if (land.names[i] !== null) f.name = land.names[i];
+    });
+  }
+  const val = (v) => {
+    if (!Array.isArray(v)) return v;
+    const [k, a, b] = v;
+    if (typeof k === "number") return node(k);
+    if (k === "w") return a ? world[a][b] : world;
+    return { u: void 0, "+": Infinity, "-": -Infinity, n: NaN }[k];
+  };
+  const node = (i) => made[i];
+  nodes.forEach((n, i) => {
+    made[i] = !Array.isArray(n) ? {} : n[0] === "a" ? [] : n[0] === "s" ? /* @__PURE__ */ new Set() : n[0] === "m" ? /* @__PURE__ */ new Map() : new RegExp(n[1], n[2]);
+  });
+  nodes.forEach((n, i) => {
+    const o2 = made[i];
+    if (!Array.isArray(n)) {
+      for (const k in n) if (k !== "__proto__") o2[k] = val(n[k]);
+      return;
+    }
+    if (n[0] === "a") for (let k = 1; k < n.length; k++) o2.push(val(n[k]));
+    else if (n[0] === "s") for (let k = 1; k < n.length; k++) o2.add(val(n[k]));
+    else if (n[0] === "m") for (let k = 1; k < n.length; k++) o2.set(val(n[k][0]), val(n[k][1]));
+  });
+  const root2 = val(data.top);
+  if (root2.sim) {
+    root2.sim.world = world;
+    root2.sim.grid = makeGrid(world);
+  }
+  return root2;
+}
+var get = (k) => {
+  try {
+    return JSON.parse(localStorage.getItem(k));
+  } catch {
+    return null;
+  }
+};
+var drop = (k) => {
+  try {
+    localStorage.removeItem(k);
+  } catch {
+  }
+};
+var newId = () => Math.random().toString(36).slice(2, 10);
+function head() {
+  const h = get(HEAD);
+  if (!h || typeof h !== "object" || typeof h.id !== "string") return null;
+  if (h.kind === "bitva") return [3, 5, 10].includes(h.size) && Number.isSafeInteger(h.seed) ? h : null;
+  return h.kind === "mini" && typeof h.game === "string" ? h : null;
+}
+var held = () => {
+  const h = head();
+  return h && !h.over ? h : null;
+};
+function save3(h, state2) {
+  try {
+    const text2 = state2 ? JSON.stringify({ id: h.id, ...encode(state2) }) : null;
+    text2 ? localStorage.setItem(BODY2, text2) : localStorage.removeItem(BODY2);
+    localStorage.setItem(HEAD, JSON.stringify(h));
+    return text2?.length ?? 0;
+  } catch {
+    drop(BODY2);
+    try {
+      localStorage.setItem(HEAD, JSON.stringify(h));
+    } catch {
+    }
+    return 0;
+  }
+}
+function load3(h) {
+  const b = get(BODY2);
+  if (!b || b.id !== h.id) return null;
+  try {
+    return decode(b);
+  } catch {
+    return null;
+  }
+}
+function clear(id) {
+  if (id && get(HEAD)?.id !== id) return;
+  drop(HEAD);
+  drop(BODY2);
+}
+
 // src/miniui.js
 var esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var starText = (n) => "★".repeat(n) + "☆".repeat(3 - n);
@@ -11347,28 +11589,43 @@ var group = (size3, men) => `<g pointer-events="none">${men.map((m) => {
   return man(m, x - 8, y - 8, m.arm);
 }).join("")}</g>`;
 var mark2 = (size3, c, cls) => `<rect pointer-events="none" x="${c % size3 * CELL2 + 2}" y="${Math.floor(c / size3) * CELL2 + 2}" width="${CELL2 - 4}" height="${CELL2 - 4}" rx="6" class="${cls}"/>`;
-function createMini({ root: root2, back: back2, badges, today }) {
+function createMini({ root: root2, back: back3, home: home2, badges, today, version }) {
   let run = 0, S2 = null;
   const page = (title3, body) => {
-    root2.innerHTML = `<div class="page mini-play"><div class="mhead"><button data-quit>✕ Konec</button><h2>${title3}</h2></div>${body}</div>`;
+    root2.innerHTML = `<div class="page mini-play"><div class="mhead"><button data-quit>${S2 ? "⌂ Menu" : "‹ Zpět"}</button><h2>${title3}</h2></div>${body}</div>`;
     root2.querySelector("[data-quit]").onclick = quit2;
   };
   const $2 = (q) => root2.querySelector(q), all = (q) => [...root2.querySelectorAll(q)];
   const quit2 = () => {
+    const on = !!S2;
     run++;
     S2 = null;
-    back2();
+    on ? home2() : back3();
   };
+  const store = () => save3({ id: S2.id, v: version, kind: "mini", game: S2.kind }, { S: S2 });
+  function resume2() {
+    const h = head(), was = h?.kind === "mini" && h.v === version ? load3(h)?.S : null;
+    if (h?.kind !== "mini" || !GAMES[h.game]) return clear(h?.id), false;
+    if (!was?.tasks?.length) return start2(h.game), true;
+    run++;
+    S2 = was;
+    S2.i = S2.scores.length;
+    if (S2.i >= S2.tasks.length) return end(), true;
+    const t = S2.tasks[S2.i];
+    if (t.look) S2.tasks[S2.i] = makeRound(S2.kind, load2()).find((q) => q.type === t.type) ?? t;
+    return task(), true;
+  }
   const dots = () => `<div class="dots">${S2.tasks.map((_, i) => `<i class="${i < S2.scores.length ? S2.scores[i] >= 1 ? "ok" : S2.scores[i] > 0 ? "half" : "no" : i === S2.i ? "now" : ""}"></i>`).join("")}</div>`;
   const frame = (body) => page(`${GAMES[S2.kind].icon} ${GAMES[S2.kind].sub}`, dots() + body);
   function start2(kind2) {
     run++;
     const s = load2();
-    S2 = { kind: kind2, tasks: makeRound(kind2, s), i: 0, scores: [], had: badges() };
+    S2 = { id: newId(), kind: kind2, tasks: makeRound(kind2, s), i: 0, scores: [], had: badges() };
     task();
   }
   function task() {
     const t = S2.tasks[S2.i];
+    store();
     ({ mista, zmena, hlaseni, poradi, lhar, kryt, kviz })[t.type](t);
     root2.querySelector(".page").scrollTop = 0;
   }
@@ -11391,6 +11648,7 @@ function createMini({ root: root2, back: back2, badges, today }) {
       learned(s, t, score === 1);
       save2(s);
     }
+    store();
     frame(`${body}<p class="verdict ${score >= 1 ? "up" : score ? "" : "down"}">${score >= 1 ? "Správně!" : score ? "Zčásti správně." : "Tentokrát ne."}</p>${text2 ? `<p>${esc(text2)}</p>` : ""}<button class="seal stick" data-next>${S2.i < S2.tasks.length - 1 ? "Další úloha ▸" : "Vyhodnotit ▸"}</button>`);
     $2("[data-next]").onclick = () => {
       S2.i++;
@@ -11503,6 +11761,7 @@ function createMini({ root: root2, back: back2, badges, today }) {
     const K2 = S2, pct = Math.round(K2.scores.reduce((a, b) => a + b, 0) / K2.scores.length * 100), s = load2(), r = finishRound(s, K2.kind, pct, today());
     save2(s);
     const news = badges().filter((b) => !K2.had.includes(b)), again = K2.kind;
+    clear(K2.id);
     S2 = null;
     run++;
     page(`${GAMES[K2.kind].icon} ${GAMES[K2.kind].sub}`, `<p class="starsbig">${starText(r.stars)}</p><p class="big mid">${pct} %</p>${news.map((n) => `<p class="news mid">🎉 Odznak ${esc(n)}</p>`).join("")}
@@ -11518,7 +11777,7 @@ function createMini({ root: root2, back: back2, badges, today }) {
       ${Object.entries(GAMES).map(([k, g]) => `<button class="big-mode" data-mini="${k}"><span class="ico">${g.icon}</span><span><b>${g.name} · ${g.sub}</b><small>${g.info}</small><small>Úroveň ${levelOf(s, k)}${s.best[k] ? ` · nejlíp ${s.best[k]} %` : ""}${now && s.done[k] ? ` · dnes ${s.done[k]}×` : ""}</small></span><em>▸</em></button>`).join("")}
       <p class="small">Mince: ★ 4, ★★ 8, ★★★ 12, na vyšší úrovni víc a ve zkoušce o polovinu víc. Plně platí první ${FULL} kola každé minihry denně. První kolo dne na ★★★ (ve zkoušce stačí ★★) přidá ještě ${DAILY}. Do bitev minihry nezasahují a hodnost se získává jen tam.</p>`;
   }
-  return { start: start2, overview, get playing() {
+  return { start: start2, resume: resume2, overview, get playing() {
     return !!S2;
   }, stop() {
     run++;
@@ -11542,15 +11801,15 @@ var str = (t) => {
 };
 function packet(type, ...parts) {
   let n = parts.reduce((a, p) => a + p.length, 0);
-  const head = [type];
+  const head2 = [type];
   do {
     let b = n % 128;
     n = Math.floor(n / 128);
-    head.push(n ? b | 128 : b);
+    head2.push(n ? b | 128 : b);
   } while (n);
-  const out = new Uint8Array(head.length + parts.reduce((a, p) => a + p.length, 0));
-  out.set(head);
-  let at2 = head.length;
+  const out = new Uint8Array(head2.length + parts.reduce((a, p) => a + p.length, 0));
+  out.set(head2);
+  let at2 = head2.length;
   for (const p of parts) {
     out.set(p, at2);
     at2 += p.length;
@@ -11959,9 +12218,9 @@ var Relay = class extends Emitter {
   async knock(b, l) {
     const m = await unseal(this.room.key, b);
     if (!m || this.destroyed || this.away) return;
-    const age = Date.now() - this.since, held = this.begun && age > 1300;
+    const age = Date.now() - this.since, held2 = this.begun && age > 1300;
     if (typeof m.q === "string" && m.q !== this.nonce) {
-      if (held || m.q > this.nonce) this.tellAll({ t: m.q, age: held ? age : 0 }, l);
+      if (held2 || m.q > this.nonce) this.tellAll({ t: m.q, age: held2 ? age : 0 }, l);
       return;
     }
     if (typeof m.t === "string") {
@@ -11970,7 +12229,7 @@ var Relay = class extends Emitter {
       else if (m.age > age) this.disconnect();
       return;
     }
-    if (typeof m.s !== "string" || !/^[0-9a-f]{32}$/.test(m.s) || typeof m.pk !== "string" || !held) return;
+    if (typeof m.s !== "string" || !/^[0-9a-f]{32}$/.test(m.s) || typeof m.pk !== "string" || !held2) return;
     let c = this.seen.has(m.s) ? [...this.conns].find((x) => x.id === m.s) : null;
     if (!c) {
       if (this.seen.has(m.s) || this.conns.size > 40) return;
@@ -11985,8 +12244,8 @@ var Relay = class extends Emitter {
       })().catch(() => null);
       this.emit("connection", c);
     }
-    const back2 = await c.hello;
-    if (back2 && !c.over) l.say(`${ROOT}${m.s}/s`, back2);
+    const back3 = await c.hello;
+    if (back3 && !c.over) l.say(`${ROOT}${m.s}/s`, back3);
   }
   connect(id, { metadata } = {}) {
     const c = new Conn(this, hex(rand(16)), false, metadata), t = `${ROOT}${c.id}/s`;
@@ -12153,8 +12412,8 @@ function openRoom({ code: code2, say, guest, fail, again = () => false, many = f
   });
   peer.on("connection", (c) => c.on("open", () => {
     if (over) return c.close();
-    const back2 = again(c.metadata);
-    if (busy2 && !back2 && !many) {
+    const back3 = again(c.metadata);
+    if (busy2 && !back3 && !many) {
       try {
         c.send({ k: "full" });
       } catch {
@@ -12165,7 +12424,7 @@ function openRoom({ code: code2, say, guest, fail, again = () => false, many = f
     busy2 = c;
     guest(makeLink(c, true, () => {
       if (busy2 === c) busy2 = null;
-    }), back2);
+    }), back3);
   }));
   peer.on("error", (e) => {
     if (over || e.type === "peer-unavailable" || ready2) return;
@@ -12241,11 +12500,11 @@ function meet({ mode: mode2, code: code2, size: size3, say, ready: ready2, fail,
     p.on("connection", (c) => {
       if (got) return c.close();
       got = true;
-      const back2 = setTimeout(() => {
+      const back3 = setTimeout(() => {
         got = false;
       }, 9e3);
       c.on("open", () => {
-        clearTimeout(back2);
+        clearTimeout(back3);
         won(c, true);
       });
     });
@@ -12314,7 +12573,7 @@ function createGuard() {
 function fine(m) {
   if (m?.k === "cup") return Object.keys(m).length === 2 && !!m.c && typeof m.c === "object" && JSON.stringify(m.c).length < 2e4;
   if (m && ["tep", "crew", "cupr", "cupg", "cupx"].includes(m.k)) return Object.keys(m).length <= 8 && JSON.stringify(m).length < 1200;
-  return !!m && typeof m === "object" && !Array.isArray(m) && KINDS3.includes(m.k) && Object.keys(m).length <= 12 && Object.entries(m).every(([k, v]) => ["u", "e", "w", "m"].includes(k) || short(v)) && (m.m === void 0 || Array.isArray(m.m) && m.m.length <= 10 && m.m.every((q) => Array.isArray(q) && q.length <= 8)) && (m.u === void 0 || Array.isArray(m.u) && m.u.length <= 10 && m.u.every((q) => Array.isArray(q) && q.length <= 8)) && (m.e === void 0 || Array.isArray(m.e) && m.e.length <= 200 && m.e.every((q) => Array.isArray(q) && q.length <= 5)) && (m.w === void 0 || m.w === 0 || m.w === 1 || Array.isArray(m.w) && m.w.length <= 10) && (m.v === void 0 || typeof m.v === "string" && m.v.length < 12);
+  return !!m && typeof m === "object" && !Array.isArray(m) && KINDS3.includes(m.k) && Object.keys(m).length <= 12 && Object.entries(m).every(([k, v]) => ["u", "e", "w", "m"].includes(k) || short(v)) && (m.m === void 0 || Array.isArray(m.m) && m.m.length <= 10 && m.m.every((q) => Array.isArray(q) && q.length <= 8)) && (m.u === void 0 || Array.isArray(m.u) && m.u.length <= 10 && m.u.every((q) => Array.isArray(q) && q.length <= 8)) && (m.e === void 0 || Array.isArray(m.e) && m.e.length <= 200 && m.e.every((q) => Array.isArray(q) && q.length <= 5)) && (m.w === void 0 || m.w === 0 || m.w === 1 || m.w === 2 || Array.isArray(m.w) && m.w.length <= 10) && (m.v === void 0 || typeof m.v === "string" && m.v.length < 12);
 }
 var LIMIT = 12;
 function foul(sim2, n, why) {
@@ -12616,9 +12875,15 @@ function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name,
       return Q2;
     },
     running: () => !!Q2 && Q2.cup.won === null,
+    active(pid) {
+      if (!Q2 || Q2.cup.won !== null || Q2.gone[pid]) return false;
+      const t = Q2.cup.teams.findIndex((x) => x.id === pid);
+      return t >= 0 && outOf(Q2.cup, t) === null;
+    },
+    // ještě v turnaji hraje
     plays: () => !!Q2 && Q2.cup.won === null && Q2.mine !== null && !Q2.quit && outOf(Q2.cup, Q2.mine) === null,
-    create(c) {
-      const teams = [{ n: name(), id: id() }, ...men().map((q) => ({ n: q.name, id: q.id }))].map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), seen = {};
+    create(c, ids) {
+      const teams = [{ n: name(), id: id() }, ...men().filter((q) => ids.includes(q.id)).map((q) => ({ n: q.name, id: q.id }))].map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), seen = {};
       for (const t of teams) {
         seen[t.n] = (seen[t.n] ?? 0) + 1;
         if (seen[t.n] > 1) t.n = `${t.n.slice(0, 15)} ${seen[t.n]}`;
@@ -12755,7 +13020,7 @@ var cupCond = (m = {}) => ({ size: SIZES2.includes(m.size) ? m.size : 0, even: m
 var terms = (m) => m.q === "cup" ? { q: "cup", ...cupCond(m) } : { q: "duel", ...cond(m) };
 var tidyText = (t) => String(t ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
 var isId = (v) => typeof v === "string" && /^[A-Z0-9]{12}$/.test(v);
-function createParty({ version, me, busy: busy2, begin, changed, watching = () => false, net = { openRoom, meet, newCode }, now = () => Date.now() }) {
+function createParty({ version, me, busy: busy2, held: held2 = () => false, begin, changed, watching = () => false, net = { openRoom, meet, newCode }, now = () => Date.now() }) {
   let P2 = null, note3 = "", seq = 0, lastSaid = 0, search = null, beat2 = 0;
   const tell = (what = "") => changed(what);
   const blank = (o2) => ({ code: "", id: net.newCode() + net.newCode(), o: 0, token: net.newCode() + net.newCode(), quick: false, state: "opening", men: [], other: null, chat: [], unread: 0, pen: null, cond: { q: "duel", ...cond() }, offer: null, agreed: null, game: null, door: null, nest: null, dials: {}, tries: 0, get host() {
@@ -12791,11 +13056,12 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
   const cast2 = (m) => {
     for (const q of P2?.men ?? []) post2(q.id, m);
   };
+  const state2 = () => busy2() ? 1 : held2() ? 2 : 0;
   const hi = () => {
     const m = me();
-    return { k: "hi", v: version, i: P2.id, o: P2.o, n: String(m.name).slice(0, 18), p: Math.round(m.points) || 0, t: m.tag || void 0, l: m.look, w: busy2() ? 1 : 0, ...P2.quick ? { r: P2.token } : {} };
+    return { k: "hi", v: version, i: P2.id, o: P2.o, n: String(m.name).slice(0, 18), p: Math.round(m.points) || 0, t: m.tag || void 0, l: m.look, w: state2(), ...P2.quick ? { r: P2.token } : {} };
   };
-  const clear = () => Object.assign(P2, { pen: null, offer: null, agreed: null });
+  const clear2 = () => Object.assign(P2, { pen: null, offer: null, agreed: null });
   function end(why = "") {
     const p = P2;
     if (!p) return;
@@ -12820,9 +13086,10 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
     for (const l of m.links) l.close();
     const g = P2.game?.foe === m.id ? P2.game : null;
     if (g) P2.game = null;
-    if (P2.pen?.by === m.id || P2.pen?.vs === m.id) P2.pen = null;
-    if (P2.offer && (P2.offer.by === m.id || P2.offer.vs === m.id || P2.offer.cond.q === "cup")) P2.offer = null;
+    if (P2.pen?.by === m.id) P2.pen = null;
+    if (P2.offer && !P2.offer.mine && P2.offer.by === m.id) P2.offer = null;
     if (P2.agreed?.by === m.id) P2.agreed = null;
+    refuse(m.id);
     const t = `Hráč ${m.name} ${text2}`;
     g?.gone();
     if (!P2) return;
@@ -12835,10 +13102,22 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
       keeper();
       return tell("odesel");
     }
-    back2();
+    back3();
     tell("odesel");
   }
-  function back2() {
+  function refuse(id) {
+    const f = P2?.offer;
+    if (!f?.mine || !f.to.includes(id)) return false;
+    f.to = f.to.filter((x) => x !== id);
+    if (f.cond.q === "duel" && f.to.length) return false;
+    withdraw(f);
+    return true;
+  }
+  function withdraw(f, z) {
+    for (const id of f.to) post2(id, { k: "off", id: f.id, ...z ? { z } : {} });
+    if (P2) P2.offer = null;
+  }
+  function back3() {
     if (!P2) return;
     P2.state = "back";
     P2.tries = 0;
@@ -12913,7 +13192,7 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
     else if (P2.door) {
       P2.state = "wait";
       tell();
-    } else if (!P2.seek) back2();
+    } else if (!P2.seek) back3();
   }
   function take(id, m) {
     if (!m || typeof m !== "object") return;
@@ -12956,7 +13235,7 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
       if (P2.quick) q.o = link.host ? 1 : 0;
       P2.men.push(q);
     } else if (!atDoor && Number.isInteger(m.o)) q.o = m.o;
-    Object.assign(q, { raw: tidyText(m.n).slice(0, 18) || "Velitel", points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? "") ? m.t : "", look: m.l && typeof m.l === "object" ? m.l : null, busy: m.w === 1, heard: now() });
+    Object.assign(q, { raw: tidyText(m.n).slice(0, 18) || "Velitel", points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? "") ? m.t : "", look: m.l && typeof m.l === "object" ? m.l : null, busy: m.w === 1 || m.w === 2, held: m.w === 2, heard: now() });
     const fresh3 = !!link && !q.links.includes(link);
     if (fresh3) {
       for (const l of q.links) if (!l.open) l.close();
@@ -12980,10 +13259,6 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
       P2.tries = 0;
       if (!P2.quick) line2(`Hráč ${q.name} je v party.`);
       else if (link.host) start2(q, P2.cond);
-      if (P2?.offer?.cond.q === "cup") {
-        if (P2.offer.mine) cast2({ k: "off", id: P2.offer.id });
-        P2.offer = null;
-      }
       cup.joined(q);
       tell("prisel");
     } else tell();
@@ -13019,13 +13294,13 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
   function dial(id, wait = 12e3) {
     const mine = P2;
     if (mine.dials[id]) return;
-    const drop = () => {
+    const drop2 = () => {
       if (mine.dials[id] === d) delete mine.dials[id];
     }, d = mine.dials[id] = { at: now(), stop() {
     } };
     const s = net.meet({ mode: "join", code: id, meta: { r: mine.token }, wait, say() {
-    }, fail: drop, ready: (l) => {
-      drop();
+    }, fail: drop2, ready: (l) => {
+      drop2();
       if (P2 !== mine) return l.close();
       attach(l, man2(id) ? id : null);
     } });
@@ -13135,7 +13410,7 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
     go(q, c, seed2);
   }
   function go(q, c, seed2) {
-    clear();
+    clear2();
     P2.cond = { ...P2.cond, ...c };
     const { q: _, ...rest2 } = c;
     begin(channel(q), rest2, seed2);
@@ -13156,7 +13431,7 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
     tell,
     cutOff: () => !P2 || !["on", "wait"].includes(P2.state) || globalThis.navigator?.onLine === false,
     begin: (q, c, seed2) => {
-      clear();
+      clear2();
       begin(channel(q), c, seed2);
       tell();
     }
@@ -13167,10 +13442,11 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
     if (k === "crew") return crew(q, m);
     if (k === "leave") return remove(q, "odešel z party.");
     if (k === "tep") {
-      const b = m.w === 1, d = m.d === 1;
+      const h = m.w === 2, b = m.w === 1 || h, d = m.d === 1;
       q.near = Array.isArray(m.c) ? m.c.filter(isId).slice(0, MAX) : [];
-      if (b !== q.busy || d !== q.door) {
+      if (b !== q.busy || h !== q.held || d !== q.door) {
         q.busy = b;
+        q.held = h;
         q.door = d;
         tell();
       }
@@ -13204,58 +13480,68 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
         }
         const have = penned();
         if (have && have.by !== q.id && (have.by === P2.id ? P2.o : man2(have.by)?.o ?? 99) < q.o) return;
-        P2.pen = { by: q.id, t: now(), cond: terms(m), vs: isId(m.vs) ? m.vs : null };
+        P2.pen = { by: q.id, t: now(), cond: terms(m) };
         P2.cond = P2.pen.cond;
         return tell();
       }
       if (k === "offer") {
         if (!Number.isInteger(m.id)) return;
         if (P2.pen?.by === q.id) P2.pen = null;
-        if (P2.offer || P2.agreed || P2.game) return post2(q.id, { k: "no", id: m.id, z: 1 });
+        if (P2.offer || P2.agreed || P2.game || busy2() || held2()) return post2(q.id, { k: "no", id: m.id, z: 1 });
         if (P2.pen?.by === P2.id) {
           P2.pen = null;
           cast2({ k: "pen", on: false });
         }
-        P2.offer = { mine: false, by: q.id, id: m.id, cond: terms(m) };
+        P2.offer = { mine: false, by: q.id, id: m.id, cond: terms(m), n: Number.isInteger(m.n) ? Math.max(2, Math.min(MAX, m.n)) : P2.men.length + 1 };
         return tell("nabidka");
       }
       const f = P2.offer;
       if (k === "off") {
-        if (f && !f.mine && f.by === q.id && f.id === m.id) {
-          P2.offer = null;
-          tell();
-        }
-        if (P2.agreed?.by === q.id && P2.agreed.id === m.id) {
-          P2.agreed = null;
+        const open = f && !f.mine && f.by === q.id && f.id === m.id, sure2 = P2.agreed?.by === q.id && P2.agreed.id === m.id;
+        if (open) P2.offer = null;
+        if (sure2) P2.agreed = null;
+        if (open || sure2) {
+          if (m.z === 1) line2("Bitvu už přijal někdo jiný.");
           tell();
         }
         return;
       }
-      if (!f?.mine || f.id !== m.id || f.vs && f.vs !== q.id) return;
+      if (!f?.mine || f.id !== m.id || !f.to.includes(q.id)) {
+        if (k === "yes") post2(q.id, { k: "off", id: m.id, z: 1 });
+        return;
+      }
       if (k === "no") {
-        if (f.cond.q === "cup") cast2({ k: "off", id: f.id });
-        P2.offer = null;
         line2(m.z ? `Hráč ${q.name} teď nemůže.` : `Hráč ${q.name} návrh odmítl.`);
+        refuse(q.id);
         return tell("odmitl");
       }
       if (f.cond.q === "cup") {
         if (!f.yes.includes(q.id)) f.yes.push(q.id);
-        if (P2.men.every((x) => f.yes.includes(x.id))) {
+        if (f.to.every((id) => f.yes.includes(id))) {
           P2.offer = null;
-          cup.create(f.cond);
+          cup.create(f.cond, f.to);
         }
         return tell();
       }
-      P2.offer = null;
+      f.to = f.to.filter((id) => id !== q.id);
+      withdraw(f, 1);
       return start2(q, f.cond);
     }
     if (P2.game?.foe === q.id) P2.game.on(m);
   }
-  const free = () => P2?.men.filter((m) => !m.busy) ?? [];
+  const free = () => P2?.men.filter((m) => !m.busy && !cup.active(m.id)) ?? [], able = () => !!P2 && !busy2() && !held2() && !cup.plays();
+  const CUP_MIN = 4;
   const api = {
     get state() {
       return P2;
     },
+    get able() {
+      return able();
+    },
+    get ready() {
+      return free().length + (able() ? 1 : 0);
+    },
+    CUP_MIN,
     get note() {
       return note3;
     },
@@ -13290,6 +13576,7 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
       enter2();
     },
     random(c) {
+      if (held2()) return;
       if (P2) api.leave();
       note3 = "";
       P2 = blank({ quick: true, state: "search", cond: { q: "duel", ...cond(c) } });
@@ -13322,23 +13609,20 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
       if (P2?.unread) P2.unread = 0;
     },
     // výběr podmínek
-    canTake: () => !!P2?.men.length && P2.state === "on" && !P2.quick && !P2.offer && !P2.agreed && !P2.game && !penned() && free().length > 0,
-    canCup: () => !!P2?.men.length && !P2.quick && api.size % 2 === 0 && free().length === P2.men.length && !cup.running(),
-    // sudý počet a nikdo zrovna nebojuje
+    canTake: () => able() && !!P2?.men.length && P2.state === "on" && !P2.quick && !P2.offer && !P2.agreed && !P2.game && !penned() && free().length > 0,
+    canCup: () => able() && P2.men.length > 0 && !P2.quick && api.ready % 2 === 0 && api.ready >= CUP_MIN && !cup.running(),
+    // sudý počet těch, kdo mají dohráno, a aspoň čtyři
     take(q = "duel") {
-      if (!api.canTake()) return;
-      const vs = free()[0].id;
+      if (!api.canTake() || q === "cup" && !api.canCup()) return;
       P2.cond = terms({ ...P2.cond, q });
       if (q === "cup") P2.cond = { q, ...cupCond(P2.cond) };
-      P2.pen = { by: P2.id, t: now(), cond: P2.cond, vs };
+      P2.pen = { by: P2.id, t: now(), cond: P2.cond };
       sendPen();
       tell();
     },
     set(c) {
-      if (P2?.pen?.by !== P2?.id) return;
-      const { vs, ...rest2 } = c;
-      if (vs && man2(vs)) P2.pen.vs = vs;
-      P2.cond = P2.pen.cond = terms({ ...P2.pen.cond, ...rest2 });
+      if (P2?.pen?.by !== P2?.id || c.q === "cup" && !api.canCup()) return;
+      P2.cond = P2.pen.cond = terms({ ...P2.pen.cond, ...c });
       P2.pen.t = now();
       sendPen();
       tell();
@@ -13350,26 +13634,23 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
       tell();
     },
     propose() {
-      const p = P2?.pen;
-      if (!p || p.by !== P2.id) return;
-      const all = p.cond.q === "cup", q = man2(p.vs);
-      if (all ? !api.canCup() : !q || q.busy) return;
+      const p = P2?.pen, to = free().map((m) => m.id);
+      if (!p || p.by !== P2.id || !able() || !to.length || p.cond.q === "cup" && !api.canCup()) return;
       P2.pen = null;
       cast2({ k: "pen", on: false });
-      P2.offer = { mine: true, by: P2.id, id: ++seq * 100 + P2.o, cond: p.cond, vs: all ? null : q.id, yes: [] };
-      const m = { k: "offer", id: P2.offer.id, ...p.cond };
-      all ? cast2(m) : post2(q.id, m);
+      P2.offer = { mine: true, by: P2.id, id: ++seq * 100 + P2.o, cond: p.cond, to, yes: [], n: to.length + 1 };
+      for (const id of to) post2(id, { k: "offer", id: P2.offer.id, n: P2.offer.n, ...p.cond });
       tell();
     },
     recall() {
       if (!P2?.offer?.mine) return;
-      cast2({ k: "off", id: P2.offer.id });
-      P2.offer = null;
+      withdraw(P2.offer);
       tell();
     },
     answer(yes) {
       const f = P2?.offer;
       if (!f || f.mine) return;
+      if (held2()) yes = false;
       post2(f.by, { k: yes ? "yes" : "no", id: f.id });
       P2.offer = null;
       if (yes) P2.agreed = { by: f.by, id: f.id, cond: f.cond, t: now() };
@@ -13417,14 +13698,14 @@ function createParty({ version, me, busy: busy2, begin, changed, watching = () =
           continue;
         }
       }
-      const pulse = { k: "tep", w: busy2() ? 1 : 0, d: P2.door ? 1 : 0, c: P2.men.filter(linked2).map((q) => q.id) };
+      const pulse = { k: "tep", w: state2(), d: P2.door ? 1 : 0, c: P2.men.filter(linked2).map((q) => q.id) };
       for (const q of P2.men) if (linked2(q) || beat2 % 3 === 0) post2(q.id, pulse);
       if (P2.state !== "back") keeper();
       seek();
       if (P2) cup.tick();
     }
   };
-  const sendPen = () => cast2({ k: "pen", on: true, ...P2.pen.cond, ...P2.pen.cond.q === "duel" ? { vs: P2.pen.vs } : {} });
+  const sendPen = () => cast2({ k: "pen", on: true, ...P2.pen.cond });
   return api;
 }
 
@@ -13492,9 +13773,9 @@ function createSocial({ kit, card: card2, where, changed = () => {
       if (!alive3()) return;
       const sent = now();
       await publish(where(), true);
-      const back2 = await F().getDoc(at2("vizitky", uid));
+      const back3 = await F().getDoc(at2("vizitky", uid));
       if (!alive3()) return;
-      const t = back2.data()?.at?.toMillis?.();
+      const t = back3.data()?.at?.toMillis?.();
       if (t) skew = t - sent;
       stops.push(F().onSnapshot(F().query(F().collection(K2.db, "pratele"), F().where("kdo", "array-contains", uid)), (s) => {
         pairs = {};
@@ -13630,7 +13911,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
       const ref = at2("pozvanky", `${o2}_${uid}`), mine = st.invited = { uid: o2, name: man2(o2).name, no: false, at: now() };
       await F().setDoc(ref, { komu: o2, od: uid, parta: code2, ne: false, at: F().serverTimestamp() });
       if (st.invited !== mine) return;
-      const drop = F().onSnapshot(ref, (s) => {
+      const drop2 = F().onSnapshot(ref, (s) => {
         if (st.invited === mine && s.exists() && s.data().ne) {
           mine.no = true;
           ask2?.stop();
@@ -13641,7 +13922,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
         }
       }, () => {
       });
-      ask2 = { ref, stop: drop };
+      ask2 = { ref, stop: drop2 };
       tell();
     },
     uninvite() {
@@ -14086,11 +14367,11 @@ var esc2 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt
 var NAME = { 3: "Šarvátka 3 na 3", 5: "Střet 5 na 5", 10: "Velká bitva 10 na 10" };
 var describe2 = (c) => c.q === "cup" ? `Turnaj hráčů, bitvy ${c.size ? NAME[c.size].split(" ").slice(-3).join(" ") : "náhodně velké"}, ${c.even ? "souměrné" : "různorodé"} mapy` : `${NAME[c.size]}, ${c.even ? "souměrná" : "různorodá"} mapa, ${TIMES[c.time]} tempo (${c.time} s na rozkaz), ${c.rated ? "hodnocená" : "přátelská"}`;
 var SHOUTS = { 3: 3, 5: 4, 10: 5 };
-var cupRows = (c, n) => [["Hra", `🏆 Turnaj hráčů, hraje celá party (${n})`], ["Bitvy", c.size ? NAME[c.size] : "🎲 Každá náhodně velká"], ["Mapy", c.even ? "⚖️ Souměrné: obě strany mají stejný terén" : "🏞 Různorodé: každá strana má jiný terén a jiný počet úkrytů"], ["Vyřazování", "kdo prohraje, vypadne; při lichém počtu hraje každý s každým a vypadne nejhorší"], ["Čas na rozkaz", "90 s v každé pauze, na první rozkaz 3 minuty"], ["Hodnocení", "jen Logika od AI, body cti se nemění"], ["Výpadek přes 10 s", "kdo ho způsobí nebo odejde, prohrává zápas"]];
+var cupRows = (c, n) => [["Hra", `🏆 Turnaj hráčů, hraje vás ${n}`], ["Bitvy", c.size ? NAME[c.size] : "🎲 Každá náhodně velká"], ["Mapy", c.even ? "⚖️ Souměrné: obě strany mají stejný terén" : "🏞 Různorodé: každá strana má jiný terén a jiný počet úkrytů"], ["Vyřazování", "kdo prohraje, vypadne; při lichém počtu hraje každý s každým a vypadne nejhorší"], ["Čas na rozkaz", "90 s v každé pauze, na první rozkaz 3 minuty"], ["Hodnocení", "jen Logika od AI, body cti se nemění"], ["Výpadek přes 10 s", "kdo ho způsobí nebo odejde, prohrává zápas"]];
 var details = (c, n = 2) => `<table class="terms">${(c.q === "cup" ? cupRows(c, n) : [["Bitva", NAME[c.size]], ["Mapa", c.even ? "⚖️ Souměrná: obě strany mají stejný terén" : "🏞 Různorodá: každá strana má jiný terén a jiný počet úkrytů"], ["Čas na rozkaz", `${c.time} s v každé pauze (${TIMES[c.time]}), na první rozkaz 3 minuty`], ["Rozkazy týmu", `první a pak nejvýš ${SHOUTS[c.size]}× za bitvu`], ["Hodnocení", c.rated ? "🏆 S body cti a Logikou, kterou hodnotí AI" : "🤝 Přátelská: žádné body, žádné hodnocení"], ["Výpadek přes 10 s", c.rated ? "kdo ho způsobí nebo odejde, prohrává" : "bitva prostě skončí"]]).map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>`;
 var STATE = { menu: "🟢 v menu", bitva: "⚔️ v bitvě", party: "👥 v party", pryc: "⚪ není ve hře" };
 var RATED = [[1, "🏆 S hodnocením a body cti"], ["", "🤝 Přátelská, bez hodnocení"]];
-function createPeople({ party: party2, social, cloud, store, open, show, redraw, view: view2, pick: pick2, watch: watch3 }) {
+function createPeople({ party: party2, social, cloud, store, open, show, redraw, view: view2, pick: pick2, watch: watch3, mine = () => false }) {
   let say = "", tab = "pratele", sure2 = "", chat = false, quick = { size: 3, even: true, rated: true }, text2 = "", busy2 = false;
   const me = () => {
     const c = store.card();
@@ -14118,25 +14399,28 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
     el.scrollTop = 1e6;
   }
   const by = (id) => esc2(party2.man(id)?.name ?? "Hráč"), PICK = [["duel", "⚔️ Proti hráči"], ["cup", "🏆 Turnaj hráčů"]];
+  const cupWhy = () => `Turnaj hráčů jde navrhnout, jen když je hráčů s dohranou hrou sudý počet a aspoň ${party2.CUP_MIN}. Teď takových hráčů: ${party2.ready}.`;
   function terms2() {
-    const p = party2.state, all = party2.size, Q2 = party2.cup.state, on = Q2 && Q2.cup.won === null;
+    const p = party2.state, all = party2.size, Q2 = party2.cup.state, on = Q2 && Q2.cup.won === null, held2 = p.men.filter((m) => m.held), names = (l) => l.map((m) => esc2(m.name)).join(", ");
     const tree2 = Q2 ? `<button class="${on ? "seal" : "shout"}" data-pp="tree">🏆 ${on ? party2.cup.plays() ? "Zpět na strom turnaje" : "Pozorovat strom turnaje" : "Ukázat strom posledního turnaje"}</button>` : "";
     if (on && party2.cup.plays()) return `<p>Hraješ turnaj.</p>${tree2}`;
     if (p.offer) {
       const f = p.offer, cup = f.cond.q === "cup";
-      return f.mine ? `<p><b>Tvůj návrh${f.vs && all > 2 ? ` pro hráče ${by(f.vs)}` : ""}:</b></p>${details(f.cond, all)}<p class="small">${cup ? `Přijali ${f.yes.length} z ${all - 1}. Turnaj začne, až přijmou všichni.` : `Čekám, jestli ho ${by(f.vs)} přijme…`}</p><button class="shout" data-pp="recall">Vzít návrh zpět</button>` : `<p><b>${by(f.by)} navrhuje:</b></p>${details(f.cond, all)}<div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>`;
+      return f.mine ? `<p><b>Tvůj návrh:</b></p>${details(f.cond, f.n)}<p class="small">${cup ? `Přijali ${f.yes.length} z ${f.to.length}. Turnaj začne, až přijmou všichni.` : f.to.length > 1 ? "Hraje s tebou ten, kdo návrh přijme první…" : `Čekám, jestli ho ${by(f.to[0])} přijme…`}</p><button class="shout" data-pp="recall">Vzít návrh zpět</button>` : `<p><b>${by(f.by)} navrhuje:</b></p>${details(f.cond, f.n)}${!cup && f.n > 2 ? '<p class="small">Hraje ten, kdo návrh přijme první.</p>' : ""}<div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>`;
     }
     if (p.agreed) return `<p>${p.agreed.cond.q === "cup" ? "Přijato. Turnaj začne, až přijmou i ostatní…" : "Domluveno, bitva začíná…"}</p>`;
+    if (mine()) return `<p>Máš nedohranou svou hru. S party můžeš hrát, až ji dohraješ.</p><button class="shout" data-go="home">⌂ Zpět k nedohrané hře</button>${tree2}`;
+    const wait = held2.length ? `<p class="small">Svou hru ještě dohrává: ${names(held2)}.</p>` : "";
     if (p.pen?.by === p.id) {
-      const c = p.pen.cond, cup = c.q === "cup", vs = party2.man(p.pen.vs), odd2 = all % 2 === 1, base = `${chips("q", PICK, c.q)}`;
+      const c = p.pen.cond, cup = c.q === "cup", free = party2.ready - 1, ok = party2.canCup(), base = `<div class="chips">${PICK.map(([v, n]) => `<button data-set="q:${v}" class="${c.q === v ? "on" : ""}" ${v === "cup" && !ok && !cup ? "disabled" : ""}>${n}</button>`).join("")}</div>`;
       if (cup) return `${base}${chips("size", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"], [0, "🎲 Náhodně"]], c.size)}${chips("even", [[1, "⚖️ Souměrné mapy"], ["", "🏞 Různorodé mapy"]], c.even ? 1 : "")}
-        <p class="small">Hrají všichni z party (${all}). ${odd2 ? "<b>Turnaj jde spustit jen se sudým počtem hráčů.</b>" : "Strom a počet kol se zařídí podle počtu hráčů. Body cti se v turnaji nemění."}</p><button class="seal" data-pp="propose" ${party2.canCup() ? "" : "disabled"}>Navrhnout turnaj</button><button class="shout" data-pp="drop">Nechat výběr na ostatních</button>`;
-      return `${base}${all > 2 ? `<p class="small">Soupeř:</p>${chips("vs", p.men.map((m) => [m.id, `${esc2(m.name)}${m.busy ? " ⚔️" : ""}`]), p.pen.vs)}` : ""}${chips("size", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], c.size)}${chips("even", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], c.even ? 1 : "")}${chips("time", Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), c.time)}${chips("rated", RATED, c.rated ? 1 : "")}
-      <p class="small">${c.even ? "Obě strany mají stejný terén." : "Každá strana má jiný terén a jiný počet úkrytů."} Čas platí na rozkaz v každé pauze. ${c.rated ? "Hodnocená bitva mění body cti a AI hodnotí Logiku." : "Přátelská bitva se nikam nezapočítá."}</p><button class="seal" data-pp="propose" ${!vs || vs.busy ? "disabled" : ""}>Navrhnout bitvu${all > 2 && vs ? `: ${esc2(vs.name)}` : ""}</button><button class="shout" data-pp="drop">Nechat výběr na ${all > 2 ? "ostatních" : "druhém"}</button>`;
+        <p class="small">${ok ? `Hraje vás ${party2.ready} a všichni musí souhlasit. Strom a počet kol se zařídí podle počtu hráčů. Body cti se v turnaji nemění.` : `<b>${cupWhy()}</b>`}</p>${wait}<button class="seal" data-pp="propose" ${ok ? "" : "disabled"}>Navrhnout turnaj</button><button class="shout" data-pp="drop">Nechat výběr na ostatních</button>`;
+      return `${base}${chips("size", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], c.size)}${chips("even", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], c.even ? 1 : "")}${chips("time", Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), c.time)}${chips("rated", RATED, c.rated ? 1 : "")}
+      <p class="small">${c.even ? "Obě strany mají stejný terén." : "Každá strana má jiný terén a jiný počet úkrytů."} Čas platí na rozkaz v každé pauze. ${c.rated ? "Hodnocená bitva mění body cti a AI hodnotí Logiku." : "Přátelská bitva se nikam nezapočítá."}</p>${free > 1 ? '<p class="small">Hraje s tebou ten, kdo návrh přijme první.</p>' : ""}${wait}<button class="seal" data-pp="propose" ${free > 0 ? "" : "disabled"}>Navrhnout bitvu</button><button class="shout" data-pp="drop">Nechat výběr na ${all > 2 ? "ostatních" : "druhém"}</button>`;
     }
-    if (p.pen && !party2.canTake()) return `<p>${by(p.pen.by)} vybírá: ${describe2(p.pen.cond)}${p.pen.cond.q === "duel" && all > 2 && p.pen.vs ? `, soupeř ${p.pen.vs === p.id ? "jsi ty" : by(p.pen.vs)}` : ""}…</p>${tree2}`;
-    if (!party2.canTake()) return `<p class="small">${all > 2 ? "Ostatní jsou teď v bitvě. Až se někdo vrátí do menu, můžete se domluvit." : `${esc2(p.other.name)} je teď v bitvě. Až se vrátí do menu, můžete se domluvit.`}</p>${tree2}`;
-    return `${on ? tree2 : ""}<button class="seal" data-pp="take">Vybrat ${pick2() === "cupnet" ? "turnaj" : "bitvu"}</button><p class="small">Kdo začne první, ten vybírá podmínky. Ostatní je přijmou, nebo odmítnou.</p>${on ? "" : tree2}`;
+    if (p.pen && !party2.canTake()) return `<p>${by(p.pen.by)} vybírá: ${describe2(p.pen.cond)}…</p>${tree2}`;
+    if (!party2.canTake()) return `<p class="small">${all > 2 ? "Nikdo z ostatních teď hrát nemůže. Až se někdo vrátí do menu, můžete se domluvit." : p.other.held ? `${esc2(p.other.name)} má nedohranou svou hru. Až ji dohraje, můžete se domluvit.` : `${esc2(p.other.name)} je teď v bitvě. Až se vrátí do menu, můžete se domluvit.`}</p>${tree2}`;
+    return `${on ? tree2 : ""}<button class="seal" data-pp="take">Vybrat ${pick2() === "cupnet" ? "turnaj" : "bitvu"}</button><p class="small">Kdo začne první, ten vybírá podmínky. Ostatní je přijmou, nebo odmítnou.</p>${wait}${on ? "" : tree2}`;
   }
   const nameless = () => store.card().jmeno ? "" : '<p class="small">Ostatní tě uvidí jen jako „Velitel“.</p><button class="shout" data-go="editor">✏️ Nastavit si jméno</button>';
   const codeBox = (p) => p.code ? `<p class="code">${p.code}</p><div class="chips mids"><button data-pp="copy">📋 Zkopírovat pozvánku</button></div><p class="small" id="copied"></p>` : "";
@@ -14145,17 +14429,17 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
   }
   function partyPage() {
     const p = party2.state, news2 = party2.note || say, top = news2 ? `<p class="hint">${esc2(news2)}</p>` : "";
-    if (!p) return `${top}<button class="seal" data-pp="create">Založit party</button><p class="small">Dostaneš kód, který pošleš kamarádům, nebo pozveš někoho z přátel. Vejde se až ${party2.MAX} hráčů.</p>${pick2() === "cupnet" ? '<p class="small"><b>Turnaj hráčů</b> jde spustit jen v party se sudým počtem hráčů.</p>' : ""}${nameless()}
+    if (!p) return `${top}<button class="seal" data-pp="create">Založit party</button><p class="small">Dostaneš kód, který pošleš kamarádům, nebo pozveš někoho z přátel. Vejde se až ${party2.MAX} hráčů.</p>${nameless()}
       <h3>Mám kód</h3><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-pp="join">Připojit se</button></div>
       <h3>Přátelé</h3>${signed() ? friendRows(social.friends().filter((f) => f.state !== "pryc").slice(0, 6)) || '<p class="small">Nikdo z přátel teď není ve hře.</p>' : ""}<button class="shout" data-go="friends">👥 Přátelé a žebříček</button>
-      <h3>Náhodný soupeř</h3>${chips("qsize", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], quick.size)}${chips("qeven", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], quick.even ? 1 : "")}${chips("qrated", RATED, quick.rated ? 1 : "")}<button class="shout" data-pp="random">Najít soupeře</button><p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
+      <h3>Náhodný soupeř</h3>${chips("qsize", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"]], quick.size)}${chips("qeven", [[1, "⚖️ Souměrná mapa"], ["", "🏞 Různorodá mapa"]], quick.even ? 1 : "")}${chips("qrated", RATED, quick.rated ? 1 : "")}<button class="shout" data-pp="random" ${mine() ? "disabled" : ""}>Najít soupeře</button>${mine() ? '<p class="small">Nejdřív dohraj svou rozehranou hru.</p>' : ""}<p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
       <p class="small">Hraje se přes prostředníka, takže se dá spojit z každé sítě a adresu tvého zařízení (IP) nikdo z hráčů nezjistí.</p>`;
     if (p.quick) return `${top}<p>${p.state === "search" ? `Hledám soupeře na ${p.cond.size} na ${p.cond.size}…` : "Soupeř nalezen, připravuji bojiště…"}</p><p class="small">Najdu jen toho, kdo hledá ve stejnou chvíli stejně velkou bitvu. Nech hru otevřenou.</p><button class="shout" data-pp="leave">Zrušit</button>`;
     const wait = { opening: "Zakládám party…", joining: "Připojuji se k party…", hello: "Spojuji se…", back: "Spojení vypadlo, zkouším to znovu…", wait: "" }[p.state];
     const leave = '<button class="shout leave" data-pp="leave">🚪 Odejít z party</button>';
     if (!p.other) return `${top}${wait ? `<p>${wait}</p>` : `<p>Pošli kamarádům kód a nech hru otevřenou. Do party se vejde až ${party2.MAX} hráčů:</p>${codeBox(p)}${signed() ? `<h3>Pozvat přítele</h3>${friendRows(social.friends().filter((f) => f.state !== "pryc")) || '<p class="small">Nikdo z přátel teď není ve hře.</p>'}` : ""}${talk()}`}${leave}`;
     const add = signed() ? p.men.filter((m) => m.tag && !social.knows(m.tag)).map((m) => `<button class="shout" data-friend="${m.tag}">➕ Přidat do přátel: ${esc2(m.name)}</button>`).join("") : "";
-    const mine = { ...me(), name: `${p.name ?? me().name} (ty)` }, list2 = p.men.length < 2 ? `<div class="duo">${who2(mine)}<span>⚔️</span>${who2(p.other)}</div>` : `<div class="crew">${who2(mine)}${p.men.map((m) => who2({ ...m, name: `${m.busy ? "⚔️ " : ""}${m.name}` })).join("")}</div>`;
+    const self = { ...me(), name: `${p.name ?? me().name} (ty)` }, list2 = p.men.length < 2 ? `<div class="duo">${who2(self)}<span>⚔️</span>${who2(p.other)}</div>` : `<div class="crew">${who2(self)}${p.men.map((m) => who2({ ...m, name: `${m.held ? "⏳ " : m.busy ? "⚔️ " : ""}${m.name}` })).join("")}</div>`;
     const call = party2.size < party2.MAX && signed() ? friendRows(social.friends().filter((f) => f.state !== "pryc" && f.state !== "party").slice(0, 5)) : "";
     return `${top}${list2}<div class="stat">${terms2()}</div><h3>Chat</h3>${talk()}<p class="small">Kód party: <b>${p.code}</b> · ${party2.size} z ${party2.MAX} hráčů</p><div class="chips"><button data-pp="copy">📋 Zkopírovat pozvánku</button></div><p class="small" id="copied"></p>${call ? `<h3>Pozvat přítele</h3>${call}` : ""}${add}${leave}`;
   }
@@ -14176,10 +14460,10 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
   }
   function status(cup = pick2() === "cupnet") {
     const p = party2.state, o2 = p?.other;
-    if (!p || p.quick) return cup ? "Jen v party se sudým počtem hráčů" : "S přítelem, přes kód, nebo náhodný soupeř";
+    if (!p || p.quick) return cup ? `Jen v party, sudý počet hráčů, aspoň ${party2.CUP_MIN}` : "S přítelem, přes kód, nebo náhodný soupeř";
     if (party2.cup.plays()) return "Turnaj právě běží";
     const many = p.men.length > 1 ? `${party2.size} hráčů v party` : null;
-    return !o2 ? p.state === "wait" ? `Kód ${p.code}, čeká se na ostatní` : "Spojuji se…" : p.offer ? p.offer.mine ? "Čeká se na odpověď na tvůj návrh" : `${by(p.offer.by)} má pro tebe návrh` : p.pen && p.pen.by !== p.id ? `${by(p.pen.by)} vybírá…` : many ?? `${esc2(o2.name)}: ${o2.busy ? "je v bitvě" : "domluvte si bitvu"}`;
+    return !o2 ? p.state === "wait" ? `Kód ${p.code}, čeká se na ostatní` : "Spojuji se…" : p.offer ? p.offer.mine ? "Čeká se na odpověď na tvůj návrh" : `${by(p.offer.by)} má pro tebe návrh` : mine() ? "Hrát s nimi můžeš, až dohraješ svou hru" : p.pen && p.pen.by !== p.id ? `${by(p.pen.by)} vybírá…` : many ?? `${esc2(o2.name)}: ${o2.held ? "dohrává svou hru" : o2.busy ? "je v bitvě" : "domluvte si bitvu"}`;
   }
   function bar() {
     const p = party2.state;
@@ -14192,7 +14476,7 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
   document.body.append(news);
   function banner() {
     const p = party2.state, f = p?.offer && !p.offer.mine && open() !== "duel" ? p.offer : null, c = !f && signed() ? social.calls()[0] : null;
-    const html2 = open() === null ? "" : f ? `<p><b>${by(f.by)}</b> navrhuje:</p>${details(f.cond, party2.size)}<div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>` : c ? `<p><b>${esc2(c.name)}</b> tě zve do party.</p><div class="pair"><button class="seal" data-come="${c.uid}">Přidat se</button><button class="shout" data-nope="${c.uid}">Odmítnout</button></div>` : "";
+    const html2 = open() === null ? "" : f ? `<p><b>${by(f.by)}</b> navrhuje:</p>${details(f.cond, f.n)}${f.cond.q === "duel" && f.n > 2 ? '<p class="small">Hraje ten, kdo návrh přijme první.</p>' : ""}<div class="pair"><button class="seal" data-pp="yes">Přijmout</button><button class="shout" data-pp="no">Odmítnout</button></div>` : c ? `<p><b>${esc2(c.name)}</b> tě zve do party.</p><div class="pair"><button class="seal" data-come="${c.uid}">Přidat se</button><button class="shout" data-nope="${c.uid}">Odmítnout</button></div>` : "";
     if (news.dataset.h !== html2) {
       news.dataset.h = html2;
       news.innerHTML = html2;
@@ -14282,7 +14566,7 @@ function createPeople({ party: party2, social, cloud, store, open, show, redraw,
       if (k[0] === "q") {
         quick = k === "qsize" ? { ...quick, size: +v } : k === "qrated" ? { ...quick, rated: !!v } : { ...quick, even: !!v };
         refresh();
-      } else party2.set({ [k]: ["even", "rated"].includes(k) ? !!v : ["q", "vs"].includes(k) ? v : +v });
+      } else party2.set({ [k]: ["even", "rated"].includes(k) ? !!v : k === "q" ? v : +v });
     });
     on("[data-friend]", (b) => run(() => social.add(b.dataset.friend)));
     on("[data-ftab]", (b) => {
@@ -14614,7 +14898,7 @@ function drawTree(cup, { me = null, fresh: fresh3 = null, focus = null } = {}) {
 var POHAR = `<svg class="pohar" viewBox="0 0 120 140" width="150" height="175" aria-hidden="true"><defs><linearGradient id="zl" x1="0" x2="1"><stop offset="0" stop-color="#b98322"/><stop offset=".35" stop-color="#ffe9a6"/><stop offset=".6" stop-color="#e2ad3f"/><stop offset="1" stop-color="#8f5f14"/></linearGradient></defs><g stroke="#5e3d0c" stroke-width="2" stroke-linejoin="round"><path d="M28 26C4 22 4 60 36 64M92 26c24-4 24 34-8 38" fill="none" stroke="url(#zl)" stroke-width="8" stroke-linecap="round"/><path d="M26 14h68c0 40-10 62-26 68v14h-16V82C36 76 26 54 26 14z" fill="url(#zl)"/><path d="M44 96h32l5 14H39z" fill="url(#zl)"/><rect x="30" y="110" width="60" height="18" rx="3" fill="#5a1f25"/><ellipse cx="60" cy="14" rx="34" ry="5" fill="#7a5113"/></g><g fill="none" stroke="#7a5113" stroke-width="3"><circle cx="60" cy="44" r="13"/><path d="M50 50q10-14 20 0M53 41h14"/></g></svg>`;
 function createCup({ store, open, show, home: home2, fight: fight2, party: party2 }) {
   let set = { size: 3, even: true, wins: 3 }, S2 = null, timer = 0, sure2 = "", quick = false;
-  const save3 = () => {
+  const save4 = () => {
     try {
       S2?.kind === "bots" && S2.cup ? localStorage.setItem(KEY5, JSON.stringify({ cup: S2.cup, me: S2.me })) : localStorage.removeItem(KEY5);
     } catch {
@@ -14640,7 +14924,7 @@ function createCup({ store, open, show, home: home2, fight: fight2, party: party
     return `<h3>Velikost bitev</h3>${chips("size", [[3, "3 na 3"], [5, "5 na 5"], [10, "10 na 10"], [0, "🎲 Náhodně"]], set.size)}
       <h3>Mapy</h3>${chips("even", [[1, "⚖️ Souměrné"], ["", "🏞 Různorodé"]], set.even ? 1 : "")}
       <h3>Kolik kol musíš vyhrát</h3>${chips("wins", ROUNDS.map((k) => [k, `${k} (${teamsText(2 ** k)})`]), set.wins)}
-      <p class="small">Kdo prohraje, vypadne. Bitvy jsou domluvené, takže na průzkum bojiště je jen chvilka a hlášení bude málo. Po každé bitvě se vyhodnotí Logika a Paměť, ale body cti se v turnaji nezískávají ani neztrácejí.</p>
+      <p class="small">Kdo prohraje, vypadne. Bitvy jsou domluvené, takže na průzkum bojiště je jen chvilka a hlášení bude málo. Paměťové otázky v turnaji nejsou, po bitvě se hodnotí jen Logika a body cti se v turnaji nezískávají ani neztrácejí.</p>
       <button class="seal" data-cup="start">Potvrdit a začít turnaj</button>`;
   }
   const status = () => {
@@ -14683,7 +14967,7 @@ function createCup({ store, open, show, home: home2, fight: fight2, party: party
     S2.fresh = null;
     S2.call = null;
     if (cup.won !== null || over()) {
-      save3();
+      save4();
       if (cup.won === me && !S2.pop) later(() => {
         if (open() === "strom" && S2) {
           S2.pop = true;
@@ -14702,7 +14986,7 @@ function createCup({ store, open, show, home: home2, fight: fight2, party: party
     }
     playBots(cup, m.r, m.i);
     S2.fresh = { r: m.r, i: m.i };
-    save3();
+    save4();
     draw();
     later(advance, quick ? 260 : 900);
   }
@@ -14716,15 +15000,15 @@ function createCup({ store, open, show, home: home2, fight: fight2, party: party
       if (!S2 || S2.cup !== cup) return;
       record(cup, m.r, m.i, win ? me : m.foe, m.a === me ? [mine, his] : [his, mine]);
       S2.fresh = { r: m.r, i: m.i };
-      save3();
+      save4();
     }, leave: () => {
       S2 = null;
-      save3();
+      save4();
     } });
   }
   function begin(o2, kind2) {
     S2 = { ...o2, kind: kind2, fresh: null, call: null, pop: false };
-    save3();
+    save4();
     view2();
   }
   function view2() {
@@ -14772,7 +15056,7 @@ function createCup({ store, open, show, home: home2, fight: fight2, party: party
       sure2 = "";
       const kind2 = S2?.kind;
       S2 = null;
-      save3();
+      save4();
       if (kind2 === "players") party2.quitCup();
       home2();
     },
@@ -14860,15 +15144,23 @@ var MODES = {
 var TEAM = ["duel", "cupnet"];
 var SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 };
 var campOf = (theme) => SCENES[theme] ?? 3;
-function createMenu({ root: root2, view: view2, start: start2, startStory, showSettings: showSettings2, scene, startDuel: startDuel2, startCup, startLesson: startLesson2, full, version, closing }) {
-  let screen = null, pick2 = lastPick(), tab = "helmet", sure2 = false, note3 = "", buying = "";
+function createMenu({ root: root2, view: view2, start: start2, startStory, showSettings: showSettings2, scene, startDuel: startDuel2, startCup, startLesson: startLesson2, full, version, closing, goOn: goOn2 }) {
+  let screen = null, pick2 = lastPick() === "cupnet" ? "duel" : lastPick(), tab = "helmet", sure2 = false, note3 = "", buying = "";
   const earned = () => Object.entries(BADGES).filter(([k]) => hasBadge(k)).map(([, b]) => `${b[0]} ${b[1]}`);
-  const games = createMini({ root: root2, back: () => api.show("mini"), badges: earned, today: () => dayOf() });
+  const games = createMini({ root: root2, version, back: () => api.show("mini"), home: () => api.show("home"), badges: earned, today: () => dayOf() });
+  const held2 = () => held(), playing = () => {
+    const h = held2();
+    return h ? h.kind === "mini" ? "mini" : h.story ? "story" : h.size : pick2;
+  };
+  const inParty = () => !!party2.state?.other && !party2.state.quick, cupOk = () => party2.canCup() || party2.cup.plays();
   let was = "";
   const cloud = createCloud({ config: FIREBASE, leaving: () => {
     party2.leave();
     return social.off();
-  }, wiping: () => social.wipe(), store: { data: packed, load: unpack, fresh: isFresh, reset: resetAll, brief: brief2 }, idle: () => api.open, changed: (st) => {
+  }, wiping: () => social.wipe(), store: { data: packed, load: unpack, fresh: isFresh, reset: () => {
+    resetAll();
+    clear();
+  }, brief: brief2 }, idle: () => api.open, changed: (st) => {
     account.draw();
     if (st.user) social.start();
     else if (social.state.on) social.off();
@@ -14881,7 +15173,7 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
     if (["home", "stats", "data"].includes(screen)) draw();
   } });
   const account = createAccount({ cloud, redraw: () => api.open && draw() });
-  const party2 = createParty({ version, busy: () => !api.open, watching: () => screen === "strom", begin: startDuel2, changed: (what) => {
+  const party2 = createParty({ version, busy: () => !api.open, held: () => !!held2(), watching: () => screen === "strom", begin: startDuel2, changed: (what) => {
     turn2(what);
     people.party(what);
     contest(what);
@@ -14901,20 +15193,26 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
   };
   function contest(what) {
     const q = party2.cup.state;
-    if (what === "turnaj-zacal" && api.open) return watch3();
+    if (what === "turnaj-zacal" && api.open && party2.cup.plays()) return watch3();
     if (what === "turnaj-konec" && cup.kind === "players") return cup.lost();
     if (q && cup.kind === "players") cup.update(q.cup, party2.cup.note(), party2.cup.call());
   }
   let solo3 = null;
+  let shape = "";
   function turn2(what) {
-    if (what === "prisel" && !party2.state?.quick && !TEAM.includes(pick2)) {
+    if (what === "prisel" && inParty() && !TEAM.includes(pick2)) {
       solo3 = pick2;
       pick2 = "duel";
-      if (screen === "home") draw();
     } else if (what === "konec" && solo3 !== null) {
       if (TEAM.includes(pick2)) pick2 = solo3;
       solo3 = null;
-      if (screen === "home") draw();
+    }
+    if (pick2 === "cupnet" && !cupOk()) pick2 = "duel";
+    if (inParty() && !held2() && !games.playing && ["mini", "story", "turnaj"].includes(screen)) return api.show("home");
+    const now = [pick2, inParty(), cupOk(), !!held2()].join();
+    if (now !== shape) {
+      shape = now;
+      if (["home", "modes"].includes(screen)) draw();
     }
   }
   const go = (box3) => box3.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => {
@@ -14923,7 +15221,7 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
     people.leave();
     api.show(b.dataset.go);
   });
-  const people = createPeople({ party: party2, social, cloud, store: profile_exports, view: view2, open: () => screen, pick: () => pick2, show: (s) => api.show(s), redraw: go, watch: watch3 });
+  const people = createPeople({ party: party2, social, cloud, store: profile_exports, view: view2, open: () => screen, pick: () => held2() ? playing() : pick2, show: (s) => api.show(s), redraw: go, watch: watch3, mine: () => !!held2() });
   setInterval(() => {
     party2.tick();
     if (screen === "strom") contest();
@@ -14958,9 +15256,19 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
     choose(v) {
       pick2 = v;
     },
+    goOn() {
+      const h = held2();
+      if (h?.kind === "mini") {
+        screen = "mini";
+        draw();
+        if (!games.resume()) api.show("home");
+      } else if (!goOn2()) api.show("home");
+    },
     show(s, say) {
-      const back3 = screen === null;
-      if (back3) {
+      if (["modes", "mini", "story", "turnaj"].includes(s) && held2()) s = "home";
+      if (["mini", "story", "turnaj"].includes(s) && inParty()) s = "home";
+      const back4 = screen === null;
+      if (back4) {
         const keys2 = Object.keys(SCENES);
         scene(SCENES[keys2[(/* @__PURE__ */ new Date()).getDate() % keys2.length]]);
       }
@@ -14976,7 +15284,7 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
       view2.cam.turn = s === "editor" ? 0.35 : 0;
       view2.cam.weapon = profile().weapon;
       draw();
-      if (back3) people.party("zpet");
+      if (back4) people.party("zpet");
       if (say) people.tell(say);
     },
     hide() {
@@ -14990,35 +15298,40 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
       view2.cam.mode = "follow";
     }
   };
-  const back2 = (title3) => `<div class="mhead"><button data-go="home">‹ Zpět</button><h2>${title3}</h2></div>`;
+  const back3 = (title3) => `<div class="mhead"><button data-go="home">‹ Zpět</button><h2>${title3}</h2></div>`;
   const pct = (v) => v === null || v === void 0 ? "–" : Math.round(v) + " %";
   const mode2 = () => {
-    if (pick2 === "duel") return ["Proti hráči", people.status(), "", "🤝"];
-    if (pick2 === "cupnet") return ["Turnaj hráčů", people.status(true), "", "🏆"];
-    if (pick2 === "tutorial") return ["Tutoriál", "První bitva s rádcem, který ti všechno ukáže", "", "🎓"];
-    if (pick2 === "cup") return ["Turnaj proti botům", "Vyřazovací strom, kdo prohraje, vypadne", "", "🎌"];
-    if (pick2 === "story") {
+    const h = held2(), pick3 = playing();
+    if (h?.kind === "mini") {
+      const g = GAMES[h.game];
+      return [`Minihra: ${g?.sub ?? ""}`, "Rozehrané kolo čeká", "", g?.icon ?? "🧩"];
+    }
+    if (pick3 === "duel") return ["Proti hráči", people.status(), "", "🤝"];
+    if (pick3 === "cupnet") return ["Turnaj hráčů", people.status(true), "", "🏆"];
+    if (pick3 === "tutorial") return ["Tutoriál", "První bitva s rádcem, který ti všechno ukáže", "", "🎓"];
+    if (pick3 === "cup") return ["Turnaj proti botům", "Vyřazovací strom, kdo prohraje, vypadne", "", "🎌"];
+    if (pick3 === "story") {
       const s = load();
       return ["Příběh", s && s.step !== "done" ? esc5(heading(s)) : "Rozhodnutí, stopy a bitvy, které z nich plynou", "", "📜"];
     }
-    return MODES[pick2];
+    return MODES[pick3];
   };
   const pages = {
     duel() {
-      return `<div class="page">${back2("Party")}${people.slot()}</div>`;
+      return `<div class="page">${back3("Party")}${people.slot()}</div>`;
     },
     turnaj() {
-      return `<div class="page">${back2("Turnaj proti botům")}${cup.setup()}</div>`;
+      return `<div class="page">${back3("Turnaj proti botům")}${cup.setup()}</div>`;
     },
     strom() {
       return cup.page();
     },
     friends() {
-      return `<div class="page">${back2("Přátelé")}${people.slot()}</div>`;
+      return `<div class="page">${back3("Přátelé")}${people.slot()}</div>`;
     },
     story() {
       const s = load(), on = s && s.step !== "done", f = s ?? fresh();
-      return `<div class="page">${back2("Příběh")}<h3>${on || s ? esc5(heading(f)) : "Tažení proti klanu Kurogane"}</h3>
+      return `<div class="page">${back3("Příběh")}<h3>${on || s ? esc5(heading(f)) : "Tažení proti klanu Kurogane"}</h3>
         <p class="small">${on ? f.step === "battle" ? `Čeká tě bitva „${esc5(f.battle.title)}“ (${f.battle.size} na ${f.battle.size}).` : "Čeká tě další scénka." : "Šest scének, šest bitev a tři různé konce. Porážkou příběh nekončí, jen se změní."}</p>
         <button class="seal play" data-story>${on ? "POKRAČOVAT" : "ZAČÍT"}</button>
         ${s ? `<div class="stat"><p><b>Čest</b> ${Math.round(f.honor)} – ${honorWord(f.honor)}</p><div class="bar"><i style="width:${f.honor}%"></i></div><p class="small">Pověst: ${styleOf(f)} · výhry ${f.wins}, prohry ${f.losses}</p></div>
@@ -15026,19 +15339,20 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
         ${f.log.length ? `<h3>Co se stalo</h3><ul class="small">${f.log.map((t) => `<li>${esc5(t)}</li>`).join("")}</ul>` : ""}<button class="shout" data-restart>${sure2 ? "Opravdu smazat rozehraný příběh?" : "Začít příběh od začátku"}</button>` : ""}</div>`;
     },
     home() {
-      const p = profile(), r = rank(), [n, vs, , icon] = mode2();
+      const p = profile(), r = rank(), [n, vs, , icon] = mode2(), H = held2();
       return `<div class="mtop"><button class="fullbtn" data-full title="Celá obrazovka">⛶</button><h1>BUŠIDÓ</h1><p class="sub">Cesta mysli</p>
           <div class="who"><b>${esc5(p.name || NAMES.velitel)}</b><span>${r.name} · ${r.points}</span></div>
           <div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${todayLine()}</p></div>
-        <div class="mbot">${cloud.state.choice ? '<button class="mode tale" data-go="data"><span class="ico">⚠️</span><span><b>Vyber postup</b><small>V účtu a v zařízení je jiný</small></span><em>▸</em></button>' : ""}${people.slot()}<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small id="modeSub">${vs}</small></span><em>změnit ▸</em></button>
-          <button class="seal play" data-play>HRÁT</button>
-          <div class="grid five"><button data-go="friends">👥<span>Přátelé</span><i class="dot" id="asks">${people.asks() || ""}</i></button><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini">🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
+        <div class="mbot">${cloud.state.choice ? '<button class="mode tale" data-go="data"><span class="ico">⚠️</span><span><b>Vyber postup</b><small>V účtu a v zařízení je jiný</small></span><em>▸</em></button>' : ""}${people.slot()}${H ? `<div class="mode stay"><span class="ico">${icon}</span><span><b>${n}</b><small><span>${vs}</span>${H.kind === "mini" ? "" : " · <span>nedohráno</span>"}</small></span></div>
+          <button class="seal play on" data-on>${H.kind === "mini" ? "POKRAČOVAT V MINIHŘE" : "POKRAČOVAT V BITVĚ"}</button>` : `<button class="mode" data-go="modes"><span class="ico">${icon}</span><span><b>${n}</b><small id="modeSub">${vs}</small></span><em>změnit ▸</em></button>
+          <button class="seal play" data-play>HRÁT</button>`}
+          <div class="grid five"><button data-go="friends">👥<span>Přátelé</span><i class="dot" id="asks">${people.asks() || ""}</i></button><button data-go="stats">📈<span>Pokrok</span></button><button data-go="editor">🎎<span>Velitel</span></button><button data-go="mini"${H || inParty() ? " disabled" : ""}>🧩<span>Minihry</span></button><button data-go="data">⚙️<span>Nastavení</span></button></div></div>`;
     },
     modes() {
-      const inParty = !!party2.state?.other && !party2.state.quick, off = inParty ? " disabled" : "";
-      return `<div class="sheet mbot">${back2("Vyber režim")}${inParty ? '<p class="small">Jsi v party, takže jde vybrat jen Proti hráči a Turnaj hráčů. Ostatní režimy jsou pro jednoho.</p>' : ""}<button class="big-mode${pick2 === "tutorial" ? " on" : ""}" data-size="tutorial"${off}><span class="ico">🎓</span><span><b>Tutoriál</b><small>První bitva s rádcem. Asi pět minut, nic se nezapočítává.</small></span></button>${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === pick2 ? " on" : ""}" data-size="${k}"${off}><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join("")}
+      const off = inParty() ? " disabled" : "";
+      return `<div class="sheet mbot">${back3("Vyber režim")}${inParty() ? '<p class="small">Jsi v party, takže jde vybrat jen Proti hráči a Turnaj hráčů. Ostatní režimy jsou pro jednoho.</p>' : ""}<button class="big-mode${pick2 === "tutorial" ? " on" : ""}" data-size="tutorial"${off}><span class="ico">🎓</span><span><b>Tutoriál</b><small>První bitva s rádcem. Asi pět minut, nic se nezapočítává.</small></span></button>${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === pick2 ? " on" : ""}" data-size="${k}"${off}><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join("")}
         <button class="big-mode${pick2 === "duel" ? " on" : ""}" data-size="duel"><span class="ico">🤝</span><span><b>Proti hráči</b><small>Party s přítelem nebo přes kód, případně náhodný soupeř.</small></span></button>
-        <button class="big-mode${pick2 === "cupnet" ? " on" : ""}" data-size="cupnet"><span class="ico">🏆</span><span><b>Turnaj hráčů</b><small>Celá party proti sobě. Jen v party se sudým počtem hráčů.</small></span></button>
+        <button class="big-mode${pick2 === "cupnet" ? " on" : ""}" data-size="cupnet"${cupOk() ? "" : " disabled"}><span class="ico">🏆</span><span><b>Turnaj hráčů</b><small>Celá party proti sobě. Jen v party, kde má sudý počet hráčů, aspoň čtyři, dohranou svou hru.</small></span></button>
         <button class="big-mode${pick2 === "cup" ? " on" : ""}" data-size="cup"${off}><span class="ico">🎌</span><span><b>Turnaj proti botům</b><small>Vyřazovací strom, kdo prohraje, vypadne.</small></span></button>
         <button class="big-mode${pick2 === "story" ? " on" : ""}" data-size="story"${off}><span class="ico">📜</span><span><b>Příběh</b><small>Větvené tažení se scénkami mezi bitvami.</small></span></button>
         <button class="big-mode" data-go="mini"${off}><span class="ico">🧩</span><span><b>Minihry</b><small>Krátký trénink paměti, logiky a znalostí s odměnami.</small></span></button></div>`;
@@ -15068,7 +15382,7 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
         const how = g.value === null ? "Dnes ještě nemáš výsledek." : g.days.length ? `${pct(g.today)} dnes × součet předchozích dnů ${Math.round(g.sum)} %` : "První den řady. Od zítřka se dnešní průměr začne násobit.";
         return `<div class="stat"><b>${n}</b> <span class="num">${pct(g.value)}</span><p class="small">${how}</p>${bars(g)}</div>`;
       };
-      return `<div class="page">${back2("Pokrok")}
+      return `<div class="page">${back3("Pokrok")}
         <h3>${r.name}</h3><div class="bar"><i style="width:${Math.round(r.part * 100)}%"></i></div><p class="small">${r.next ? `Máš ${r.points} bodů cti, do hodnosti ${r.next} chybí ${r.need}.` : `Nejvyšší hodnost, ${r.points} bodů cti.`}</p>
         <p class="small">Výhra čest přidá, prohra ubere, a když jí ubude moc, hodnost klesne. Čím vyšší hodnost, tím méně dá výhra a tím víc bolí prohra. Lepší Paměť a Logika zvyšují zisk a zmírňují ztrátu. Ašigaru o nic nepřichází. Odemčený vzhled ti zůstane.</p>
         <h3>Zlepšení</h3><p class="small">Průměr všech bitev od posledního vynulování.</p>${CATS.map(box3).join("")}<button class="shout" data-reset>${sure2 ? "Opravdu začít počítat od nuly?" : "Vynulovat zlepšení"}</button>
@@ -15082,7 +15396,7 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
     },
     editor() {
       const p = profile(), l = battles(), part2 = PARTS[tab];
-      return `<div class="mtop slim">${back2("Velitel")}</div><div class="mbot sheet"><p class="small">Otáčej postavou tažením prstu. 🪙 ${load2().mon} mon z miniher.</p>
+      return `<div class="mtop slim">${back3("Velitel")}</div><div class="mbot sheet"><p class="small">Otáčej postavou tažením prstu. 🪙 ${load2().mon} mon z miniher.</p>
         <label>Jméno<input id="nm" maxlength="18" value="${esc5(p.name)}" placeholder="Velitel"></label>
         <div class="chips tabs2">${Object.entries(PARTS).map(([k, q]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${q.name}</button>`).join("")}</div>
         <div class="opts">${Object.entries(part2.of).map(([k, [n, color, need]]) => {
@@ -15092,10 +15406,10 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
         ${note3 ? `<p class="small">${esc5(note3)}</p>` : ""}</div>`;
     },
     mini() {
-      return `<div class="page">${back2("Minihry")}${games.overview()}</div>`;
+      return `<div class="page">${back3("Minihry")}${games.overview()}</div>`;
     },
     data() {
-      return `<div class="page">${back2("Nastavení")}${tongues()}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
+      return `<div class="page">${back3("Nastavení")}${tongues()}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
         <h3>Celá obrazovka</h3><p class="small">Tlačítko ⛶ schová řádek prohlížeče. Natrvalo: v Chromu otevři nabídku ⋮ a dej „Přidat na plochu“ (Instalovat). Hra se pak spouští z plochy jako aplikace.</p>
         <h3>Účet</h3><div id="ucet"></div>
         ${cloud.signed ? "" : `<h3>Záloha postupu</h3><p class="small">Výsledky, odznaky, příběh a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
@@ -15105,7 +15419,7 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
   };
   let tongue = "", working = false;
   function tongues() {
-    const c = current(), pick3 = (l) => l.map((k) => `<option value="${k}" ${k === c ? "selected" : ""}>${LANGS[k].name}</option>`).join(""), more = Object.keys(LANGS).filter((k) => !READY.includes(k)), own2 = !READY.includes(c), key = lineup(loadSettings()).length > 0, left2 = own2 && !finished2(c);
+    const c = current(), pick3 = (l) => l.map((k) => `<option value="${k}" ${k === c ? "selected" : ""}>${LANGS[k].name}</option>`).join(""), more = Object.keys(LANGS).filter((k) => !READY.includes(k)), own2 = !READY.includes(c), key = lineup(loadSettings()).length > 0, left2 = own2 && !finished(c);
     return `<h3>Výběr jazyka</h3><label data-raw class="tongue">🌐 <select id="tongue" aria-label="Language">${pick3(READY)}<optgroup label="${tr("Přeloží tvoje AI")}">${pick3(more)}</optgroup></select></label>
       ${own2 ? `<p class="small">${key ? "Tenhle jazyk hře přeloží tvoje AI, trvá to pár minut. Co ještě není hotové, je anglicky." : "Tenhle jazyk hře přeloží tvoje AI. Zatím nemáš vyplněný žádný klíč, takže je hra anglicky."}</p>` : ""}
       ${left2 && key ? `<button class="seal" data-translate ${working ? "disabled" : ""}>${started(c) ? "Dokončit překlad" : "Přeložit hru pomocí AI"}</button>` : ""}
@@ -15143,6 +15457,7 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
     people.draw();
     if (["turnaj", "strom"].includes(screen)) cup.wire(root2);
     on("[data-mini]", (b) => games.start(b.dataset.mini));
+    on("[data-on]", () => api.goOn());
     on("[data-play]", () => pick2 === "tutorial" ? startLesson2() : pick2 === "cup" ? api.show("turnaj") : pick2 === "cupnet" ? api.show("duel") : ["duel", "story"].includes(pick2) ? api.show(pick2) : start2(pick2));
     on("[data-story]", startStory);
     on("[data-restart]", () => {
@@ -15210,6 +15525,7 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
       sure2 = false;
       if (cloud.signed) return;
       resetAll();
+      clear();
       note3 = "Postup je smazaný, začínáš od nuly.";
       view2.setLook(lookOf(profile()));
       draw();
@@ -15224,7 +15540,7 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
         tongue = "Jazyk se nepodařilo načíst. Zkontroluj internet.";
       }
       if (screen === "data") draw();
-      if (!READY.includes(want) && !finished2(want) && lineup(loadSettings()).length) translate();
+      if (!READY.includes(want) && !finished(want) && lineup(loadSettings()).length) translate();
     };
     on("[data-translate]", translate);
     on("[data-ai]", showSettings2);
@@ -15635,11 +15951,11 @@ function createVoice(io, { Recognition = globalThis.SpeechRecognition ?? globalT
     clearInterval(timer);
     timer = setInterval(() => live && paint(), 150);
   }
-  async function stop(keep = true) {
+  async function stop(keep2 = true) {
     if (!live) return;
-    if (keep) paint(true);
+    if (keep2) paint(true);
     close();
-    if (!keep) return;
+    if (!keep2) return;
     const text2 = shown, said = text2.slice(base.length).trim(), mine = token;
     if (!said) return io.note("Nic jsem neslyšel.");
     if (!io.polish) return io.note("");
@@ -15700,12 +16016,13 @@ var gen = 0;
 var tale = null;
 var forgo = false;
 var SEG = 5;
-var VERSION = "4.0";
+var VERSION = "4.1";
 var SHOUTS2 = { 3: 3, 5: 4, 10: 5 };
 var DUEL_SEG = 7;
 var duel = null;
 var lesson = false;
 var asked = 0;
+var keep = null;
 var bout = null;
 async function newBattle(size3 = lastMode(), seed2 = Math.floor(Math.random() * 1e9), from = null, versus = null, match = null) {
   cancelAI();
@@ -15724,7 +16041,9 @@ async function newBattle(size3 = lastMode(), seed2 = Math.floor(Math.random() * 
   asked = 0;
   tale = from;
   bout = match;
-  forgo = !!versus;
+  forgo = !!(versus || match);
+  keep = versus || match || lesson ? null : { id: newId(), v: VERSION, kind: "bitva", size: size3, seed: seed2, story: !!from };
+  if (keep) save3(keep, null);
   document.body.classList.toggle("bout", !!bout);
   sim = makeSim(makeWorld(seed2, { size: size3, duel: versus && (versus.link.host ? "a" : "b"), even: versus?.even ?? bout?.even ?? true, mirror: !versus && !!bout?.even }), { fixed: lesson });
   if (tale) applyStory(sim, tale);
@@ -15752,19 +16071,7 @@ async function newBattle(size3 = lastMode(), seed2 = Math.floor(Math.random() * 
   lastPlan = null;
   cheated = false;
   freshDrafts();
-  view.setLook(lookOf(profile()));
-  view.setWorld(sim);
-  view.reset();
-  if (size3 > 3) view.cam.want = 12;
-  $("who").innerHTML = sim.lineup.map((id) => `<button data-who="${id}">${NAMES[id]}</button>`).join("");
-  document.querySelectorAll("[data-who]").forEach((b) => b.onclick = () => {
-    if (planning) {
-      toggle(sim, planning, b.dataset.who);
-      return refreshPlan();
-    }
-    follow2(b.dataset.who);
-  });
-  follow2("velitel");
+  arena("velitel");
   $("sent").textContent = "";
   $("card").classList.remove("closed");
   if (!versus && !lesson && loadSettings().provider !== "offline") {
@@ -15788,9 +16095,75 @@ async function newBattle(size3 = lastMode(), seed2 = Math.floor(Math.random() * 
   }
   if (tale) carryIntel(sim, tale);
   phase = "observe";
+  keepBattle();
   renderCard();
   if (lesson) coach.start();
   else coach.stop();
+}
+function arena(eyes) {
+  view.setLook(lookOf(profile()));
+  view.setWorld(sim);
+  view.reset();
+  if (sim.size > 3) view.cam.want = 12;
+  $("who").innerHTML = sim.lineup.map((id) => `<button data-who="${id}">${NAMES[id]}</button>`).join("");
+  document.querySelectorAll("[data-who]").forEach((b) => b.onclick = () => follow2(b.dataset.who, !!planning));
+  follow2(eyes);
+}
+function keepBattle() {
+  if (!keep || menu.open || ["scout", "story", "menu", "gone", "wait"].includes(phase)) return;
+  save3(keep, { sim, phase, mode, segment, kind, slot, shouts, paid, stash, quiz, waiting: waiting?.loading ? null : waiting, lastPlan, cheated, forgo, drafts, eyes: view.cam.who, sent: $("sent").textContent });
+}
+var kept = 0;
+setInterval(() => {
+  if (keep && (phase === "fight" || ++kept % 3 === 0)) keepBattle();
+}, 2e3);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) keepBattle();
+});
+function goOn() {
+  const h = head();
+  if (h?.kind !== "bitva") return false;
+  const T2 = h.story ? load() : null, S2 = h.v === VERSION ? load3(h) : null, ok = S2?.sim && S2.drafts?.plan;
+  if (h.story && (!T2 || !h.over && T2.battle?.seed !== h.seed) || h.over && !ok) {
+    clear(h.id);
+    return false;
+  }
+  if (!ok) {
+    newBattle(h.size, h.seed, T2);
+    return true;
+  }
+  dropDuel();
+  menu.party.recall();
+  menu.party.drop();
+  cancelAI();
+  gen++;
+  menu.hide();
+  saga.stop();
+  coach.stop();
+  document.body.classList.remove("scene", "bout");
+  setBusy(false);
+  lesson = false;
+  bout = null;
+  tale = T2;
+  review = null;
+  keep = h;
+  ({ sim, phase, segment, kind, slot, shouts, paid, stash, quiz, waiting, lastPlan, cheated, forgo, drafts } = S2);
+  planning = null;
+  arena(sim.byId[S2.eyes] ? S2.eyes : "velitel");
+  $("sent").textContent = S2.sent ?? "";
+  $("card").classList.remove("closed");
+  view.drawPlan(sim);
+  setQuiz(phase === "pause" && kind === "question" && !forgo);
+  if (sim.over) finish();
+  else if (phase === "order" || phase === "pause") setMode(S2.mode);
+  else {
+    if (phase === "fight") {
+      acc = -1.5;
+      $("card").classList.add("closed");
+    }
+    renderCard();
+  }
+  return true;
 }
 var inRanks = () => {
   const id = commander(), f = formationIn(sim, sim.byId[id].squad);
@@ -15827,6 +16200,7 @@ var weaponList = () => {
   return Object.entries(n).map(([k, l]) => `${WEAPONS[k].name}: ${l.join(", ")}`).join(" · ");
 };
 function renderCard() {
+  document.body.classList.toggle("begun", !!keep && ["pause", "fight"].includes(phase));
   if (voice.on) voice.stop(false);
   const c = $("cardBody");
   $("card").classList.toggle("planning", !!planning);
@@ -15922,9 +16296,9 @@ function bindShared(c) {
       if (e.key === "Enter") addSecs.click();
     };
   }
-  const shout = c.querySelector("#shout"), back2 = c.querySelector("#back");
+  const shout = c.querySelector("#shout"), back3 = c.querySelector("#back");
   if (shout) shout.onclick = () => setKind("team");
-  if (back2) back2.onclick = () => setKind("solo");
+  if (back3) back3.onclick = () => setKind("solo");
   const box3 = c.querySelector("#gearBox");
   if (box3) box3.ontoggle = () => gearOpen = box3.open;
 }
@@ -15940,7 +16314,7 @@ var ovals2 = () => phase === "order" || phase === "pause" ? ovals(sim, drafts.pl
 function renderText(c) {
   const first = phase === "order", d = drafts.plan, started2 = !isEmpty(d);
   $("cardTitle").textContent = title2();
-  const log = first ? "" : `<ul class="small">${sim.log.filter((e) => e.t > sim.t - SEG - 0.1).slice(-4).map((e) => `<li>${esc7(anon(sim, e.text))}</li>`).join("") || "<li>Zatím klid.</li>"}${doneText(sim, sim.from ?? 0).map((t) => `<li>${esc7(t)}</li>`).join("")}</ul>`;
+  const log = first ? "" : `<ul class="small">${sim.log.filter((e) => e.t > sim.t - SEG - 0.1).slice(-4).map((e) => `<li>${esc7(anon(sim, e.text))}</li>`).join("") || "<li>Zatím klid.</li>"}</ul>`;
   const lines = describeAll(sim, d);
   const plan2 = first && !started2 ? "" : `<details class="small" ${started2 || lines.length < 4 ? "open" : ""}><summary>${started2 ? "<b>Rozkaz zatím</b> (ještě neplatí)" : "<b>Platí</b>"}</summary><ul>${lines.map((t) => `<li>${esc7(t)}</li>`).join("")}</ul>${d.msg ? `<p class="hint">${esc7(d.msg)}</p>` : ""}</details>`;
   c.innerHTML = modeTabs() + gearHtml() + log + plan2 + `<div class="say-box"><textarea id="order" rows="3" placeholder="${solo2() ? `Co teď uděláš ty (${NAMES[commander()]})? Nebo nech prázdné.` : started2 ? "Doplň nebo změň rozkaz…" : first ? "Napiš rozkaz celému týmu…" : "Uprav dosavadní rozkaz, nebo dej nový…"}"></textarea><button id="mic" title="Namluvit rozkaz" aria-label="Namluvit rozkaz">🎤</button></div><p class="small" id="micNote"></p>
@@ -16140,6 +16514,7 @@ function startPause() {
     if (!waiting) prepareQuestion();
   }
   renderCard();
+  keepBattle();
 }
 function resume() {
   if (phase === "pause" && kind !== "question" && !(sim.orderLog ?? []).some((o2) => o2.seg === segment)) (sim.silent ??= []).push({ seg: segment, kind: solo2() ? "jen sám sobě" : "celému týmu", state: situation(sim) });
@@ -16158,7 +16533,6 @@ function resume() {
   fight();
 }
 function fight() {
-  sim.from = sim.t;
   phase = "fight";
   if (duel) {
     duel.live = Date.now();
@@ -16169,18 +16543,19 @@ function fight() {
   renderCard();
   $("card").classList.add("closed");
   view.drawPlan(sim);
+  keepBattle();
 }
 function setQuiz(on) {
   document.body.classList.toggle("quiz", on);
 }
-async function withAI(prompt, read3, spare, temperature, keep) {
+async function withAI(prompt, read3, spare, temperature, keep2) {
   const s = loadSettings();
   if (s.provider === "offline") return { ...spare(), why: "AI není zapnutá (Nastavení v menu), zaskočila hra sama." };
   try {
     let out;
     await callTacticalAI(s, prompt, (json) => {
       out = read3(json);
-    }, temperature, keep);
+    }, temperature, keep2);
     return out;
   } catch (e) {
     return { ...spare(), why: "AI neodpověděla, zaskočila hra sama.\n" + e.message };
@@ -16290,7 +16665,7 @@ async function finish(again = false) {
   setQuiz(false);
   planning = null;
   $("card").classList.remove("closed");
-  const D2 = duel, T2 = tale;
+  const D2 = duel, T2 = tale, K2 = keep;
   if (D2) {
     D2.done = true;
     D2.out = null;
@@ -16301,9 +16676,14 @@ async function finish(again = false) {
     review = { friendly: true };
     return renderCard();
   }
-  if (T2 && !again) {
+  if (T2 && !again && !sim.told) {
+    sim.told = true;
     battleDone(T2, sim);
     save(T2);
+  }
+  if (K2 && !again) {
+    K2.over = true;
+    keepBattle();
   }
   const Z = bout, share = (t) => sim.units.filter((u) => u.team === t).reduce((a, u) => a + Math.max(0, u.hp), 0) / (sim.size * 100);
   if (Z && !again) Z.done(sim.over === "win" && !sim.draw, share("ally"), share("enemy"));
@@ -16320,6 +16700,10 @@ async function finish(again = false) {
   if (!again || redo) {
     list2 = saveBattle({ size: B.size, win: B.over === "win", memory: r.score, logic: r.logicScore, top, ...B.draw ? { draw: true } : {}, ...T2 ? { story: true } : {}, ...Z ? { cup: true } : {} }, redo);
     B.saved = list2.length;
+    if (K2) {
+      clear(K2.id);
+      if (keep === K2) keep = null;
+    }
     if (D2) openDuel(D2.id);
   }
   const now = rank(list2);
@@ -16346,13 +16730,14 @@ function renderEnd(c) {
     $("home").onclick = goHome;
     return;
   }
+  const crew = !!menu.party.state?.other && !menu.party.state.quick;
   let out = "<p>Rádce vyhodnocuje bitvu…</p>";
   if (review?.friendly) out = '<p class="big">🤝 Přátelská bitva</p><p class="small">Nic se nezapočítalo, body cti ani hodnocení se nemění.</p>';
   else if (review) {
     const pen2 = (v) => review.top ? ` <span class="small">(před postihem ${v} %)</span>` : "";
     out = `${review.news.map((n) => `<p class="news">🎉 ${esc7(n)}</p>`).join("")}
       ${review.honor ? `<p class="big ${review.honor.gain < 0 ? "down" : "up"}">${review.honor.gain > 0 ? "+" : review.honor.gain < 0 ? "−" : "±"}${Math.abs(review.honor.gain)} cti</p><p class="small">${review.honor.fell ? '<b class="down">Klesáš na hodnost ' + review.honor.name + ".</b> " : ""}${review.honor.name}, ${review.honor.points} bodů cti${review.honor.next ? `, do hodnosti ${review.honor.next} chybí ${review.honor.need}` : ""}.</p>` : ""}
-      <p class="big">${review.score === null ? sim.net ? "Paměť: v souboji hráčů se nepočítá" : forgo ? "Paměť: úlohy vzdané, nepočítá se" : "Paměť: bez otázky" : `Paměť: ${review.score} %${pen2(review.raw)}`}</p><p class="big">${review.logic ? `Logika: ${review.logicScore} %${pen2(review.logic.score)}` : "Logika: bez známky"}</p>
+      <p class="big">${review.score === null ? sim.net ? "Paměť: v souboji hráčů se nepočítá" : bout ? "Paměť: v turnaji se nepočítá" : forgo ? "Paměť: úlohy vzdané, nepočítá se" : "Paměť: bez otázky" : `Paměť: ${review.score} %${pen2(review.raw)}`}</p><p class="big">${review.logic ? `Logika: ${review.logicScore} %${pen2(review.logic.score)}` : "Logika: bez známky"}</p>
       ${review.top ? '<p class="small">Pohled shora: −50 %.</p>' : ""}<p class="small">${review.logic ? esc7(review.logic.comment) : (sim.orderLog ?? []).length ? "Logiku hodnotí jen AI, ať je to pro všechny stejné. Teď ji ohodnotit nemohla, takže se do ničeho nepočítá." : "Nepadl žádný rozkaz, není co hodnotit."}</p>${!review.logic && (sim.orderLog ?? []).length ? loadSettings().provider === "offline" ? '<p class="small">AI zapneš v Nastavení (⚙).</p>' : '<button class="shout" id="judge">🧠 Zkusit hodnocení znovu</button>' : ""}${review.overall ? `<p class="small">${esc7(review.overall)}</p>` : ""}
       ${review.asked.map((q, i) => {
       const g = review.grades[i];
@@ -16373,7 +16758,7 @@ function renderEnd(c) {
     return;
   }
   c.innerHTML = `${sim.why ? `<p>${esc7(sim.why)}</p>` : ""}<p class="small">${sim.t.toFixed(0)} s boje, z našich přežilo ${ALLIES.filter((id) => sim.byId[id].hp > 0).length} z ${sim.size}.</p>${out}
-    ${sim.net && !duel && !sim.why ? '<p class="small">Soupeř už z bitvy odešel.</p>' : ""}<button class="${sim.net ? "shout" : "seal"}" id="again" ${sim.net && !duel ? "hidden" : ""}>${duel ? duel.again ? "Čekám, jestli soupeř přijme odvetu…" : duel.wants ? "Soupeř chce odvetu. Přijmout" : "Odveta" : tale ? "Pokračovat v příběhu" : "Nová bitva"}</button><button class="${sim.net ? "seal" : "shout"}" id="home">${sim.net && menu.party.state && !menu.party.state.quick ? "👥 Zpět do party" : "⌂ Do menu"}</button>`;
+    ${sim.net && !duel && !sim.why ? '<p class="small">Soupeř už z bitvy odešel.</p>' : ""}<button class="${sim.net ? "shout" : "seal"}" id="again" ${sim.net && !duel || !duel && crew ? "hidden" : ""}>${duel ? duel.again ? "Čekám, jestli soupeř přijme odvetu…" : duel.wants ? "Soupeř chce odvetu. Přijmout" : "Odveta" : tale ? "Pokračovat v příběhu" : "Nová bitva"}</button><button class="${sim.net || crew ? "seal" : "shout"}" id="home">${sim.net && menu.party.state && !menu.party.state.quick ? "👥 Zpět do party" : "⌂ Do menu"}</button>`;
   $("again").onclick = () => duel ? askAgain() : tale ? openStory() : newBattle(sim.size);
   $("home").onclick = goHome;
   if ($("judge")) $("judge").onclick = () => finish(true);
@@ -16434,11 +16819,13 @@ function showSettings() {
   };
   $("dlg").showModal();
 }
-function follow2(id) {
+function follow2(id, later = false) {
   view.cam.who = id;
-  view.cam.mode = "follow";
-  view.cam.free = false;
-  $("top").classList.remove("on");
+  if (!later) {
+    view.cam.mode = "follow";
+    view.cam.free = false;
+    $("top").classList.remove("on");
+  }
   document.querySelectorAll("[data-who]").forEach((o2) => o2.classList.toggle("on", o2.dataset.who === id));
 }
 $("top").onclick = () => {
@@ -16458,7 +16845,7 @@ function showWeapons() {
   $("dlg").showModal();
 }
 function sure(b, go) {
-  if (phase === "end" || !bout && (phase === "observe" || phase === "scout") || phase === "story" || phase === "gone" || b.dataset.sure) {
+  if (keep && b.id === "house" || phase === "end" || !bout && (phase === "observe" || phase === "scout") || phase === "story" || phase === "gone" || b.dataset.sure) {
     delete b.dataset.sure;
     b.textContent = b.dataset.t;
     return go();
@@ -16471,6 +16858,7 @@ function sure(b, go) {
   }, 2500);
 }
 function openStory() {
+  keep = null;
   if (!saga.preparing) cancelAI();
   gen++;
   setQuiz(false);
@@ -16765,6 +17153,8 @@ function toTree() {
 }
 var startLesson = () => newBattle(3, SEED, null, null, { kind: "lesson" });
 function goHome() {
+  keepBattle();
+  keep = null;
   coach.stop();
   lesson = false;
   if (bout && phase === "end") return toTree();
@@ -16821,9 +17211,11 @@ var menu = createMenu({
   full: () => toggleFull(),
   version: VERSION,
   closing: () => {
+    keepBattle();
     keepOpen();
     duel = null;
   },
+  goOn,
   startDuel,
   startCup: (m) => newBattle(m.size, m.seed, null, null, m),
   startLesson: () => startLesson(),
@@ -16915,7 +17307,13 @@ window.busido = { lang: lang_exports, get sim() {
 var seed = +(/mapa=(\d+)/.exec(location.hash)?.[1] ?? 0);
 var size2 = +(/tym=(\d+)/.exec(location.hash)?.[1] ?? 0);
 var party = /party=([A-Za-z0-9]{6})/.exec(location.hash)?.[1];
-if (seed) newBattle([3, 5, 10].includes(size2) ? size2 : 3, seed);
+var back2 = !party && !/[?&]oobCode=/.test(location.search) && head();
+if (back2?.kind === "bitva" && goOn()) ;
+else if (back2?.kind === "mini" && !seed) {
+  phase = "menu";
+  menu.show("home");
+  menu.goOn();
+} else if (seed) newBattle([3, 5, 10].includes(size2) ? size2 : 3, seed);
 else if (party) {
   phase = "menu";
   menu.join(party);

@@ -13,8 +13,8 @@ const terms = m => m.q === 'cup' ? { q: 'cup', ...cupCond(m) } : { q: 'duel', ..
 export const tidyText = t => String(t ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
 const isId = v => typeof v === 'string' && /^[A-Z0-9]{12}$/.test(v);
 
-// me() → { name, points, tag, look }, busy() = jsem v bitvě, begin(kanál, podmínky, semínko), changed(co), watching() = mám otevřený strom turnaje
-export function createParty({ version, me, busy, begin, changed, watching = () => false, net = { openRoom, meet, newCode }, now = () => Date.now() }) {
+// me() → { name, points, tag, look }, busy() = jsem v bitvě, held() = mám nedohranou svou hru, begin(kanál, podmínky, semínko), changed(co), watching() = mám otevřený strom turnaje
+export function createParty({ version, me, busy, held = () => false, begin, changed, watching = () => false, net = { openRoom, meet, newCode }, now = () => Date.now() }) {
   let P = null, note = '', seq = 0, lastSaid = 0, search = null, beat = 0;
   const tell = (what = '') => changed(what);
   const blank = o => ({ code: '', id: net.newCode() + net.newCode(), o: 0, token: net.newCode() + net.newCode(), quick: false, state: 'opening', men: [], other: null, chat: [], unread: 0, pen: null, cond: { q: 'duel', ...cond() }, offer: null, agreed: null, game: null, door: null, nest: null, dials: {}, tries: 0, get host() { return !!this.door; }, ...o });
@@ -30,7 +30,8 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
     by.links.findLast(q => q.open).send({ k: 'via', to: id, fr: P.id, m }); return true;
   }
   const cast = m => { for (const q of P?.men ?? []) post(q.id, m); };
-  const hi = () => { const m = me(); return { k: 'hi', v: version, i: P.id, o: P.o, n: String(m.name).slice(0, 18), p: Math.round(m.points) || 0, t: m.tag || undefined, l: m.look, w: busy() ? 1 : 0, ...(P.quick ? { r: P.token } : {}) }; };
+  const state = () => busy() ? 1 : held() ? 2 : 0; // 1 = bojuje, 2 = má nedohranou svou hru, 0 = může hrát
+  const hi = () => { const m = me(); return { k: 'hi', v: version, i: P.id, o: P.o, n: String(m.name).slice(0, 18), p: Math.round(m.points) || 0, t: m.tag || undefined, l: m.look, w: state(), ...(P.quick ? { r: P.token } : {}) }; };
   const clear = () => Object.assign(P, { pen: null, offer: null, agreed: null });
 
   function end(why = '') { // party u mě končí
@@ -40,13 +41,19 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
   function remove(m, text) { // hráč odešel nebo vypadl; ostatní pokračují
     if (!P?.men.includes(m)) return; P.men = P.men.filter(q => q !== m); sort(); P.dials[m.id]?.stop?.(); delete P.dials[m.id]; for (const l of m.links) l.close();
     const g = P.game?.foe === m.id ? P.game : null; if (g) P.game = null;
-    if (P.pen?.by === m.id || P.pen?.vs === m.id) P.pen = null; if (P.offer && (P.offer.by === m.id || P.offer.vs === m.id || P.offer.cond.q === 'cup')) P.offer = null; if (P.agreed?.by === m.id) P.agreed = null;
+    if (P.pen?.by === m.id) P.pen = null; if (P.offer && !P.offer.mine && P.offer.by === m.id) P.offer = null; if (P.agreed?.by === m.id) P.agreed = null; refuse(m.id);
     const t = `Hráč ${m.name} ${text}`; g?.gone(); if (!P) return; if (!P.quick) line(t);
     if (P.quick) return end(t);
     if (P.men.length) return keeper(), tell('odesel');
     note = t; if (text.startsWith('odešel')) { P.state = 'wait'; keeper(); return tell('odesel'); }
     back(); tell('odesel'); // zmizeli všichni naráz: nejspíš vypadl internet mně
   }
+  // Komu jsem návrh poslal a kdo ho nechce (nebo odešel). Turnaj bez jednoho nejde, na bitvu stačí kdokoli další.
+  function refuse(id) {
+    const f = P?.offer; if (!f?.mine || !f.to.includes(id)) return false; f.to = f.to.filter(x => x !== id); if (f.cond.q === 'duel' && f.to.length) return false;
+    withdraw(f); return true;
+  }
+  function withdraw(f, z) { for (const id of f.to) post(id, { k: 'off', id: f.id, ...(z ? { z } : {}) }); if (P) P.offer = null; }
   // Vrátit se do party na stejný kód. Když tam nikdo není, držím ho dál sám; tři minuty ještě občas zkusím ostatní najít.
   function back() { if (!P) return; P.state = 'back'; P.tries = 0; P.seek = { t: 0, until: now() + 180000 }; tell(); }
   function seek() {
@@ -88,7 +95,7 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
       q.o = atDoor ? top + 1 : Number.isInteger(m.o) ? m.o : top + 1; if (P.quick) q.o = link.host ? 1 : 0;
       P.men.push(q);
     } else if (!atDoor && Number.isInteger(m.o)) q.o = m.o;
-    Object.assign(q, { raw: tidyText(m.n).slice(0, 18) || 'Velitel', points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? '') ? m.t : '', look: m.l && typeof m.l === 'object' ? m.l : null, busy: m.w === 1, heard: now() });
+    Object.assign(q, { raw: tidyText(m.n).slice(0, 18) || 'Velitel', points: Math.max(0, Math.min(1e6, Math.round(m.p) || 0)), tag: /^[A-HJ-NP-Z2-9]{8}$/.test(m.t ?? '') ? m.t : '', look: m.l && typeof m.l === 'object' ? m.l : null, busy: m.w === 1 || m.w === 2, held: m.w === 2, heard: now() });
     const fresh = !!link && !q.links.includes(link);
     if (fresh) { for (const l of q.links) if (!l.open) l.close(); q.links.push(link); q.lost = null; }
     if (P.quick && link && !link.host && typeof m.r === 'string') P.token = m.r;
@@ -100,7 +107,6 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
     if (first) {
       P.state = 'on'; note = ''; P.tries = 0;
       if (!P.quick) line(`Hráč ${q.name} je v party.`); else if (link.host) start(q, P.cond);
-      if (P?.offer?.cond.q === 'cup') { if (P.offer.mine) cast({ k: 'off', id: P.offer.id }); P.offer = null; }
       cup.joined(q); tell('prisel');
     } else tell();
     return q.id;
@@ -152,7 +158,7 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
     const k = m.k;
     if (k === 'crew') return crew(q, m);
     if (k === 'leave') return remove(q, 'odešel z party.');
-    if (k === 'tep') { const b = m.w === 1, d = m.d === 1; q.near = Array.isArray(m.c) ? m.c.filter(isId).slice(0, MAX) : []; if (b !== q.busy || d !== q.door) { q.busy = b; q.door = d; tell(); } return; }
+    if (k === 'tep') { const h = m.w === 2, b = m.w === 1 || h, d = m.d === 1; q.near = Array.isArray(m.c) ? m.c.filter(isId).slice(0, MAX) : []; if (b !== q.busy || h !== q.held || d !== q.door) { q.busy = b; q.held = h; q.door = d; tell(); } return; }
     if (k === 'msg') { const x = tidyText(m.x); if (!x || P.quick) return; P.chat.push({ from: q.name, x }); P.chat = P.chat.slice(-60); P.unread++; return tell('chat'); }
     if (k === 'cup' || k === 'cupr' || k === 'cupg' || k === 'cupx') return P.quick ? undefined : cup.read(q, m);
     if (k === 'start') { // jen na podmínky, na kterých jsme se dohodli
@@ -164,25 +170,33 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
       if (k === 'pen') {
         if (!m.on) { if (P.pen?.by === q.id) { P.pen = null; tell(); } return; }
         const have = penned(); if (have && have.by !== q.id && (have.by === P.id ? P.o : man(have.by)?.o ?? 99) < q.o) return; // naráz: přednost má ten, kdo je v party déle
-        P.pen = { by: q.id, t: now(), cond: terms(m), vs: isId(m.vs) ? m.vs : null }; P.cond = P.pen.cond; return tell();
+        P.pen = { by: q.id, t: now(), cond: terms(m) }; P.cond = P.pen.cond; return tell();
       }
-      if (k === 'offer') { if (!Number.isInteger(m.id)) return; if (P.pen?.by === q.id) P.pen = null; if (P.offer || P.agreed || P.game) return post(q.id, { k: 'no', id: m.id, z: 1 }); if (P.pen?.by === P.id) { P.pen = null; cast({ k: 'pen', on: false }); } P.offer = { mine: false, by: q.id, id: m.id, cond: terms(m) }; return tell('nabidka'); }
-      const f = P.offer; if (k === 'off') { if (f && !f.mine && f.by === q.id && f.id === m.id) { P.offer = null; tell(); } if (P.agreed?.by === q.id && P.agreed.id === m.id) { P.agreed = null; tell(); } return; }
-      if (!f?.mine || f.id !== m.id || (f.vs && f.vs !== q.id)) return;
-      if (k === 'no') { if (f.cond.q === 'cup') cast({ k: 'off', id: f.id }); P.offer = null; line(m.z ? `Hráč ${q.name} teď nemůže.` : `Hráč ${q.name} návrh odmítl.`); return tell('odmitl'); }
-      if (f.cond.q === 'cup') { if (!f.yes.includes(q.id)) f.yes.push(q.id); if (P.men.every(x => f.yes.includes(x.id))) { P.offer = null; cup.create(f.cond); } return tell(); }
-      P.offer = null; return start(q, f.cond);
+      if (k === 'offer') { if (!Number.isInteger(m.id)) return; if (P.pen?.by === q.id) P.pen = null; if (P.offer || P.agreed || P.game || busy() || held()) return post(q.id, { k: 'no', id: m.id, z: 1 }); if (P.pen?.by === P.id) { P.pen = null; cast({ k: 'pen', on: false }); } P.offer = { mine: false, by: q.id, id: m.id, cond: terms(m), n: Number.isInteger(m.n) ? Math.max(2, Math.min(MAX, m.n)) : P.men.length + 1 }; return tell('nabidka'); }
+      const f = P.offer;
+      if (k === 'off') {
+        const open = f && !f.mine && f.by === q.id && f.id === m.id, sure = P.agreed?.by === q.id && P.agreed.id === m.id; if (open) P.offer = null; if (sure) P.agreed = null;
+        if (open || sure) { if (m.z === 1) line('Bitvu už přijal někdo jiný.'); tell(); } return;
+      }
+      if (!f?.mine || f.id !== m.id || !f.to.includes(q.id)) { if (k === 'yes') post(q.id, { k: 'off', id: m.id, z: 1 }); return; } // návrh už neplatí
+      if (k === 'no') { line(m.z ? `Hráč ${q.name} teď nemůže.` : `Hráč ${q.name} návrh odmítl.`); refuse(q.id); return tell('odmitl'); }
+      if (f.cond.q === 'cup') { if (!f.yes.includes(q.id)) f.yes.push(q.id); if (f.to.every(id => f.yes.includes(id))) { P.offer = null; cup.create(f.cond, f.to); } return tell(); }
+      f.to = f.to.filter(id => id !== q.id); withdraw(f, 1); // hraje ten, kdo přijal první
+      return start(q, f.cond);
     }
     if (P.game?.foe === q.id) P.game.on(m); // zprávy bitvy
   }
 
-  const free = () => P?.men.filter(m => !m.busy) ?? [];
+  // Kdo může hrát: není v bitvě, nemá nedohranou svou hru a není ve hře v turnaji
+  const free = () => P?.men.filter(m => !m.busy && !cup.active(m.id)) ?? [], able = () => !!P && !busy() && !held() && !cup.plays();
+  const CUP_MIN = 4;
   const api = {
-    get state() { return P; }, get note() { return note; }, clearNote() { note = ''; }, cup, man, MAX,
+    get state() { return P; }, get able() { return able(); }, get ready() { return free().length + (able() ? 1 : 0); }, CUP_MIN, get note() { return note; }, clearNote() { note = ''; }, cup, man, MAX,
     get size() { return P ? P.men.length + 1 : 0; },
     create(done) { if (P) return done?.(P.code); note = ''; P = blank({ code: net.newCode(), made: done }); keeper(); nest(); tell(); },
     join(code) { code = cleanCode(code); if (code.length !== 6) { note = 'Kód má šest znaků.'; return tell(); } if (P?.code === code) return; if (P) api.leave(); note = ''; P = blank({ code, state: 'joining', o: 999 }); tell(); enter(); },
     random(c) {
+      if (held()) return;
       if (P) api.leave(); note = ''; P = blank({ quick: true, state: 'search', cond: { q: 'duel', ...cond(c) } }); const mine = P; tell();
       search = net.meet({ mode: 'random', size: `${mine.cond.size}${mine.cond.rated ? '' : '-pratelsky'}`, say() {}, fail: t => P === mine && end(t), ready: l => { search = null; if (P !== mine) return l.close(); nest(); attach(l); } });
     },
@@ -190,17 +204,17 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
     say(text) { const x = tidyText(text); if (!x || !P?.men.length || P.quick || now() - lastSaid < 300) return false; lastSaid = now(); cast({ k: 'msg', x }); P.chat.push({ me: true, x }); P.chat = P.chat.slice(-60); tell('chat'); return true; },
     seen() { if (P?.unread) P.unread = 0; },
     // výběr podmínek
-    canTake: () => !!P?.men.length && P.state === 'on' && !P.quick && !P.offer && !P.agreed && !P.game && !penned() && free().length > 0,
-    canCup: () => !!P?.men.length && !P.quick && api.size % 2 === 0 && free().length === P.men.length && !cup.running(), // sudý počet a nikdo zrovna nebojuje
-    take(q = 'duel') { if (!api.canTake()) return; const vs = free()[0].id; P.cond = terms({ ...P.cond, q }); if (q === 'cup') P.cond = { q, ...cupCond(P.cond) }; P.pen = { by: P.id, t: now(), cond: P.cond, vs }; sendPen(); tell(); },
-    set(c) { if (P?.pen?.by !== P?.id) return; const { vs, ...rest } = c; if (vs && man(vs)) P.pen.vs = vs; P.cond = P.pen.cond = terms({ ...P.pen.cond, ...rest }); P.pen.t = now(); sendPen(); tell(); },
+    canTake: () => able() && !!P?.men.length && P.state === 'on' && !P.quick && !P.offer && !P.agreed && !P.game && !penned() && free().length > 0,
+    canCup: () => able() && P.men.length > 0 && !P.quick && api.ready % 2 === 0 && api.ready >= CUP_MIN && !cup.running(), // sudý počet těch, kdo mají dohráno, a aspoň čtyři
+    take(q = 'duel') { if (!api.canTake() || (q === 'cup' && !api.canCup())) return; P.cond = terms({ ...P.cond, q }); if (q === 'cup') P.cond = { q, ...cupCond(P.cond) }; P.pen = { by: P.id, t: now(), cond: P.cond }; sendPen(); tell(); },
+    set(c) { if (P?.pen?.by !== P?.id || (c.q === 'cup' && !api.canCup())) return; P.cond = P.pen.cond = terms({ ...P.pen.cond, ...c }); P.pen.t = now(); sendPen(); tell(); },
     drop() { if (!P?.pen || P.pen.by !== P.id) return; P.pen = null; cast({ k: 'pen', on: false }); tell(); },
-    propose() {
-      const p = P?.pen; if (!p || p.by !== P.id) return; const all = p.cond.q === 'cup', q = man(p.vs); if (all ? !api.canCup() : !q || q.busy) return;
-      P.pen = null; cast({ k: 'pen', on: false }); P.offer = { mine: true, by: P.id, id: ++seq * 100 + P.o, cond: p.cond, vs: all ? null : q.id, yes: [] }; const m = { k: 'offer', id: P.offer.id, ...p.cond }; all ? cast(m) : post(q.id, m); tell();
+    propose() { // návrh dostanou všichni, kdo teď můžou hrát
+      const p = P?.pen, to = free().map(m => m.id); if (!p || p.by !== P.id || !able() || !to.length || (p.cond.q === 'cup' && !api.canCup())) return;
+      P.pen = null; cast({ k: 'pen', on: false }); P.offer = { mine: true, by: P.id, id: ++seq * 100 + P.o, cond: p.cond, to, yes: [], n: to.length + 1 }; for (const id of to) post(id, { k: 'offer', id: P.offer.id, n: P.offer.n, ...p.cond }); tell();
     },
-    recall() { if (!P?.offer?.mine) return; cast({ k: 'off', id: P.offer.id }); P.offer = null; tell(); },
-    answer(yes) { const f = P?.offer; if (!f || f.mine) return; post(f.by, { k: yes ? 'yes' : 'no', id: f.id }); P.offer = null; if (yes) P.agreed = { by: f.by, id: f.id, cond: f.cond, t: now() }; else line('Návrh jsi odmítl.'); tell(); },
+    recall() { if (!P?.offer?.mine) return; withdraw(P.offer); tell(); },
+    answer(yes) { const f = P?.offer; if (!f || f.mine) return; if (held()) yes = false; post(f.by, { k: yes ? 'yes' : 'no', id: f.id }); P.offer = null; if (yes) P.agreed = { by: f.by, id: f.id, cond: f.cond, t: now() }; else line('Návrh jsi odmítl.'); tell(); },
     quitCup() { cup.quit(); },
     // soupeřova hra v bitvě podvádí: ve dvou party končí, ve více se s ním jen nehraje
     expel(why) { if (!P) return; if (P.quick || P.men.length < 2) { cast({ k: 'leave' }); end(why); } else { line(why); tell(); } },
@@ -213,10 +227,10 @@ export function createParty({ version, me, busy, begin, changed, watching = () =
         if (!linked(q)) { if (t - q.heard > GRACE && t - (q.lost ?? q.heard) > GRACE) { remove(q, 'ztratil spojení.'); if (!P) return; continue; } if (beat % 4 === 0) mend(q, true); }
         else if (t - q.heard > SILENT) { remove(q, 'se odmlčel.'); if (!P) return; continue; }
       }
-      const pulse = { k: 'tep', w: busy() ? 1 : 0, d: P.door ? 1 : 0, c: P.men.filter(linked).map(q => q.id) }; for (const q of P.men) if (linked(q) || beat % 3 === 0) post(q.id, pulse);
+      const pulse = { k: 'tep', w: state(), d: P.door ? 1 : 0, c: P.men.filter(linked).map(q => q.id) }; for (const q of P.men) if (linked(q) || beat % 3 === 0) post(q.id, pulse);
       if (P.state !== 'back') keeper(); seek(); if (P) cup.tick();
     },
   };
-  const sendPen = () => cast({ k: 'pen', on: true, ...P.pen.cond, ...(P.pen.cond.q === 'duel' ? { vs: P.pen.vs } : {}) });
+  const sendPen = () => cast({ k: 'pen', on: true, ...P.pen.cond });
   return api;
 }

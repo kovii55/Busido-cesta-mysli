@@ -83,15 +83,17 @@ function clearStep(g, a, b) {
 }
 
 // Vede přímá cesta moc blízko někoho, komu se chce vyhnout? (vyjít z jeho blízkosti nebo do cíle u něj se smí)
-function risky(fear, a, b) {
+export function risky(fear, a, b) {
   const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
   return fear.some(f => { const k = Math.max(0, Math.min(l, (f.x - a.x) * dx + (f.z - a.z) * dz)), d = Math.hypot(a.x + dx * k - f.x, a.z + dz * k - f.z); return d < Math.min(f.r * 0.9, Math.hypot(a.x - f.x, a.z - f.z), Math.hypot(b.x - f.x, b.z - f.z)) - 0.15; });
 }
-// fear = [{ x, z, r }]: kruhy, kterým se cesta raději vyhne
-export function findPath(g, from, to, fear = null) {
-  const goal = nearestFree(g, to.x, to.z), shy = !!fear?.length;
-  if (clearLine(g, from, goal) && !(shy && risky(fear, from, goal))) return [goal];
-  const dread = shy ? n => { const x = toWorld(n % N), z = toWorld((n / N) | 0); let c = 0; for (const f of fear) { const d = Math.hypot(f.x - x, f.z - z); if (d < f.r) c += 9 * (1 - d / f.r) + 2; } return c; } : null;
+// fear = [{ x, z, r }]: kruhy, kterým se cesta raději vyhne; shade(x, z) = o kolik je horší jít přes to místo (třeba na ráně střelcům)
+export function findPath(g, from, to, fear = null, shade = null) {
+  const goal = nearestFree(g, to.x, to.z), shy = !!fear?.length, known = shade && new Float32Array(N * N).fill(-1);
+  const lit = shade ? (x, z) => { const n = idx(toCell(x), toCell(z)); return known[n] < 0 ? known[n] = shade(toWorld(n % N), toWorld((n / N) | 0)) : known[n]; } : null;
+  const along = (a, b) => { let c = 0; const d = Math.hypot(b.x - a.x, b.z - a.z); for (let t = 0.5; t < d; t++) c += lit(a.x + (b.x - a.x) * t / d, a.z + (b.z - a.z) * t / d); return c; };
+  if (clearLine(g, from, goal) && !(shy && risky(fear, from, goal)) && !(lit && along(from, goal) > 0)) return [goal];
+  const dread = shy || lit ? n => { const x = toWorld(n % N), z = toWorld((n / N) | 0); let c = lit ? lit(x, z) : 0; if (shy) for (const f of fear) { const d = Math.hypot(f.x - x, f.z - z); if (d < f.r) c += 9 * (1 - d / f.r) + 2; } return c; } : null;
   const start = nearestFree(g, from.x, from.z);
   const s = idx(toCell(start.x), toCell(start.z)), t = idx(toCell(goal.x), toCell(goal.z));
   const cost = new Float32Array(N * N).fill(Infinity), prev = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N);
@@ -135,7 +137,7 @@ export function findPath(g, from, to, fear = null) {
   let cur = from, k = 0;
   while (k < cells.length) {
     let far = k;
-    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m]) && !(shy && risky(fear, cur, cells[m]))) { far = m; break; }
+    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m]) && !(shy && risky(fear, cur, cells[m])) && !(lit && along(cur, cells[m]) > cells.slice(k, m + 1).reduce((a, q) => a + lit(q.x, q.z), 0) + 0.4)) { far = m; break; }
     out.push(cells[far]); cur = cells[far]; k = far + 1;
   }
   return out;

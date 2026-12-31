@@ -278,8 +278,16 @@ jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
 2. Brnění v boji; další druhy úloh do miniher podle ohlasu hráče
 3. Doladit obtížnost otázek a 10 na 10 podle zkušeností se skutečným Gemini
 
+## Verze 4.1
+**Rozehraná hra** (`resume.js`): Šarvátka, Střet, Velká bitva, příběhová bitva i kolo minihry přežijí odchod do menu, zavření hry i výpadek a hra do nich hráče sama vrátí. Ukládá se celý stav (do 50 kB, `localStorage` `busido.rozehrano` a `.stav`), v boji každé 2 s, jinak při změně fáze a při schování stránky; do zálohy ani do účtu nejde. Stav z jiné verze hry se nepoužije, tatáž bitva začne znovu. Neukládá se tutoriál, turnaje a souboje. Po načtení běží bitva naprosto stejně dál (hlídá to `test/resume.test.mjs`): kdo přidá do `sim` něco, co nejde uložit (funkce, typované pole), musí to vyjmenovat v `SKIP`.
+Dokud je něco rozehrané, menu místo „změnit“ a HRÁT ukazuje „Pokračovat v bitvě / v minihře“, jiný režim ani minihra nejdou. Velitele jde upravit a v bitvě je to hned vidět. Tlačítko ↻ zmizí po prvním rozkazu, aby se bitva nedala zahodit. Úloha na zapamatování se po návratu vymění za novou.
+**Party:** jen „Proti hráči“ a „Turnaj hráčů“, minihry ne. Kdo má nedohranou hru, nic s party nehraje (`w: 2` v pozdravu a tepu). Návrh bitvy dostanou všichni volní a hraje ten, kdo přijme první. Turnaj hrají a schvalují jen ti s dohranou hrou, musí jich být sudý počet a aspoň čtyři, jinak je tlačítko šedivé.
+**Boj:** kdo jde za někým, schová se tam, kde se schová on (balvan i porost), jen přikrčením. „Vystřelit do porostu“ bez značky „Tady je nepřítel“ trefí skrytého v jednom případě ze tří; jak se nepřítel ukáže, mají to splněné i ti, kdo ještě nevystřelili. Střelci mimo formaci obcházejí dosah nepřátel a raději jdou mimo dohled jejich střelců, za jednoho nepřítele v cestě nejvýš o 5 m delší cestou (nejvýš trojnásobek).
+**Ostatní:** z rozkazů zmizely řádky ✓ (co kdo splnil v minulém kole), jména nahoře mění jen kameru, „Čekat [x] s“ je v jednom rámečku, v turnaji proti botům nejsou paměťové otázky a Paměť se nehodnotí.
+Testy: `resume`, `v41`, `party`.
+
 ## Známé meze
-Připojení přes prostředníky je vyzkoušené proti opravdovému serveru MQTT (Aedes) i s výpadky, ale ještě ne proti těm čtyřem veřejným z internetu: prostředí chatu na ně nesmí. První zkouška na dvou zařízeních je na řadě.
+Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): odpovídají EMQX a HiveMQ, Eclipse a Mosquitto z té sítě ne. Dvě zařízení v různých sítích ještě ne.
 Jeřábí křídla o deseti lidech jsou 15 m napříč a otáčejí se kolem špičky, kde stojí čelo: obrat mezi balvany může trvat i přes půl minuty.
 Keř + obchvat: offline parser rozumí běžným obratům, ne libovolné větě.
 V cizím jazyce rozumí volně psaným rozkazům jen AI. Slovosled vložených slov může občas znít nepřirozeně (překládá se po částech věty).

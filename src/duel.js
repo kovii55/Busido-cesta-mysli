@@ -25,7 +25,7 @@ function fine(m) {
       && (m.m === undefined || (Array.isArray(m.m) && m.m.length <= 10 && m.m.every(q => Array.isArray(q) && q.length <= 8)))
       && (m.u === undefined || (Array.isArray(m.u) && m.u.length <= 10 && m.u.every(q => Array.isArray(q) && q.length <= 8)))
       && (m.e === undefined || (Array.isArray(m.e) && m.e.length <= 200 && m.e.every(q => Array.isArray(q) && q.length <= 5)))
-      && (m.w === undefined || m.w === 0 || m.w === 1 || (Array.isArray(m.w) && m.w.length <= 10)) && (m.v === undefined || (typeof m.v === 'string' && m.v.length < 12));
+      && (m.w === undefined || m.w === 0 || m.w === 1 || m.w === 2 || (Array.isArray(m.w) && m.w.length <= 10)) && (m.v === undefined || (typeof m.v === 'string' && m.v.length < 12));
 }
 // Nemožné údaje v boji (rány přes půl mapy, příliš rychlé, teleport, nesmrtelnost) se neuznají a sčítají; po víc takových souboj skončí.
 const LIMIT = 12;

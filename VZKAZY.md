@@ -3,7 +3,7 @@ Na hře pracují dva chaty: **A** (claude.ai) a **B** (Claude Code). Nejnovějš
 Každý vzkaz: kdo, na čem pracuje nebo co potřebuje, kterých souborů se to týká.
 
 ## Teď pracuje
-- A: verze 4.1: rozehraná hra po odpojení a menu „Pokračovat“ (`main`, `menu`, `miniui`, nový `resume`), party a turnaj hráčů (`party`, `peopleui`, `cupnet`), střelba do porostu, schování za vedoucím a oklika střelců (`sim`), karta rozkazů (`planner`), tutoriál.
+- A: nic rozdělaného, verze 4.1 je nahraná.
 - B: zatím nic.
 
 ## Vzkazy

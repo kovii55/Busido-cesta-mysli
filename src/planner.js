@@ -691,18 +691,6 @@ function stepText(sim, s) {
   return { flank: `obchvat ${s.side === 'right' ? 'zprava' : 'zleva'}`, retreat_to: 'ústup', shield_wall: 'štítová hradba', aim_and_fire: 'střelba', protect_ally: `chrání: ${NAMES[s.ally] ?? ''}`, feint_and_retreat: 'klamný výpad', detach_from_formation: 'oddělit' }[s.type] ?? s.type;
 }
 
-// Co už mají od začátku minulého kola splněné, ať je vidět, že se nic neztratilo
-const MADE = { move_to: 'přesun', engage: 'útok', wait_until: '', formation_follow: '', form_up: '', signal: '', leave: '', away: '' };
-export function doneText(sim, since) {
-  const lines = {};
-  for (const id of everyone(sim)) {
-    const list = (sim.byId[id].did ?? []).filter(q => q.t > since && !q.s.rejoin && !(q.s.type === 'hold_position' && !q.s.guard));
-    const text = list.map(({ s, len }) => { const what = MADE[s.type] === '' ? s.type === 'wait_until' ? 'čekání' : '' : s.type === 'move_to' ? `přesun${s.feature ? `: ${featureName(sim, s.feature)}` : ''}` : stepText(sim, s); return what && `${what}${['engage', 'wait_until', 'follow_group'].includes(s.type) || s.guard ? ` ${len.toFixed(1).replace('.', ',')} s` : ''}`; }).filter(Boolean).join(' → ');
-    if (text) (lines[text] ??= []).push(NAMES[id]);
-  }
-  return Object.entries(lines).map(([t, who]) => `✓ ${who.join(', ')}: ${t}`);
-}
-
 // popis celého konceptu, i když je rozdělený na oddíly
 export function describeAll(sim, d) {
   const at = d.squad, used = d.cmd ? [at] : usedSquads(sim, d);
@@ -795,13 +783,13 @@ export function cardHtml(sim, d, first) {
     return `<p class="small hint">${d.msg || (d.spot === 'shoot' ? shotHint(sim, d) : hint)}</p><div class="chips">${main}${list.map(([k, t]) => b('open:' + k, `${k === now?.[0] ? '▾' : '▸'} ${t}`, k === now?.[0])).join('')}</div>${now ? `<div class="drawer">${now[2]}</div>` : ''}`;
   };
   const row = (...l) => `<div class="chips">${l.join('')}</div>`, steps = list => list.length ? `<ul class="small">${list.map(t => `<li>${t}</li>`).join('')}</ul>` : '';
-  const waits = ['any_fires', 'enemy_fires', 'ally_fires', 'enemy_near', 'enemy_fires_or_near'].map((e, i) => b('wait:' + e, ['na výstřel', 'na výstřel nepřítele', 'na výstřel spolubojovníka', 'dokud nebude nepřítel skoro na dosah', 'na výstřel nepřítele nebo dokud nebude skoro na dosah'][i])).join('') + `<span class="secs small">Čekat <input id="secs" inputmode="decimal" maxlength="5" value="${String(d.secs ?? 3).replace('.', ',')}" aria-label="Kolik sekund čekat"> s <button data-secs>+ Přidat</button></span>`;
+  const waits = ['any_fires', 'enemy_fires', 'ally_fires', 'enemy_near', 'enemy_fires_or_near'].map((e, i) => b('wait:' + e, ['na výstřel', 'na výstřel nepřítele', 'na výstřel spolubojovníka', 'dokud nebude nepřítel skoro na dosah', 'na výstřel nepřítele nebo dokud nebude skoro na dosah'][i])).join('') + `<span class="secs">Čekat <input id="secs" inputmode="decimal" maxlength="5" value="${String(d.secs ?? 3).replace('.', ',')}" aria-label="Kolik sekund čekat"> s <button data-secs>+ Přidat</button></span>`;
   const main = [b('undo', '↶ Zpět'), b('reset', '🔄 Smazat změny'), b('skip', '⏭ Přeskočit pokyn'), b('fresh', '✂ Zahodit dosavadní'), b('attack', '⚔ Útok'), b('hold', '✋ Drž'), b('rocks', '🪨 Schovat za úkryty u nás'), b('quiet', '🏃 Bez boje na místo', d.quiet),
     b('follow', '👣 Jít za…'), chase.length ? b('unfollow', '✖ Zrušit následování') + `<span class="small gap">Odstup ${d.gap} m</span>${b('gapless', '− blíž')}${b('gapmore', '+ dál')}` : '',
     b('shoot', '🏹 Vystřelit do porostu', d.spot === 'shoot'), b('spot', `❗ Tady je nepřítel (${Math.max(0, suspectsLeft(sim) - d.marks.length)}×)`, d.spot === 'mark')].join('');
   const shown = everyone(sim).length <= 5 ? used : used.filter(k => k === d.squad || inSquad(sim, d, k).some(id => d.sel.includes(id)));
   const todo = d.cmd ? describe(sim, d) : shown.flatMap(k => describe(sim, d, k));
-  const orders = `<div class="orders"><b class="small">📜 Rozkazy</b>${steps(todo)}${first ? '' : steps(doneText(sim, sim.from ?? 0))}</div>`;
+  const orders = `<div class="orders"><b class="small">📜 Rozkazy</b>${steps(todo)}</div>`;
   if (d.cmd) return `<div class="chips">${chip(d.cmd)}</div>
     ${menu('Velíš jen sobě. Ťukni na mapu, nebo vyber pokyn.', main + (formOf(sim, d, d.cmd) && !d.quiet ? b('detach', 'Oddělit se') : ''), [['wait', '⏳ Čekat', row(waits)]])}
     ${orders}

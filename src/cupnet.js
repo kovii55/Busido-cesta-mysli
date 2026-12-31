@@ -31,9 +31,11 @@ export function createCupNet({ now, newCode, id, o, men, man, name, cast, post, 
 
   return {
     get state() { return Q; },
-    running: () => !!Q && Q.cup.won === null, plays: () => !!Q && Q.cup.won === null && Q.mine !== null && !Q.quit && C.outOf(Q.cup, Q.mine) === null,
-    create(c) { // všichni přijali
-      const teams = [{ n: name(), id: id() }, ...men().map(q => ({ n: q.name, id: q.id }))].map(t => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]), seen = {};
+    running: () => !!Q && Q.cup.won === null,
+    active(pid) { if (!Q || Q.cup.won !== null || Q.gone[pid]) return false; const t = Q.cup.teams.findIndex(x => x.id === pid); return t >= 0 && C.outOf(Q.cup, t) === null; }, // ještě v turnaji hraje
+    plays: () => !!Q && Q.cup.won === null && Q.mine !== null && !Q.quit && C.outOf(Q.cup, Q.mine) === null,
+    create(c, ids) { // všichni oslovení přijali; ostatní se můžou dívat
+      const teams = [{ n: name(), id: id() }, ...men().filter(q => ids.includes(q.id)).map(q => ({ n: q.name, id: q.id }))].map(t => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]), seen = {};
       for (const t of teams) { seen[t.n] = (seen[t.n] ?? 0) + 1; if (seen[t.n] > 1) t.n = `${t.n.slice(0, 15)} ${seen[t.n]}`; } // dva stejní „Velitelé“ se musí poznat
       take(C.newCup({ id: newCode() + newCode(), kind: 'players', size: c.size, even: c.even, teams, seed: Math.floor(Math.random() * 1e9) })); saw(); share(); tell('turnaj-zacal');
     },

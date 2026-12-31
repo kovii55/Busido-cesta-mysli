@@ -1,5 +1,5 @@
 // Simulace bitvy a exekutor stepQueue. Nezávislé na 3D (testovatelné v Node).
-import { makeGrid, findPath, walkable, nearestFree, clearLine, trapped, wayOut, flood, roomy, toCell, toWorld, BLOCK } from './nav.js';
+import { makeGrid, findPath, risky, walkable, nearestFree, clearLine, trapped, wayOut, flood, roomy, toCell, toWorld, BLOCK } from './nav.js';
 import { rng, HALF, N, spawns } from './terrain.js';
 import { ALLIES, NAMES, setTeam } from './plan.js';
 import { layout, paper, freeze, foremost, numbers, without, SQUADS } from './formations.js';
@@ -193,7 +193,8 @@ const noticedBy = (sim, u) => foesOf(sim, u).some(f => dist(f, u) <= NOTICE && !
 // Kdo vleze do keře nepozorován, zůstane skrytý, dokud nepřítel nepřijde blízko.
 function updateStealth(sim, initial = false) {
   for (const u of sim.units) {
-    const inside = !!bushAt(sim, u);
+    const den = bushAt(sim, u), inside = !!den; if (u.team === 'enemy' && den) u.den = den.id;
+    if (u.team === 'enemy' && !initial) { if (u.wasHid && !u.hidden && u.den) flushed(sim, u.den); u.wasHid = u.hidden; }
     if (inside && !u.inBush) u.spotted = !initial && noticedBy(sim, u);
     if (!inside) u.spotted = false;
     u.inBush = inside;
@@ -382,6 +383,12 @@ function formTogether(sim, u, s) {
 }
 
 // Bod za skupinou nebo bojovníkem, za kterým někdo jde
+// Kde je ten vpředu schovaný (balvan nebo porost); dokud tam sám nedojde, jde se dál za ním
+function denOf(sim, u) {
+  const s = u.queue[u.step]; if (s && !['take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until'].includes(s.type) && !(s.type === 'follow_group' && u.duck)) return null;
+  const rock = u.hide && dist(u, u.hide) < 1.6 && sim.world.features.find(f => f.id === u.hide.id); if (rock) return rock.type === 'boulder' ? rock : null;
+  const bush = u.bush && sim.world.features.find(f => f.id === u.bush); return bush && dist(u, bush) < bush.radius + 0.6 ? bush : null;
+}
 function followed(sim, who) {
   if (who.unit) { // vede-li formaci, jde se za celou
     const u = sim.byId[who.unit], f = u.hp > 0 && formationIn(sim, u.squad);
@@ -403,14 +410,19 @@ export function suspect(sim, id) {
 }
 const inSuspect = (sim, e) => Object.entries(sim.suspects).find(([id, s]) => !s.empty && dist(e, s) < sim.world.features.find(f => f.id === id).radius + 0.3);
 
+// Skrytý nepřítel se v porostu ukázal: kdo tam měl ještě vystřelit, má tenhle úkol splněný
+function flushed(sim, id) { for (const o of alive(sim, 'ally')) for (const q of o.queue.slice(o.step)) if (q.type === 'fire_at' && q.feature === id) q.off = true; }
 // Rána naslepo do porostu: co se pohne, je prozrazené
 function rustle(sim, src, p) {
   const f = sim.world.features.find(q => q.id === p.at), foe = alive(sim, 'enemy').filter(e => dist(e, f) < f.radius + 0.4).sort((a, b) => dist(a, f) - dist(b, f))[0];
+  // bez hlášení „Tady je nepřítel“ střílí jen tak naslepo: skrytého trefí v jednom případě ze tří a vedle se nic neprozradí
+  const luck = rng(sim.world.seed + Math.floor(sim.t * 20)), told = !!sim.suspects[p.at] || !foe?.hidden;
+  if (foe && !told && luck() >= 1 / 3) { sim.log.push({ t: sim.t, text: `${src.name} vystřelil do místa „${f.name}“ – nic se nepohnulo` }); return; }
   if (!foe) { sim.log.push({ t: sim.t, text: `${src.name} vystřelil do místa „${f.name}“ – nic se nepohnulo` }); if (sim.suspects[p.at]) sim.suspects[p.at].empty = true; return; }
   const was = foe.lurk; foe.lurk = false; foe.spotted = true; foe.reveal = 4; foe.crouch = false; foe.go = sim.t; sim.seen[foe.id] = { x: foe.x, z: foe.z, t: sim.t, armed: true };
   if (was) foe.stun = sim.t + 1.5;
   sim.log.push({ t: sim.t, text: `${src.name} vystřelil do místa „${f.name}“ a někdo tam byl!` });
-  if (rng(sim.world.seed + Math.floor(sim.t * 20))() < 0.7) hurt(sim, src, foe, WEAPONS[src.weapon].dmg);
+  if (!told || luck() < 0.7) hurt(sim, src, foe, WEAPONS[src.weapon].dmg);
 }
 
 // Bojovník opustí formaci. Ta trvá dál; odejde-li vedoucí, převezme jeho úkoly další v pořadí.
@@ -734,12 +746,26 @@ const solo = (sim, u) => u.team === 'ally' && !!WEAPONS[u.weapon].ranged && u.qu
 const blades = (sim, u, far) => foesOf(sim, u).filter(f => !WEAPONS[f.weapon].ranged && !f.hidden && !f.lurk && dist(f, u) < far);
 // Je mu někdo skoro u těla? Pak se nezdržuje mířením a jde dál.
 const pressed = (sim, u) => !(WEAPONS[u.weapon].range < 4 && u.queue[u.step]?.type === 'engage') && blades(sim, u, 6).some(f => !(f.stun > sim.t) && dist(f, u) < WEAPONS[f.weapon].range + (f.cooldown < 0.6 ? 1.4 : 0.5));
+// Oklika má mez: kvůli jednomu nepříteli v cestě si ji prodlouží nejvýš o DETOUR metrů (kvůli víc najednou nejvýš trojnásobek), jinak jde rovnou.
+const DETOUR = 5, lengthOf = (from, path) => { let d = 0, a = from; for (const q of path) { d += dist(a, q); a = q; } return d; };
+// Vidí z tohohle místa jejich střelec na dané políčko? Počítá se jednou a slouží všem, kdo zrovna hledají cestu.
+function litBy(sim, f) {
+  const at = { x: Math.round(f.x * 2) / 2, z: Math.round(f.z * 2) / 2 }, r = WEAPONS[f.weapon].range, key = `${at.x},${at.z},${r}`, box = sim.sight ??= new Map();
+  let seen = box.get(key); if (!seen) { if (box.size > 40) box.clear(); box.set(key, seen = new Map()); }
+  return (x, z) => { const k = x * 100 + z; let v = seen.get(k); if (v === undefined) { const q = { x, z }; seen.set(k, v = dist(at, q) <= r && !blockedBy(sim, at, q) && !terrainBlocked(sim, at, q)); } return v; };
+}
 function walkTo(sim, u, p, exact = false) {
-  const near = solo(sim, u) ? blades(sim, u, 11) : [];
-  if (!near.length || (u.goal && dist(u.goal, p) <= 0.8 && !u.path.length)) return goTo(sim, u, p, exact);
+  const lone = solo(sim, u), near = lone ? blades(sim, u, 11) : [], going = lone && u.queue[u.step]?.type !== 'engage';
+  const guns = going ? foesOf(sim, u).filter(f => { const w = WEAPONS[f.weapon]; return w.range > 5 && !w.arc && !f.hidden && !f.lurk && dist(f, u) < w.range + 5; }) : [];
+  if ((!near.length && !guns.length) || (u.goal && dist(u.goal, p) <= 0.8 && !u.path.length)) return goTo(sim, u, p, exact);
   if (u.goal && dist(u.goal, p) <= 0.8 && sim.t < (u.wary ?? 0)) return;
-  u.wary = sim.t + 0.35; u.goal = { x: p.x, z: p.z };
-  u.path = findPath(sim.grid, u, p, near.map(f => ({ x: f.x + (f.vel?.x ?? 0) * 0.5, z: f.z + (f.vel?.z ?? 0) * 0.5, r: WEAPONS[f.weapon].range + 1.9 })));
+  u.wary = sim.t + (near.length ? 0.35 : 1.2); u.goal = { x: p.x, z: p.z };
+  const round = k => near.map(f => ({ x: f.x + (f.vel?.x ?? 0) * 0.5, z: f.z + (f.vel?.z ?? 0) * 0.5, r: (WEAPONS[f.weapon].range + 1.9) * k }));
+  const plain = findPath(sim.grid, u, p), legs = [u, ...plain], wall = round(1).filter(f => legs.some((q, i) => i && risky([f], legs[i - 1], q))).length, most = lengthOf(u, plain) + DETOUR * Math.max(1, Math.min(3, wall));
+  // na ráně jejich střelcům: raději za balvany a kopci
+  const lit = guns.map(f => litBy(sim, f)), shade = guns.length ? (x, z) => lit.reduce((n, see) => n + (see(x, z) ? 0.7 : 0), 0) : null;
+  const ways = [...(shade ? [() => findPath(sim.grid, u, p, round(1), shade)] : []), ...(near.length ? [1, 0.65].map(k => () => findPath(sim.grid, u, p, round(k))) : [])];
+  u.path = plain; for (const way of ways) { const l = way(); if (l.length && lengthOf(u, l) <= most) { u.path = l; break; } }
   if (exact && walkable(sim.grid, p.x, p.z) && u.path.length) u.path[u.path.length - 1] = { x: p.x, z: p.z };
 }
 
@@ -795,7 +821,7 @@ function move(sim, u, dt, mult = 1) {
   v *= dt;
   if (d <= Math.max(v, 0.15) && walkable(sim.grid, p.x, p.z)) { u.x = p.x; u.z = p.z; u.path.shift(); return !u.path.length; }
   // na cílovém místě už stojí spolubojovník – stačí být vedle
-  if (u.path.length === 1 && d < 1.2 && !(u.hide && dist(p, u.hide) < 0.05)) {
+  if (u.path.length === 1 && d < 1.2 && !(u.hide && dist(p, u.hide) < 0.05) && !(u.duck && u.nestAt)) {
     const there = alive(sim, u.team).find(o => o !== u && !o.path.length && dist(o, p) < elbow(sim, o, u) * 0.94);
     if (there && !makeWay(sim, there, u, p)) { u.path = []; return true; }
   }
@@ -1194,7 +1220,7 @@ function cutShort(sim, u, s) {
   if (!s.begun) { s.begun = true; u.heard = sim.t; } // výstřely z doby před útokem se nepočítají
   if (s.guard && ['enemy_near', 'enemy_fires_or_near'].includes(w.until.event) && !settled(sim, u, s)) return false; // „bránit, než přijdou blízko“ se počítá, až když na místě opravdu stojí
   if (!eventMet(sim, u, w)) return false;
-  finished(u, s); u.crouch = false; u.step++; nextStep(u, true); u.heard = sim.t; u.flee = null;
+  u.crouch = false; u.step++; nextStep(u); u.heard = sim.t; u.flee = null;
   return true;
 }
 // Bránící (u formace všichni) už stojí na svých místech; dlouho se na to nečeká
@@ -1212,8 +1238,7 @@ export function countdown(sim, u) {
   return s === w && lead === u ? '' : `ještě ${Math.max(0, (w.until.value ?? 3) - lead.stepT).toFixed(1).replace('.', ',')} s`;
 }
 
-function finished(u, s) { if (s && !s.reaction) { (u.did ??= []).push({ s, len: u.stepT, t: u.now ?? 0 }); if (u.did.length > 30) u.did.shift(); } }
-function nextStep(u, quiet = false) { if (!quiet) finished(u, u.queue[u.step]); u.step++; u.again = 0; u.stepT = 0; u.path = []; u.goal = null; u.waiting = false; u.lockId = null; u.spot = null; u.route = null; u.foe = null; }
+function nextStep(u) { u.step++; u.again = 0; u.stepT = 0; u.path = []; u.goal = null; u.waiting = false; u.lockId = null; u.spot = null; u.route = null; u.foe = null; }
 
 // Kde jsou nepřátelští střelci, o kterých tým ví
 const threats = sim => Object.entries(sim.known).filter(([id]) => sim.byId[id].hp > 0).map(([, p]) => p);
@@ -1292,6 +1317,25 @@ function bushSpot(sim, u, f) {
   if (sim.size <= 3) return { x: f.x, z: f.z };
   const i = ALLIES.indexOf(u.id), d = f.radius * 0.7 * Math.sqrt((i % 5) / 5);
   return { x: f.x + Math.cos(i * 2.4) * d, z: f.z + Math.sin(i * 2.4) * d };
+}
+
+// Volné místo v porostu vedle těch, kdo už tam jsou nebo tam míří
+function nestSpot(sim, u, f) {
+  const others = alive(sim, u.team).filter(o => o !== u).map(o => o.duck && o.bush === f.id && o.nestAt ? o.nestAt : o), free = q => walkable(sim.grid, q.x, q.z) && others.every(o => dist(o, q) > 0.92);
+  if (u.nestAt?.id === f.id && free(u.nestAt)) return u.nestAt;
+  for (const r of [Math.max(1, f.radius * 0.72), f.radius, f.radius + 0.9]) {
+    const list = Array.from({ length: r > 1.6 ? 9 : 6 }, (_, i) => ({ id: f.id, x: f.x + Math.sin(i * 6.283 / (r > 1.6 ? 9 : 6)) * r, z: f.z + Math.cos(i * 6.283 / (r > 1.6 ? 9 : 6)) * r })).filter(free);
+    if (list.length) return u.nestAt = list.sort((a, b) => dist(a, u) - dist(b, u))[0];
+  }
+  return u.nestAt = { id: f.id, ...nearestFree(sim.grid, f.x, f.z) };
+}
+
+// Zaleze do porostu a jen se tam přikrčí
+function nestle(sim, u, f, dt) {
+  const q = nestSpot(sim, u, f); u.hide = null; u.duck = true; u.bush = f.id;
+  const within = dist(u, f) < f.radius; u.nestT = within ? u.nestT ?? sim.t : null; // komu ostatní stojí v cestě, ten se po chvíli přikrčí tam, kde v porostu je
+  u.waiting = dist(u, q) < ((u.waiting || u.slip > sim.t) && within ? 0.7 : 0.3) || (within && sim.t - u.nestT > 2.5); u.crouch = u.waiting;
+  if (u.waiting) { u.path = []; u.goal = null; } else { if (!u.path.length) u.goal = null; goTo(sim, u, q, true); move(sim, u, dt); }
 }
 
 function buildRoute(sim, u, s) {
@@ -1613,10 +1657,10 @@ function runStep(sim, u, dt) {
     case 'fire_at': { // výstřel do porostu
       s.feature ??= sim.world.features.filter(q => q.type === 'bush').sort((a, b) => dist(a, u) - dist(b, u))[0]?.id; // „do nejbližšího keře“
       const f = sim.world.features.find(q => q.id === s.feature), w = WEAPONS[u.weapon];
-      if (!f || !w.ranged || u.fired === s.feature) { u.fired = null; done(); return; }
+      if (!f || !w.ranged || u.fired === s.feature || s.off) { u.fired = null; done(); return; }
       const spot = { id: null, name: f.name, x: f.x, z: f.z }, d = dist(u, f);
       u.status = label ?? `Střílí do: ${f.name}`; u.crouch = false; u.waiting = false;
-      if (d > w.range * SHOT || (d > 5 && (blockedBy(sim, u, spot, w.arc) || (!w.arc && terrainBlocked(sim, u, spot))))) { if (!u.path.length) u.goal = null; goTo(sim, u, spot); move(sim, u, dt); return; }
+      if (d > w.range * SHOT || (d > 5 && (blockedBy(sim, u, spot, w.arc) || (!w.arc && terrainBlocked(sim, u, spot))))) { if (!u.path.length) u.goal = null; walkTo(sim, u, spot); move(sim, u, dt); return; }
       u.path = []; u.goal = null; u.face = Math.atan2(f.x - u.x, f.z - u.z); u.aimT = sim.t;
       if (u.cooldown <= 0) { u.aim += dt; if (u.aim >= 0.7) fire(sim, u, spot, f.id); }
       return;
@@ -1656,6 +1700,13 @@ function runStep(sim, u, dt) {
       const p = back === u ? u : nearestFree(sim.grid, back.x + Math.cos(h) * side, back.z - Math.sin(h) * side), d = dist(u, p);
       u.waiting = d < 0.8;
       // oddíl vpředu stojí a po něm někdo střílí: schová se za nejbližší balvan, dokud zase nevyrazí
+      const nest = denOf(sim, g.lead); // ti vpředu se schovali: schová se tam taky
+      if (nest?.type === 'boulder') { u.bush = null; u.duck = true; updateCover(sim, u, nest); u.status = `V krytu, jde za: ${g.lead.name}`; u.waiting = !!u.hide && dist(u, u.hide) < 0.5; keepCover(sim, u, dt); strikeInReach(sim, u); if (u.waiting && u.queue[u.step + 1] && idle(g.lead) && u.stepT > 1) done(); return; }
+      if (nest) {
+        u.status = `V keři, jde za: ${g.lead.name}`; nestle(sim, u, nest, dt);
+        strikeInReach(sim, u); if (u.waiting && u.queue[u.step + 1] && idle(g.lead) && u.stepT > 1) done(); return;
+      }
+      if (u.duck) { u.duck = false; u.hide = null; u.bush = null; u.nestAt = null; u.nestT = null; }
       const halt = !g.lead.path.length && (u.hide || (d < 2 && sim.t - (u.peltT ?? -9) < 3)), stone = halt && (u.hide ? sim.world.features.find(f => f.id === u.hide.id) : sim.world.features.filter(f => f.type === 'boulder' && dist(f, u) < 6).sort((a, b) => dist(a, u) - dist(b, u))[0]);
       if (stone) { updateCover(sim, u, stone); u.status = `V krytu, jde za: ${g.lead.name}`; keepCover(sim, u, dt); strikeInReach(sim, u); return; }
       u.hide = null;
@@ -1715,7 +1766,7 @@ function runStep(sim, u, dt) {
         }
       }
       // vedoucí se kryje nebo leží v keři: formace udělá totéž u stejného místa
-      const still = !leadStep || ['take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until'].includes(leadStep.type);
+      const still = !leadStep || ['take_cover', 'hide_in_bush', 'ambush_in_bush', 'hold_position', 'wait_until'].includes(leadStep.type) || (leadStep.type === 'follow_group' && lead.duck);
       // (dokud tam vedoucí sám nedojde, jdou všichni dál ve formaci za ním)
       const rock = still && lead.hide && dist(lead, lead.hide) < 1.6 && sim.world.features.find(f => f.id === lead.hide.id); // celá formace za tentýž balvan
       if (rock) {
@@ -1726,6 +1777,8 @@ function runStep(sim, u, dt) {
       }
       u.hide = null;
       const thicket = still && lead.bush && sim.world.features.find(f => f.id === lead.bush), bush = thicket && dist(lead, thicket) < thicket.radius + 0.6 ? thicket : null;
+      if (bush && lead.duck) { u.status = `V keři s: ${lead.name}`; nestle(sim, u, bush, dt); if (strike) strikeInReach(sim, u); return; }
+      if (u.duck) { u.duck = false; u.bush = null; u.nestAt = null; u.nestT = null; }
       if (bush) {
         const off = rankOf(sim, u, s.leader) ? 0.7 : -0.7, own = bushSpot(sim, u, bush), q = sim.size > 3 ? nearestFree(sim.grid, own.x, own.z) : nearestFree(sim.grid, bush.x + off, bush.z);
         u.status = `V keři s: ${lead.name}`; u.waiting = dist(u, q) < 0.5; u.crouch = u.waiting;

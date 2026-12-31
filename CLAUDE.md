@@ -35,6 +35,7 @@ Vzdělávací 3D taktická hra o samurajích (paměť a logika). Běží v prohl
 - **Paměť:** `memory` hlášení, fakta, otázky, známky. **Logika:** `logika` podklady a pravidla známky. **Tutoriál:** `tutor`.
 - **Příběh:** `campaign` texty, `story`, `storyui`, `direct` režie, `stage`, `stageset`.
 - **Více hráčů:** `net` spojení podle kódu, `relay` šifrovaný přenos přes veřejné servery MQTT (nikdy ne přímo mezi hráči, jejich IP se nesmí prozradit), `duel` souboj = dvě zrcadlové bitvy, `party`, `peopleui`, `social`; turnaje `cup`, `cupui`, `cupnet`.
+- **Rozehraná hra:** `resume` uloží a načte celou bitvu nebo kolo minihry; co je v `sim`, musí jít uložit (`test/resume.test.mjs`).
 - **Postup a účet:** `profile`, `cloud`, `accountui`, `firebase`. **Minihry:** `mini`, `miniui`, `quiz`.
 - **Obraz:** `render`, `scenery`, `figure`, `pieces`, `fortview`. **Hlavní obrazovky:** `main` bitva, `menu`, `index.html` vzhled.
 - **Jazyky:** `lang`. Uvnitř běží hra česky, překládá se až text na stránce podle `jazyky/en.json`, `sk.json`, `de.json` ({česky: překlad}); ostatní jazyky přeloží AI hráče.

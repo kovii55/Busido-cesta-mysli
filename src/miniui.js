@@ -1,6 +1,7 @@
 // Obrazovky miniher: přehled, úloha, vyhodnocení. Úlohy skládá mini.js.
 import * as mini from './mini.js';
 import { WEAPONS } from './sim.js';
+import * as hold from './resume.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -24,19 +25,29 @@ const group = (size, men) => `<g pointer-events="none">${men.map(m => { const [x
 const mark = (size, c, cls) => `<rect pointer-events="none" x="${c % size * CELL + 2}" y="${Math.floor(c / size) * CELL + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="6" class="${cls}"/>`;
 
 // root = kam kreslit, back() = zpět do menu, badges() = získané odznaky (kvůli novinkám), today() = dnešní den
-export function createMini({ root, back, badges, today }) {
+export function createMini({ root, back, home, badges, today, version }) {
   let run = 0, S = null; // rozehrané kolo: { kind, tasks, i, scores, had }
-  const page = (title, body) => { root.innerHTML = `<div class="page mini-play"><div class="mhead"><button data-quit>✕ Konec</button><h2>${title}</h2></div>${body}</div>`; root.querySelector('[data-quit]').onclick = quit; };
+  const page = (title, body) => { root.innerHTML = `<div class="page mini-play"><div class="mhead"><button data-quit>${S ? '⌂ Menu' : '‹ Zpět'}</button><h2>${title}</h2></div>${body}</div>`; root.querySelector('[data-quit]').onclick = quit; };
   const $ = q => root.querySelector(q), all = q => [...root.querySelectorAll(q)];
-  const quit = () => { run++; S = null; back(); };
+  const quit = () => { const on = !!S; run++; S = null; on ? home() : back(); }; // rozehrané kolo počká v menu
+  const store = () => hold.save({ id: S.id, v: version, kind: 'mini', game: S.kind }, { S });
+  // Zpátky do rozehraného kola. Úlohu na zapamatování, kterou už viděl, nahradí nová stejného druhu.
+  function resume() {
+    const h = hold.head(), was = h?.kind === 'mini' && h.v === version ? hold.load(h)?.S : null;
+    if (h?.kind !== 'mini' || !mini.GAMES[h.game]) return hold.clear(h?.id), false;
+    if (!was?.tasks?.length) return start(h.game), true;
+    run++; S = was; S.i = S.scores.length; if (S.i >= S.tasks.length) return end(), true;
+    const t = S.tasks[S.i]; if (t.look) S.tasks[S.i] = mini.makeRound(S.kind, mini.load()).find(q => q.type === t.type) ?? t;
+    return task(), true;
+  }
   const dots = () => `<div class="dots">${S.tasks.map((_, i) => `<i class="${i < S.scores.length ? S.scores[i] >= 1 ? 'ok' : S.scores[i] > 0 ? 'half' : 'no' : i === S.i ? 'now' : ''}"></i>`).join('')}</div>`;
   const frame = body => page(`${mini.GAMES[S.kind].icon} ${mini.GAMES[S.kind].sub}`, dots() + body);
   function start(kind) {
     run++; const s = mini.load();
-    S = { kind, tasks: mini.makeRound(kind, s), i: 0, scores: [], had: badges() };
+    S = { id: hold.newId(), kind, tasks: mini.makeRound(kind, s), i: 0, scores: [], had: badges() };
     task();
   }
-  function task() { const t = S.tasks[S.i]; ({ mista, zmena, hlaseni, poradi, lhar, kryt, kviz })[t.type](t); root.querySelector('.page').scrollTop = 0; }
+  function task() { const t = S.tasks[S.i]; store(); ({ mista, zmena, hlaseni, poradi, lhar, kryt, kviz })[t.type](t); root.querySelector('.page').scrollTop = 0; }
   // čas na zapamatování s ubíhajícím proužkem; jde ukončit dřív
   function watch(sec, body, then) {
     const mine = ++run; let done = false;
@@ -45,7 +56,7 @@ export function createMini({ root, back, badges, today }) {
     $('[data-ready]').onclick = go; setTimeout(go, sec * 1000);
   }
   function result(t, score, body, text) {
-    S.scores.push(score); if (t.type === 'kviz') { const s = mini.load(); mini.learned(s, t, score === 1); mini.save(s); }
+    S.scores.push(score); if (t.type === 'kviz') { const s = mini.load(); mini.learned(s, t, score === 1); mini.save(s); } store();
     frame(`${body}<p class="verdict ${score >= 1 ? 'up' : score ? '' : 'down'}">${score >= 1 ? 'Správně!' : score ? 'Zčásti správně.' : 'Tentokrát ne.'}</p>${text ? `<p>${esc(text)}</p>` : ''}<button class="seal stick" data-next>${S.i < S.tasks.length - 1 ? 'Další úloha ▸' : 'Vyhodnotit ▸'}</button>`);
     $('[data-next]').onclick = () => { S.i++; S.i < S.tasks.length ? task() : end(); };
   }
@@ -116,7 +127,7 @@ export function createMini({ root, back, badges, today }) {
 
   function end() {
     const K = S, pct = Math.round(K.scores.reduce((a, b) => a + b, 0) / K.scores.length * 100), s = mini.load(), r = mini.finishRound(s, K.kind, pct, today()); mini.save(s);
-    const news = badges().filter(b => !K.had.includes(b)), again = K.kind; S = null; run++;
+    const news = badges().filter(b => !K.had.includes(b)), again = K.kind; hold.clear(K.id); S = null; run++;
     page(`${mini.GAMES[K.kind].icon} ${mini.GAMES[K.kind].sub}`, `<p class="starsbig">${starText(r.stars)}</p><p class="big mid">${pct} %</p>${news.map(n => `<p class="news mid">🎉 Odznak ${esc(n)}</p>`).join('')}
       <div class="stat"><p>🪙 <b>+${r.mon} mon</b> <span class="small">(máš ${s.mon})</span></p>${r.extra ? `<p class="small">Z toho ${r.extra} za dnešní první kolo na ${K.kind === 'mix' ? '★★' : '★★★'}.</p>` : ''}
       ${K.kind !== 'mix' ? `<p>${r.now > r.was ? `⬆ Postupuješ na úroveň <b>${r.now}</b>.` : r.now < r.was ? `⬇ Klesáš na úroveň <b>${r.now}</b>, ať to zase jde.` : `Úroveň <b>${r.now}</b>${r.now < mini.MAX_LEVEL ? ', na další je potřeba aspoň 80 %' : ', výš už to nejde'}.`}</p>` : ''}</div>
@@ -131,5 +142,5 @@ export function createMini({ root, back, badges, today }) {
       ${Object.entries(mini.GAMES).map(([k, g]) => `<button class="big-mode" data-mini="${k}"><span class="ico">${g.icon}</span><span><b>${g.name} · ${g.sub}</b><small>${g.info}</small><small>Úroveň ${mini.levelOf(s, k)}${s.best[k] ? ` · nejlíp ${s.best[k]} %` : ''}${now && s.done[k] ? ` · dnes ${s.done[k]}×` : ''}</small></span><em>▸</em></button>`).join('')}
       <p class="small">Mince: ★ 4, ★★ 8, ★★★ 12, na vyšší úrovni víc a ve zkoušce o polovinu víc. Plně platí první ${mini.FULL} kola každé minihry denně. První kolo dne na ★★★ (ve zkoušce stačí ★★) přidá ještě ${mini.DAILY}. Do bitev minihry nezasahují a hodnost se získává jen tam.</p>`;
   }
-  return { start, overview, get playing() { return !!S; }, stop() { run++; S = null; } };
+  return { start, resume, overview, get playing() { return !!S; }, stop() { run++; S = null; } };
 }

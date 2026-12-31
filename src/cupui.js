@@ -71,7 +71,7 @@ export function createCup({ store, open, show, home, fight, party }) {
     return `<h3>Velikost bitev</h3>${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10'], [0, '🎲 Náhodně']], set.size)}
       <h3>Mapy</h3>${chips('even', [[1, '⚖️ Souměrné'], ['', '🏞 Různorodé']], set.even ? 1 : '')}
       <h3>Kolik kol musíš vyhrát</h3>${chips('wins', C.ROUNDS.map(k => [k, `${k} (${teamsText(2 ** k)})`]), set.wins)}
-      <p class="small">Kdo prohraje, vypadne. Bitvy jsou domluvené, takže na průzkum bojiště je jen chvilka a hlášení bude málo. Po každé bitvě se vyhodnotí Logika a Paměť, ale body cti se v turnaji nezískávají ani neztrácejí.</p>
+      <p class="small">Kdo prohraje, vypadne. Bitvy jsou domluvené, takže na průzkum bojiště je jen chvilka a hlášení bude málo. Paměťové otázky v turnaji nejsou, po bitvě se hodnotí jen Logika a body cti se v turnaji nezískávají ani neztrácejí.</p>
       <button class="seal" data-cup="start">Potvrdit a začít turnaj</button>`;
   }
   const status = () => {
