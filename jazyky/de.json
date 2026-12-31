@@ -2329,8 +2329,11 @@
 "Rozhlédni se. Táhni prstem nebo myší po bojišti, přibližuj tlačítky + a −. Nahoře ťukni na jméno a kamera půjde za tím bojovníkem. Rozkazy se tam nedávají, je to jen pohled.":"Sieh dich um. Zieh mit Finger oder Maus über das Schlachtfeld, zoome mit + und −. Tippe oben auf einen Namen und die Kamera folgt diesem Krieger. Befehle gibst du dort nicht, das ändert nur die Sicht.",
 "Nejdřív označ, komu rozkaz dáváš: ťuknutím na mapě, nebo na jména tady dole. Teď ťukni na „Všichni“.":"Markiere zuerst, wem du befiehlst: tippe auf die Karte oder auf die Namen hier unten. Tippe jetzt auf „Alle“.",
 "Bitvu nemusíš dohrát najednou. Když hru zavřeš nebo ti vypadne, vrátí tě přesně na stejné místo. Dokud nedohraješ, nic jiného ale začít nejde.":"Du musst eine Schlacht nicht am Stück spielen. Wenn du das Spiel schließt oder es abbricht, bringt es dich genau an dieselbe Stelle zurück. Bis du fertig bist, kannst du aber nichts anderes beginnen.",
-"Celá party proti sobě. Jen v party, pro tři hráče nebo sudý počet od čtyř výš, kteří mají dohranou svou hru.":"Die ganze Party gegeneinander. Nur in einer Party, für drei Spieler oder eine gerade Zahl ab vier, die ihr eigenes Spiel beendet haben.",
-"Turnaj hráčů můžou hrát tři hráči, nebo sudý počet od čtyř výš. Počítají se jen ti, kdo mají dohranou svou hru. Teď jich je: {0}.":"Ein Spielerturnier geht mit drei Spielern oder einer geraden Zahl ab vier. Es zählen nur die, die ihr eigenes Spiel beendet haben. Jetzt: {0}.",
-"Jen v party, tři hráči nebo sudý počet od čtyř":"Nur in einer Party, drei Spieler oder gerade Zahl ab vier",
-"Nejdřív hraje každý s každým, nejhorší vypadne a zbylí dva hrají finále.":"Zuerst spielt jeder gegen jeden, der Schlechteste scheidet aus und die übrigen zwei spielen das Finale."
+"Nejdřív hraje každý s každým, nejhorší vypadne a zbylí dva hrají finále.":"Zuerst spielt jeder gegen jeden, der Schlechteste scheidet aus und die übrigen zwei spielen das Finale.",
+"Celá party proti sobě. Jen v party, pro 3 až 6 hráčů, nebo 8, kteří mají dohranou svou hru.":"Die ganze Party gegeneinander. Nur in einer Party, für 3 bis 6 Spieler oder 8, die ihr eigenes Spiel beendet haben.",
+"Turnaj hráčů může hrát 3 až 6 hráčů, nebo 8. Počítají se jen ti, kdo mají dohranou svou hru. Teď jich je: {0}.":"Ein Spielerturnier geht mit 3 bis 6 Spielern oder 8. Es zählen nur die, die ihr eigenes Spiel beendet haben. Jetzt: {0}.",
+"Jen v party, pro 3 až 6 hráčů, nebo 8":"Nur in einer Party, für 3 bis 6 Spieler oder 8",
+"Nejdřív hraje každý s každým, nejhorší vypadne a zbylí čtyři hrají semifinále.":"Zuerst spielt jeder gegen jeden, der Schlechteste scheidet aus und die übrigen vier spielen das Halbfinale.",
+"⚠️ Turnaj s tímto počtem hráčů může být neobvykle dlouhý.":"⚠️ Ein Turnier mit dieser Spielerzahl kann ungewöhnlich lang dauern.",
+"⚠️ Turnaj s tímto počtem hráčů může být neobvykle hodně dlouhý.":"⚠️ Ein Turnier mit dieser Spielerzahl kann außergewöhnlich lang dauern."
 }

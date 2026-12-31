@@ -2329,8 +2329,11 @@
 "Rozhlédni se. Táhni prstem nebo myší po bojišti, přibližuj tlačítky + a −. Nahoře ťukni na jméno a kamera půjde za tím bojovníkem. Rozkazy se tam nedávají, je to jen pohled.":"Look around. Drag your finger or mouse across the battlefield, zoom with the + and − buttons. Tap a name at the top and the camera will follow that warrior. That is not for orders, it only changes the view.",
 "Nejdřív označ, komu rozkaz dáváš: ťuknutím na mapě, nebo na jména tady dole. Teď ťukni na „Všichni“.":"First mark who gets the order: tap the map or the names down here. Now tap “Everyone”.",
 "Bitvu nemusíš dohrát najednou. Když hru zavřeš nebo ti vypadne, vrátí tě přesně na stejné místo. Dokud nedohraješ, nic jiného ale začít nejde.":"You need not finish a battle in one go. If you close the game or it drops out, it brings you back to exactly the same spot. But until you finish, you cannot start anything else.",
-"Celá party proti sobě. Jen v party, pro tři hráče nebo sudý počet od čtyř výš, kteří mají dohranou svou hru.":"The whole party against each other. Only in a party, for three players or an even number from four up who have finished their own game.",
-"Turnaj hráčů můžou hrát tři hráči, nebo sudý počet od čtyř výš. Počítají se jen ti, kdo mají dohranou svou hru. Teď jich je: {0}.":"A player tournament is for three players or an even number from four up. Only those who have finished their own game count. Now: {0}.",
-"Jen v party, tři hráči nebo sudý počet od čtyř":"Only in a party, three players or an even number from four",
-"Nejdřív hraje každý s každým, nejhorší vypadne a zbylí dva hrají finále.":"First everyone plays everyone, the worst is out and the remaining two play the final."
+"Nejdřív hraje každý s každým, nejhorší vypadne a zbylí dva hrají finále.":"First everyone plays everyone, the worst is out and the remaining two play the final.",
+"Celá party proti sobě. Jen v party, pro 3 až 6 hráčů, nebo 8, kteří mají dohranou svou hru.":"The whole party against each other. Only in a party, for 3 to 6 players, or 8, who have finished their own game.",
+"Turnaj hráčů může hrát 3 až 6 hráčů, nebo 8. Počítají se jen ti, kdo mají dohranou svou hru. Teď jich je: {0}.":"A player tournament is for 3 to 6 players, or 8. Only those who have finished their own game count. Now: {0}.",
+"Jen v party, pro 3 až 6 hráčů, nebo 8":"Only in a party, for 3 to 6 players, or 8",
+"Nejdřív hraje každý s každým, nejhorší vypadne a zbylí čtyři hrají semifinále.":"First everyone plays everyone, the worst is out and the remaining four play the semi-finals.",
+"⚠️ Turnaj s tímto počtem hráčů může být neobvykle dlouhý.":"⚠️ A tournament with this number of players can be unusually long.",
+"⚠️ Turnaj s tímto počtem hráčů může být neobvykle hodně dlouhý.":"⚠️ A tournament with this number of players can be exceptionally long."
 }

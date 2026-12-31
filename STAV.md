@@ -291,6 +291,9 @@ Testy: `resume`, `v41`, `party`.
 **Servery:** místo Eclipse a Mosquitto jsou shiftr.io a TBMQ (`relay.js`). Chtějí veřejné jméno, které mají na webu; je v `LOGIN` a není to tajemství. Z notebooku autora odpověděly oba kolem 60 ms, bez ztráty i při 25 zprávách za vteřinu.
 Testy: `cup`, `party`, `relay`.
 
+## Verze 4.3
+**Turnaj hráčů** jde i v pěti: každý s každým (10 zápasů), nejhorší vypadne, zbylí čtyři hrají semifinále a finále. Se sedmi ne. Při třech hráčích je u nastavení i u přijetí varování „neobvykle dlouhý“, při pěti „neobvykle hodně dlouhý“ (`longCup` v `peopleui.js`), jinde žádné.
+
 ## Známé meze
 Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): přes EMQX a HiveMQ. Dvě zařízení v různých sítích ještě ne.
 Jeřábí křídla o deseti lidech jsou 15 m napříč a otáčejí se kolem špičky, kde stojí čelo: obrat mezi balvany může trvat i přes půl minuty.

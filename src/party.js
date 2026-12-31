@@ -66,7 +66,7 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
   function attach(link, known = null) { // nový kanál; komu patří, řekne jeho pozdrav
     const mine = P, guard = createGuard(); let who = known;
     link.on = m => {
-      if (P !== mine) return; const g = guard(m), q = who && man(who);
+      if (P !== mine) return; const g = guard(m, now()), q = who && man(who);
       if (g === 'cut') { link.close(); if (q) { q.links = q.links.filter(l => l !== link); if (!linked(q)) remove(q, 'byl odpojen, jeho hra posílala nesmyslná data.'); } return; }
       if (g !== 'ok') return;
       if (m.k === 'full') { link.close(); return P.men.length ? undefined : end('Party je plná.'); }
@@ -189,7 +189,7 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
 
   // Kdo může hrát: není v bitvě, nemá nedohranou svou hru a není ve hře v turnaji
   const free = () => P?.men.filter(m => !m.busy && !cup.active(m.id)) ?? [], able = () => !!P && !busy() && !held() && !cup.plays();
-  const enough = n => n === 3 || (n >= 4 && n % 2 === 0); // turnaj: tři hráči, nebo sudý počet od čtyř; tři hrají každý s každým a pak finále
+  const enough = n => n === 3 || n === 5 || (n >= 4 && n % 2 === 0); // turnaj: sudý počet od čtyř, výjimkou jsou tři a pět; lichý počet začíná kolem každý s každým
   const api = {
     get state() { return P; }, get able() { return able(); }, get ready() { return free().length + (able() ? 1 : 0); }, get note() { return note; }, clearNote() { note = ''; }, cup, man, MAX,
     get size() { return P ? P.men.length + 1 : 0; },
