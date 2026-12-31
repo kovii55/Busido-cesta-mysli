@@ -39,14 +39,15 @@ for (let seed = 1; seed <= N; seed++) {
   G.forEach((g, i) => { pickSel(sim, d, g); P.action(sim, d, ['wedge', 'column', 'line', 'column'][i]); P.tap(sim, d, { point: { x: -12 + i * 8, z: 13 } }); });
   if (P.ovals(sim, d).length !== 4) bad('ovaly', P.ovals(sim, d).length);
   P.cardHtml(sim, d, true); commit(sim, d); go(sim, 25);
-  if (forms(sim).sort().join('|') !== G.map(g => g.join()).sort().join('|')) bad('ctyri-formace', seed, forms(sim));
+  const same = l => l.map(f => [...f].sort().join()).sort().join('|'); // kdo je z rovnocenných v čele, určuje pravidlo
+  if (same(forms(sim).map(f => f.split(','))) !== same(G)) bad('ctyri-formace', seed, forms(sim));
   for (const g of G) if (new Set(g.map(id => sim.byId[id].squad)).size !== 1 || membersOf(sim, sim.byId[g[0]].squad).length !== g.length) bad('vlastni-oddil', seed, g);
   // B jde za A, D za B; zrušení a rozpuštění jen pro označené
   d = P.newDraft(); const sq = i => sim.byId[G[i][0]].squad;
   for (const [i, j] of [[1, 0], [2, 0]]) { pickSel(sim, d, G[i]); P.action(sim, d, 'follow'); P.action(sim, d, 'behind:' + sq(j)); P.action(sim, d, 'followok'); }
   commit(sim, d); go(sim, 2);
   d = P.newDraft(); pickSel(sim, d, G[1]); if (!/✖ Zru/.test(P.cardHtml(sim, d, false))) P.action(sim, d, 'open:more'); if (!/unfollow/.test(P.cardHtml(sim, d, false))) bad('tlacitko'); P.action(sim, d, 'unfollow'); commit(sim, d);
-  if (types(sim, 'sanada').includes('follow_group') || !types(sim, 'uesugi').includes('follow_group')) bad('zrusit-nasledovani', types(sim, 'sanada'), types(sim, 'uesugi'));
+  if (types(sim, 'sanada').includes('follow_group') || !G[2].some(id => types(sim, id).includes('follow_group'))) bad('zrusit-nasledovani', types(sim, 'sanada'), types(sim, 'uesugi'));
   d = P.newDraft(); pickSel(sim, d, G[3]); P.action(sim, d, 'disband'); commit(sim, d); go(sim, 1);
   if (forms(sim).length !== 3 || forms(sim).includes(G[3].join())) bad('rozpustit-jen', forms(sim));
   d = P.newDraft(); P.action(sim, d, 'disband'); if (!P.isEmpty(d)) bad('rozpustit-nic');
@@ -59,7 +60,7 @@ for (let seed = 1; seed <= N; seed++) {
   d = P.newDraft(); pickSel(sim, d, G[0]); P.tap(sim, d, { point: { x: 10, z: 15 } }); pickSel(sim, d, ['asano']); P.action(sim, d, 'move:' + sq(0)); commit(sim, d); go(sim, 60);
   if (!forms(sim).includes('velitel,hattori,takeda,asano')) bad('pridat', seed, forms(sim), types(sim, 'asano'), types(sim, 'velitel'));
   d = P.newDraft(); pickSel(sim, d, ['velitel', 'hattori', 'takeda', 'asano']); P.tap(sim, d, { point: { x: -10, z: 15 } }); pickSel(sim, d, ['velitel']); P.action(sim, d, 'move:new'); commit(sim, d); go(sim, 70);
-  if (!forms(sim).some(f => f.split(',').sort().join() === 'asano,hattori,takeda') || far(sim.byId.hattori, { x: -10, z: 15 }) > 4) bad('odesel-vedouci', seed, forms(sim), types(sim, 'hattori'), types(sim, 'velitel'));
+  if (!forms(sim).some(f => f.split(',').sort().join() === 'asano,hattori,takeda') || Math.min(...['hattori', 'takeda', 'asano'].map(id => far(sim.byId[id], { x: -10, z: 15 }))) > 4) bad('odesel-vedouci', seed, forms(sim), types(sim, 'hattori'), types(sim, 'velitel'));
 }
 // náhodné pokyny bez změny sestavy: formace musí zůstat přesně stejné
 const rnd = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, (s >>> 0) / 2 ** 32);

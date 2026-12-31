@@ -102,6 +102,7 @@ export async function understand({ sim, d, text, only = null, first = true, s = 
   plan.suspects = [...new Set([...(plan.suspects ?? []), ...local.suspects])];
   if (only) plan.solo = [only]; else { const inForm = formsOf(plan).flatMap(f => f.order); plan.solo = [...new Set([...local.solo, ...(byAI ? plan.solo ?? [] : [])])].filter(id => !inForm.includes(id)); }
   if (byAI && !only && czech) fixForms(plan, local, norm(text));
+  for (const f of formsOf(plan)) if (f.order && [...(local.lines ?? []), local.formation].some(l => l?.explicit && l.order && l.order !== 'none' && sameSet(l.order, f.order))) f.head = f.order[0]; // koho hráč do čela jmenoval, ten tam i při shodě bude
   if (byAI && czech) { trim(plan, norm(text)); note.push(...local.notes.filter(n => /^Takové místo/.test(n))); }
   return { plan, local, byAI, note, source, raw, ok: !!usable(plan) || local.skip || local.ask.length > 0 };
 }

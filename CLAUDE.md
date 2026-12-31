@@ -32,9 +32,9 @@ Vzdělávací 3D taktická hra o samurajích (paměť a logika). Běží v prohl
 ## Jak je hra postavená (`src/`)
 - **Engine bez vzhledu:** `terrain` mapy, `nav` hledání cest, `plan` jazyk rozkazů a jeho kontrola, `sim` průběh boje, `formations`, `places` jména míst, `forts`.
 - **Rozkazy:** `parser` čeština bez AI, `ai` spojení s AI a zadání, `understand` spojí obojí, `planner` klikání na mapě, `formwin`, `voice` diktování.
-- **Paměť:** `memory` hlášení, fakta, otázky, známky. **Tutoriál:** `tutor`.
+- **Paměť:** `memory` hlášení, fakta, otázky, známky. **Logika:** `logika` podklady a pravidla známky. **Tutoriál:** `tutor`.
 - **Příběh:** `campaign` texty, `story`, `storyui`, `direct` režie, `stage`, `stageset`.
-- **Více hráčů:** `net` spojení (PeerJS/WebRTC), `duel` souboj = dvě zrcadlové bitvy, `party`, `peopleui`, `social`; turnaje `cup`, `cupui`, `cupnet`.
+- **Více hráčů:** `net` spojení podle kódu, `relay` šifrovaný přenos přes veřejné servery MQTT (nikdy ne přímo mezi hráči, jejich IP se nesmí prozradit), `duel` souboj = dvě zrcadlové bitvy, `party`, `peopleui`, `social`; turnaje `cup`, `cupui`, `cupnet`.
 - **Postup a účet:** `profile`, `cloud`, `accountui`, `firebase`. **Minihry:** `mini`, `miniui`, `quiz`.
 - **Obraz:** `render`, `scenery`, `figure`, `pieces`, `fortview`. **Hlavní obrazovky:** `main` bitva, `menu`, `index.html` vzhled.
 - **Jazyky:** `lang`. Uvnitř běží hra česky, překládá se až text na stránce podle `jazyky/en.json`, `sk.json`, `de.json` ({česky: překlad}); ostatní jazyky přeloží AI hráče.

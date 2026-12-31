@@ -55,6 +55,7 @@ export function fullSize(shape, n) {
 // Všechna místa tvaru v pořadí, v jakém se obsazují (kruh v malé sestavě odpředu do stran)
 export function places(shape, cap, n = cap) {
   const all = slotsFor(shape, cap);
+  if (shape === 'crane' && n > 1) { const k = Math.min(n, cap), t = k % 2 ? k - 2 : k - 1; [all[0], all[t]] = [all[t], all[0]]; } // první v pořadí stojí v čele křídla, ne vzadu ve středu
   return shape === 'circle' && n < 4 ? all.map((_, k) => all[(outward(k) + cap) % cap]) : all;
 }
 
@@ -78,12 +79,22 @@ export function paper(f, order = f.order) {
     return base[k] ?? { back: k, side: 0 };
   });
 }
-// Kdo je nejvíc v čele: nejmenší vzdálenost od předního okraje, pak nejblíž středu zleva doprava, pak náhoda. among = z koho se vybírá.
-export function foremost(f, among, rnd = Math.random) {
+// Kdo je „v čele“ podle okna formace: 1. nejblíž přednímu okraji, 2. nejvíc ve středu zleva doprava, 3. jsou-li mezi nimi střelci i někdo nablízko,
+// střelci vypadnou, a ze zbylých rozhodne náhoda. f.head = koho hráč do čela určil sám (platí mezi těmi, kdo stojí stejně vepředu). among = z koho se vybírá.
+export function foremost(f, among, rnd = Math.random, shooter = () => false) {
   const all = [...new Set([...f.order, ...Object.keys(f.slots ?? {}).filter(id => id !== '$')])], at = paper(f, all), sides = at.map(p => p.side), mid = (Math.min(...sides) + Math.max(...sides)) / 2, pos = id => at[all.indexOf(id)];
   const best = (list, v) => { const m = Math.min(...list.map(v)); return list.filter(id => v(id) < m + 0.05); };
-  const l = best(best(among, id => pos(id).back), id => Math.abs(pos(id).side - mid));
+  let l = best(best(among, id => pos(id).back), id => Math.abs(pos(id).side - mid));
+  if (l.includes(f.head)) return f.head;
+  const near = l.filter(id => !shooter(id)); if (near.length) l = near;
   return l[Math.floor(rnd() * l.length)];
+}
+// Nová nebo upravená formace: vede ji ten, kdo je podle okna „v čele“. Místa ani čísla se tím nemění. Náhoda je pro stejnou sestavu vždy stejná, ať okno i bitva ukazují téhož.
+export function crown(f, shooter, seed = 0) {
+  if (!f?.order || f.order.length < 2 || f.chief) return f; // kdo zrovna zastupuje čelo, ten vede dál
+  const ranks = numbers(f); let h = 7 + seed; for (const c of ranks.join() + f.shape) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const lead = foremost(f, f.order, () => (h % 97) / 97, shooter); if (lead === f.order[0]) return f;
+  return { ...f, slots: freeze(f), rank: ranks, order: [lead, ...ranks.filter(id => id !== lead)] };
 }
 
 // Každý si zapamatuje své místo: když někdo padne, tvar se nemění, jen v něm zůstane mezera
@@ -98,9 +109,9 @@ export function freeze(f) {
 // Čísla členů: pořadí, které určil hráč. Kdo zrovna vede, na nich nic nemění; kdo odejde natrvalo nebo padne, po tom se ostatní posunou.
 export const numbers = f => { const r = (f.rank ?? []).filter(id => f.order.includes(id)); return [...r, ...f.order.filter(id => !r.includes(id))]; };
 // Formace bez těch, kdo z ní odešli natrvalo: nikdo další se nehne, jen se přečísluje. Odešlo-li čelo, vede ten, kdo je teď nejvíc vpředu.
-export function without(f, gone, rnd) {
+export function without(f, gone, rnd, shooter) {
   const left = f.order.filter(id => !gone.includes(id)); if (left.length < 2) return null; if (left.length === f.order.length) return f;
-  const slots = freeze(f), here = left.filter(id => id !== f.chief), lead = left.includes(f.order[0]) ? f.order[0] : foremost({ ...f, slots }, here.length ? here : left, rnd);
+  const slots = freeze(f), here = left.filter(id => id !== f.chief), lead = left.includes(f.order[0]) ? f.order[0] : foremost({ ...f, slots }, here.length ? here : left, rnd, shooter);
   return { ...f, slots, order: [lead, ...left.filter(id => id !== lead)], rank: numbers(f).filter(id => left.includes(id)), chief: left.includes(f.chief) ? f.chief : undefined };
 }
 

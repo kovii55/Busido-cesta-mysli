@@ -75,7 +75,7 @@ for (let seed = 1; seed <= N; seed++) for (const shape of ['wedge', 'column', 'l
   if (D(s.byId[g.order[0]], { x: 6, z: 12 }) > 2.5 || g.order.slice(1).some(id => offSlot(s, id) > 1.6)) bad('po ztrátě nejde', seed, shape, s.byId[g.order[0]].status);
 }
 for (let seed = 1; seed <= N; seed++) for (const shape of ['wedge', 'column', 'line', 'crane', 'double', 'scales']) { // čelo jde samo pryč: formace pokračuje za tím, kdo je nejvíc vpředu, čísla zůstanou a po návratu je vše jako dřív
-  const s = setup(seed, 5, ['katana', 'jari', 'naginata', 'odaci', 'jumi']); if (s.world.forts.length) continue; let d = P.newDraft(); P.selectAll(s, d); P.action(s, d, shape); P.tap(s, d, { point: { x: -6, z: 12 } }); commit(s, d);
+  const s = setup(seed, 5, ['katana', 'jumi', 'naginata', 'odaci', 'jumi']); if (s.world.forts.length) continue; let d = P.newDraft(); P.selectAll(s, d); P.action(s, d, shape); P.tap(s, d, { point: { x: -6, z: 12 } }); commit(s, d);
   const run = sec => { for (let t = 0; t < sec; t += 0.05) { park(s); step(s); } }, form = () => formationIn(s, s.byId.velitel.squad); run(25); const order = [...form().order], at = Object.fromEntries(order.map((id, i) => [id, paper(form())[i]]));
   d = P.newDraft(); P.toggle(s, d, 'velitel'); P.tap(s, d, { point: { x: 12, z: 15 } }); commit(s, d); run(1); const f = form(), lead = f.order[0];
   if (lead === 'velitel') { bad('čelo nepředalo vedení', seed, shape); continue; } if (numbers(f).join() !== order.join()) bad('dočasný odchod přečísloval', seed, shape, numbers(f));

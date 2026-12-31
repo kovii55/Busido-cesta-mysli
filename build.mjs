@@ -14,10 +14,11 @@ const map = JSON.stringify({ imports: {}, integrity: {
 // Prohlížeč spustí jen skripty téhle hry (podle otisku) a jinam než na zabezpečené adresy se nespojí (adresu „Jiného API“ si hráč píše sám, proto https obecně).
 const sha = t => `'sha256-${createHash('sha256').update(t).digest('base64')}'`;
 const html = readFileSync('src/index.html', 'utf8').replace('/*APP*/', () => app), code = /<script type="module">([\s\S]*?)<\/script>/.exec(html)[1];
+const relays = [...readFileSync('src/relay.js', 'utf8').matchAll(/'(wss:\/\/[^/']+)/g)].map(m => m[1]).join(' '); // prostředníci pro společnou hru
 const csp = [
   "default-src 'none'", `script-src ${sha(map)} ${sha(code)} https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com`,
   "style-src 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' data: blob:", "font-src 'self' data:", "manifest-src 'self'", "worker-src 'self' blob:",
-  "connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*",
+  `connect-src 'self' https: ${relays} http://localhost:* http://127.0.0.1:*`,
   'frame-src https://*.firebaseapp.com https://accounts.google.com', "base-uri 'none'", "form-action 'none'", "object-src 'none'",
 ].join('; ');
 const head = `<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="referrer" content="strict-origin-when-cross-origin">\n<script type="importmap">${map}</script>\n`;

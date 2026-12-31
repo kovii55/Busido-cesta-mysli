@@ -2,7 +2,7 @@
 import { findPath } from './nav.js';
 import { seenByTeam, markNo, anon, formationIn, awayIn, busyAlone, spacingFrom, GAP_MIN, suspectsLeft, suspectLimit, WEAPONS, WAITS, SHOT, blockedBy, terrainBlocked } from './sim.js';
 import { ALLIES, NAMES } from './plan.js';
-import { SHAPES, SQUADS, oval, numbers, without } from './formations.js';
+import { SHAPES, SQUADS, oval, numbers, without, crown } from './formations.js';
 
 const SHAPE = Object.fromEntries(Object.entries(SHAPES).map(([k, v]) => [k, `${v.name} ${v.icon}`]));
 const everyone = sim => ALLIES.filter(id => sim.byId[id].hp > 0);
@@ -106,13 +106,16 @@ function cutLasting(list) { const end = []; while (list.length && lasting(list.a
 // přidá krok na konec seznamu, ale před závěrečné „stůj“, léčku nebo útok
 function atEnd(sim, d, id, ...steps) { const list = fullList(sim, d, id, null), end = cutLasting(list); list.push(...steps, ...end); }
 
+export const headOf = (sim, f) => crown(f, id => !!WEAPONS[sim.byId[id].weapon].ranged, sim.world.seed);
 // Utvoření nebo změna formace: hned, když nikdo nic nedělá, jinak jako další krok všech členů
-export function setFormation(sim, d, f, to) {
+export function setFormation(sim, d, was, to) {
+  const f = headOf(sim, was), first = was.order[0];
   const order = f.order, k = to ?? home(sim, d, order);
   if (!pending(sim, d, order)) {
     quit(sim, d, order, k);
     for (const id of order) if (squadOf(sim, d, id) !== k) d.assign[id] = k;
     part(d, k).formation = f; d.squad = k;
+    if (order[0] !== first && d.units[first]) d.units[order[0]] = d.units[first]; // co má dělat formace, dělá ten v čele
     for (const id of order.slice(1)) delete d.units[id];
     return false;
   }
@@ -156,7 +159,8 @@ function moveTo(sim, d, ids, k) {
   const g = formationOf(sim, d, k), come = ids.filter(id => squadOf(sim, d, id) !== k);
   if (!come.length) { d.msg = `Už tam ${ids.length > 1 ? 'jsou' : 'je'}.`; return; }
   const names = come.map(id => NAMES[id]).join(', ');
-  if (g) { const later = setFormation(sim, d, { ...g, order: [...g.order, ...come], slots: g.shape === 'custom' ? undefined : g.slots, shape: g.shape === 'custom' ? 'wedge' : g.shape }, k); d.msg = `${names} se ${come.length > 1 ? 'přidají' : 'přidá'} k formaci oddílu ${SQUADS[k]}${later ? ', až dodělají, co mají' : ''}.`; return; }
+  if (g) { const gun = id => !!WEAPONS[sim.byId[id].weapon].ranged, later = setFormation(sim, d, { ...g, head: g.head ?? (gun(g.order[0]) && !come.every(gun) ? undefined : g.order[0]), order: [...g.order, ...come], // kdo se jen přidá, nebere vedení tomu, kdo je vepředu stejně
+      slots: g.shape === 'custom' ? undefined : g.slots, shape: g.shape === 'custom' ? 'wedge' : g.shape }, k); d.msg = `${names} se ${come.length > 1 ? 'přidají' : 'přidá'} k formaci oddílu ${SQUADS[k]}${later ? ', až dodělají, co mají' : ''}.`; return; }
   const full = formed(sim, d).filter(q => whole(formationOf(sim, d, q), come)), left = come.filter(id => !full.includes(squadOf(sim, d, id)));
   for (const q of formed(sim, d)) { const out = left.filter(id => formOf(sim, d, id) && squadOf(sim, d, id) === q); if (out.length) breakUp(sim, d, q, out, k); }
   for (const id of left) if (squadOf(sim, d, id) !== k) { if (listNow(sim, d, id).some(s => s.squad !== undefined)) fullList(sim, d, id).push({ type: 'break_up', key: ++sim.seq, squad: k }); else d.assign[id] = k; }
@@ -254,7 +258,7 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
   for (const k of new Set(end)) if (formationOf(sim, d, k)) breakUp(sim, d, k);
   for (const [k, f] of change) { // jen jiný tvar nebo rozestupy
     const q = k ?? plan.said?.find(x => formationOf(sim, d, x)) ?? (formationOf(sim, d) ? d.squad : formed(sim, d)[0]), now = q === undefined ? null : formationOf(sim, d, q);
-    if (now) setFormation(sim, d, { ...now, shape: f.shape ?? now.shape, spacing: spacingFrom(f.spacing, now.spacing), slots: f.shape && f.shape !== 'custom' ? undefined : now.slots }, q);
+    if (now) setFormation(sim, d, { ...now, order: f.shape && !now.chief ? numbers(now) : now.order, shape: f.shape ?? now.shape, spacing: spacingFrom(f.spacing, now.spacing), slots: f.shape && f.shape !== 'custom' ? undefined : now.slots }, q);
     else if (f.shape && !f.derived) forms.push({ ...f, order: living(sim, d) });
   }
   // co je v seznamu nového proti tomu, co už bojovník má
@@ -284,9 +288,11 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
   }
   // nové formace: hned, nebo až po tom, co mají rozdělané; kroky z textu přijdou za ně
   for (const f of forms) {
-    const order = f.order.filter(id => sim.byId[id].hp > 0), now = formOf(sim, d, order[0]);
-    if (order.length < 2 || (f.derived && now)) { order.forEach(id => inForm.delete(id)); continue; }
-    const g = { shape: f.shape ?? now?.shape ?? 'column', order, spacing: spacingFrom(f.spacing, now?.spacing), slots: f.slots }, steps = id => plan.units[id]?.steps.filter(bare) ?? [];
+    const said = f.order.filter(id => sim.byId[id].hp > 0), now = formOf(sim, d, said[0]);
+    if (said.length < 2 || (f.derived && now)) { said.forEach(id => inForm.delete(id)); continue; }
+    const g = headOf(sim, { shape: f.shape ?? now?.shape ?? 'column', order: said, head: f.head, spacing: spacingFrom(f.spacing, now?.spacing), slots: f.slots }), order = g.order, u = plan.units;
+    if (order[0] !== said[0] && u[said[0]] && !plan.solo?.includes(said[0])) { u[order[0]] = u[said[0]]; delete u[said[0]]; } // kroky formace patří tomu, kdo ji vede
+    const steps = id => plan.units[id]?.steps.filter(bare) ?? [];
     if (!pending(sim, d, order)) {
       const k = home(sim, d, order);
       const first = (plan.units[order[0]]?.steps ?? []).map(s => s.type);

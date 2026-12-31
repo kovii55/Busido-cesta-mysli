@@ -2,7 +2,7 @@
 import { SHAPES, places, fullSize, numbers } from './formations.js';
 import { NAMES, COLORS } from './plan.js';
 import { WEAPONS } from './sim.js';
-import { selFormation, setFormation, snap } from './planner.js';
+import { selFormation, setFormation, snap, headOf } from './planner.js';
 
 const FRONT = ['tate', 'kanabo', 'odaci', 'katana', 'jari', 'naginata', 'nagae', 'wakizasi', 'kusarigama', 'suriken', 'jumi', 'teppo'];
 
@@ -24,7 +24,7 @@ function bodyTop(id, weapon) {
 // V okně jsou vždy jen právě označení bojovníci
 export function openFormation(sim, d, body, done) {
   const mates = d.sel.filter(id => sim.byId[id].hp > 0), f = selFormation(sim, d), whole = !!f && mates.length === f.order.length && mates.every(id => f.order.includes(id));
-  const s = { order: whole ? numbers(f) : [...mates], spacing: f?.spacing ?? 1.7, pick: null, free: null };
+  const s = { order: whole ? numbers(f) : [...mates], spacing: f?.spacing ?? 1.7, pick: null, free: null, head: whole ? f.head : undefined };
   // s.at[i] = kde stojí i-tý v pořadí: { slot } místo tvaru, { back, side } vlastní místo
   const shape = (k, slots) => {
     s.base = k; s.few = slots ? !!slots.$.few : s.order.length < 4; s.cap = slots?.$.cap ?? fullSize(k, s.order.length);
@@ -35,6 +35,9 @@ export function openFormation(sim, d, body, done) {
   shape(known ? known.$.shape : f && f.shape !== 'custom' ? f.shape : 'wedge', known);
   const custom = () => s.at.some(p => p.slot === undefined), kind = () => custom() ? 'custom' : s.base;
   const frees = () => s.slots.map((_, k) => k).filter(k => !s.at.some(p => p.slot === k));
+  // Tahle sestava jako formace; headOf z ní určí, kdo je v čele
+  const made = () => ({ shape: kind(), order: [...s.order], head: s.head, spacing: +s.spacing.toFixed(1), slots: s.at.some((p, i) => p.slot !== i) ? { ...Object.fromEntries(s.order.map((id, i) => [id, { ...s.at[i] }])), $: { shape: s.base, cap: s.cap, few: s.few } } : undefined });
+  const front = () => headOf(sim, made()).order[0];
   const W = 320, H = 330;
   const metres = q => ({ ...q, x: -q.side * s.spacing, y: q.back * s.spacing });
   const spots = () => s.at.map(p => metres(p.slot === undefined ? p : s.slots[p.slot])); // v metrech
@@ -74,13 +77,13 @@ export function openFormation(sim, d, body, done) {
   }
   function picture() {
     const p = spots(), empty = frees(), L = labels(p, empty.map(k => metres(s.slots[k])));
-    let near = null;
+    const lead = front(); let near = null;
     for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { const g = Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y); if (!near || g < near.g) near = { g, a: p[i], b: p[j] }; }
     const X = q => v.ox + q.x * v.u, Y = q => v.oy + q.y * v.u;
     body.querySelector('#fw').innerHTML = `<text x="${W / 2}" y="13" text-anchor="middle" class="ft">▲ směr k nepříteli</text>
       ${near ? `<line x1="${X(near.a)}" y1="${Y(near.a)}" x2="${X(near.b)}" y2="${Y(near.b)}" class="gapl"/>` : ''}
       ${empty.map(k => { const q = metres(s.slots[k]); return `<g data-free="${k}" transform="translate(${X(q)},${Y(q)})"><circle r="${Math.max(13, v.u * 0.5)}" fill="transparent"/><circle r="${Math.max(7, v.u * 0.42)}" class="free${s.free === k ? ' pick' : ''}"/></g>`; }).join('')}
-      ${p.map((q, i) => { const id = s.order[i], l = L[i], turn = q.face === undefined || q.face === null || custom() ? 0 : -q.face * D; return `<g data-f="${id}" transform="translate(${X(q)},${Y(q)})">${l.far ? `<line x1="0" y1="0" x2="${l.dx + (l.dx > l.w ? -l.w : l.dx < -l.w ? l.w : -l.dx)}" y2="${l.dy}" class="tie"/>` : ''}<circle r="${Math.max(15, v.u * 0.55)}" fill="transparent" class="hit${s.pick === id ? ' pick' : ''}"/><g transform="rotate(${turn}) scale(${v.u})">${bodyTop(id, sim.byId[id].weapon)}</g>${v.u < 25 ? `<circle r="7.5" fill="${COLORS[id]}" stroke="#1c130d"/>` : ''}<text y="${v.u < 25 ? 3 : 4}" text-anchor="middle" class="fl"${v.u < 25 ? ' style="font-size:9px"' : ''}>${NAMES[id][0]}${i + 1}</text><text x="${l.dx}" y="${l.dy + 4}" text-anchor="middle" class="fw-arm">${arm(id)}</text></g>`; }).join('')}
+      ${p.map((q, i) => { const id = s.order[i], l = L[i], turn = q.face === undefined || q.face === null || custom() ? 0 : -q.face * D; return `<g data-f="${id}" transform="translate(${X(q)},${Y(q)})">${l.far ? `<line x1="0" y1="0" x2="${l.dx + (l.dx > l.w ? -l.w : l.dx < -l.w ? l.w : -l.dx)}" y2="${l.dy}" class="tie"/>` : ''}<circle r="${Math.max(15, v.u * 0.55)}" fill="transparent" class="hit${s.pick === id ? ' pick' : ''}"/>${id === lead ? `<circle r="${Math.max(12, v.u * 0.62)}" class="head"/>` : ''}<g transform="rotate(${turn}) scale(${v.u})">${bodyTop(id, sim.byId[id].weapon)}</g>${v.u < 25 ? `<circle r="7.5" fill="${COLORS[id]}" stroke="#1c130d"/>` : ''}<text y="${v.u < 25 ? 3 : 4}" text-anchor="middle" class="fl"${v.u < 25 ? ' style="font-size:9px"' : ''}>${NAMES[id][0]}${i + 1}</text><text x="${l.dx}" y="${l.dy + 4}" text-anchor="middle" class="fw-arm">${arm(id)}</text></g>`; }).join('')}
       <path d="M12 ${H - 12}h${v.u}M12 ${H - 16}v8M${12 + v.u} ${H - 16}v8" class="gapl solid"/><text x="${18 + v.u}" y="${H - 8}" class="ft">1 m</text>
       ${near ? `<text x="${W - 8}" y="${H - 8}" text-anchor="end" class="ft">nejblíž k sobě ${near.g.toFixed(1).replace('.', ',')} m</text>` : ''}`;
     return p;
@@ -88,6 +91,7 @@ export function openFormation(sim, d, body, done) {
   function draw() {
     body.innerHTML = `<svg id="fw" viewBox="0 0 ${W} ${H}"></svg>
       <p class="small hint">${s.pick ? `${NAMES[s.pick]} – ${WEAPONS[sim.byId[s.pick].weapon].name}, ${s.order.indexOf(s.pick) + 1}. v pořadí` : s.free !== null ? 'Teď klikni na bojovníka, který má jít na označené volné místo.' : `Táhni na jiného = vymění si místa, vedle = vlastní místo.${frees().length ? ' Volné kolečko: klikni na něj, pak na bojovníka.' : ''}`}</p>
+      <p class="small">Zlatý kroužek je ten v čele: <b>${NAMES[front()]}</b></p>
       ${s.pick ? '<div class="chips"><button data-do="lead">⤒ Do čela</button></div>' : ''}
       <div class="chips shapes">${Object.entries(SHAPES).filter(([k]) => k !== 'custom' || custom()).map(([k, q]) => `<button data-shape="${k}" class="${kind() === k ? 'on' : ''}">${q.icon} ${q.name}</button>`).join('')}</div>
       <p class="small">${SHAPES[kind()].info}</p>
@@ -99,12 +103,12 @@ export function openFormation(sim, d, body, done) {
     body.querySelector('#gap').oninput = e => { s.spacing = +e.target.value; body.querySelector('#gapv').textContent = s.spacing.toFixed(1) + ' m'; picture(); };
     body.querySelectorAll('[data-do]').forEach(b => b.onclick = () => {
       const a = b.dataset.do;
-      if (a === 'lead') { const i = s.order.indexOf(s.pick); if (custom()) s.at.unshift(...s.at.splice(i, 1)); s.order.unshift(...s.order.splice(i, 1)); } // ve vlastním tvaru zůstane na svém místě
-      if (a === 'sort') { const w = id => FRONT.indexOf(sim.byId[id].weapon); s.order.sort((x, y) => w(x) - w(y)); if (custom()) shape(s.base); }
+      if (a === 'lead') { const i = s.order.indexOf(s.pick), j = s.order.indexOf(front()); s.head = s.pick; if (front() !== s.pick) [s.order[i], s.order[j]] = [s.order[j], s.order[i]]; } // vymění si místo s tím, kdo je v čele; stojí-li stejně vepředu, zůstane
+      if (a === 'sort') { const w = id => FRONT.indexOf(sim.byId[id].weapon); const l = [...s.order].sort((x, y) => w(x) - w(y)); if (custom()) shape(s.base); s.head = undefined;
+        const at = s.at.map((p, i) => [i, s.slots[p.slot]]).sort((x, y) => x[1].back - y[1].back || x[0] - y[0]); at.forEach(([i], k) => { s.order[i] = l[k]; }); } // na přední místa patří štíty a silné zbraně, dozadu střelci
       if (a !== 'ok') return draw();
       snap(d);
-      const moved = s.at.some((p, i) => p.slot !== i), slots = moved ? { ...Object.fromEntries(s.order.map((id, i) => [id, { ...s.at[i] }])), $: { shape: s.base, cap: s.cap, few: s.few } } : undefined;
-      const later = setFormation(sim, d, { shape: kind(), order: [...s.order], spacing: +s.spacing.toFixed(1), slots });
+      const later = setFormation(sim, d, made());
       d.sel = [...s.order]; d.used = false;
       d.msg = `Formace ${SHAPES[kind()].name} (${s.order.length})${later ? ' vznikne, až dodělají, co mají teď' : ''}. Teď ťukni, kam má jít.`;
       done();

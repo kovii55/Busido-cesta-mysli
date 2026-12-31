@@ -140,3 +140,26 @@ export function findPath(g, from, to, fear = null) {
   }
   return out;
 }
+
+// Jak daleko (v metrech chůze) je odkudkoli z nejbližšího zdroje: balvany, hradby i voda se obcházejí. sources = [{ x, z, late }], fear jako u findPath.
+export function flood(g, sources, fear = null) {
+  const cost = new Float32Array(N * N).fill(Infinity), rows = [];
+  const put = (c, v) => { if (v < cost[c]) { cost[c] = v; (rows[Math.floor(v * 4)] ??= []).push(c, v); } };
+  for (const p of sources) { const q = nearestFree(g, p.x, p.z); put(idx(toCell(q.x), toCell(q.z)), p.late ?? 0); }
+  const extra = new Float32Array(N * N);
+  if (fear) for (const f of fear) for (let j = toCell(f.z - f.r); j <= toCell(f.z + f.r); j++) for (let i = toCell(f.x - f.r); i <= toCell(f.x + f.r); i++) { const d = Math.hypot(f.x - toWorld(i), f.z - toWorld(j)); if (d < f.r) extra[idx(i, j)] += 6 * (1 - d / f.r) + 1; }
+  for (let b = 0; b < rows.length; b++) { const l = rows[b]; if (!l) continue;
+    for (let k = 0; k < l.length; k += 2) { const c = l[k]; if (l[k + 1] > cost[c]) continue; const ci = c % N, cj = (c / N) | 0;
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const i = ci + di, j = cj + dj; if ((!di && !dj) || i < 0 || j < 0 || i >= N || j >= N) continue; const n = idx(i, j);
+        if (g[n] === BLOCK || (di && dj && (g[idx(i, cj)] === BLOCK || g[idx(ci, j)] === BLOCK))) continue;
+        put(n, cost[c] + (di && dj ? 1.414 : 1) * (g[n] === BUSH ? 1.8 : g[n] === CROSS ? 1.4 : 1) + extra[n]);
+      } } }
+  return cost;
+}
+// Kolik je kolem každé buňky volna (0 až 1): v koutě, u kraje mapy a v úzkých místech málo
+export function roomy(g) {
+  if (g.room) return g.room; const out = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let n = 0, all = 0; for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) { if (a * a + b * b > 26) continue; all++; const x = i + a, z = j + b; if (x >= 1 && z >= 1 && x < N - 1 && z < N - 1 && g[idx(x, z)] !== BLOCK) n++; } out[idx(i, j)] = n / all; }
+  return g.room = out;
+}

@@ -9,6 +9,7 @@ import { understand, tryOrder } from './understand.js';
 import * as planner from './planner.js';
 import { validatePlan, ALLIES, NAMES, COLORS } from './plan.js';
 import { SHAPES, numbers } from './formations.js';
+import { situation, fit, outcome, deeds, weaponGuide, terrain } from './logika.js';
 import { loadSettings, saveSettings, callTacticalAI, cancelAI, testAI, ready, PROVIDERS } from './ai.js';
 import { createView } from './render.js';
 import { openFormation } from './formwin.js';
@@ -27,7 +28,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '3.9', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
+const SEG = 5, VERSION = '4.0', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
 let duel = null; // spojení se soupeřem: { link, size, mine, theirs, peerT, until }
 
 // --- začátek bitvy ---
@@ -282,8 +283,9 @@ async function confirm() {
   const text = [drafts.said.join(' '), drafts.tapped ? `[na mapě: ${planner.describeAll(sim, d).join('; ')}]` : ''].filter(Boolean).join(' ');
   const plan = validatePlan(planner.buildPlan(d), sim.world);
   if (!drafts.said.length) lastPlan = { order: text, source: 'mapa (přesně podle ťuknutí, bez AI)', plan, note: [] };
+  const state = situation(sim), meant = drafts.said.length ? planner.describeAll(sim, d) : undefined;
   applyPlan(sim, plan);
-  logOrder(text);
+  logOrder(text, state, meant);
   $('sent').textContent = drafts.said.length ? `📜 ${drafts.said.join(' / ')}${lastPlan.raw && lastPlan.plan.summary ? ` · 🧠 ${lastPlan.plan.summary}` : ''}` : '📍 Rozkaz z mapy';
   resume();
 }
@@ -298,21 +300,22 @@ function setKind(k) {
   if (stash[k]) ({ drafts, mode } = stash[k]); else freshDrafts();
   setMode(mode);
 }
-function logOrder(text) {
+function logOrder(text, state, meant) { // state = co hráč při rozkazu věděl, meant = jak rozkaz hra pochopila
   sim.orders.push(text);
-  (sim.orderLog ??= []).push({ seg: segment, kind: solo() ? 'jen sám sobě' : 'celému týmu', text, logic: drafts.logic?.at(-1) });
+  (sim.orderLog ??= []).push({ seg: segment, kind: solo() ? 'jen sám sobě' : 'celému týmu', text, logic: drafts.logic?.at(-1), state, meant });
   if (phase === 'pause' && kind === 'team' && !paid) { shouts--; paid = true; }
 }
 function startPause() {
   phase = 'pause'; segment++; paid = false; stash = {}; sim.seg = segment;
   memory.remember(sim);
-  kind = slot % 2 ? 'solo' : 'question';
+  kind = forgo || slot % 2 ? 'solo' : 'question'; // po vzdání úloh si v každé další pauze velí jen Velitel
   if (duel) { kind = 'solo'; duel.until = Date.now() + duel.time * 1000; }
   freshDrafts(); $('card').classList.remove('closed'); view.drawPlan(sim);
   if (kind === 'question' && !forgo) { setQuiz(true); $('sent').textContent = ''; if (!waiting) prepareQuestion(); }
   renderCard();
 }
 function resume() {
+  if (phase === 'pause' && kind !== 'question' && !(sim.orderLog ?? []).some(o => o.seg === segment)) (sim.silent ??= []).push({ seg: segment, kind: solo() ? 'jen sám sobě' : 'celému týmu', state: situation(sim) }); // mohl velet a nevelel
   if (phase === 'pause' && !(kind === 'team' && paid)) slot++; // rozkaz celému týmu kolo jen posune
   freshDrafts(); if (view.cam.mode === 'plan') view.cam.mode = 'follow';
   if (duel) { // boj začne, až budou připravení oba
@@ -348,7 +351,7 @@ const quitButton = () => `<button id="quit" class="shout">🏳 Vzdát paměťov�
 function bindQuit() {
   const b = $('quit');
   if (b) b.onclick = () => {
-    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '🏳 Opravdu? Otázky už nebudou a bitva se do Paměti nezapočítá'; return; }
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '🏳 Opravdu? Otázky už nebudou, v dalších pauzách si velí jen Velitel a bitva se do Paměti nezapočítá'; return; }
     forgo = true; quiz = []; waiting = null; setQuiz(false); setBusy(false); renderCard();
   };
 }
@@ -362,7 +365,7 @@ function bindShout(paused) {
 function renderQuestion(c) {
   $('cardTitle').textContent = title();
   if (forgo) {
-    c.innerHTML = `<p class="small">Paměťové úlohy jsou vzdané, tahle pauza je bez otázky.</p><button class="seal" id="on">Pokračovat</button>${shoutButton()}`;
+    c.innerHTML = `<p class="small">Paměťové úlohy jsou vzdané. V dalších pauzách si velí jen Velitel.</p><button class="seal" id="on">Pokračovat</button>${shoutButton()}`;
     $('on').onclick = resume; bindShout(true); return;
   }
   if (!waiting) { waiting = { loading: true }; prepareQuestion(); }
@@ -397,7 +400,7 @@ async function reply(answer) {
 // Podklad pro hodnocení: co hráč rozkazoval a jak to dopadlo
 function battleBrief(B, end = '') {
   const alive = team => B.units.filter(u => u.team === team && u.hp > 0).length;
-  return { vysledek: B.over === 'win' ? 'vítězství' : B.over ? 'porážka' : 'nedohráno', ...(end ? { konec: end } : {}), trvala: Math.round(B.t) + ' s', nasichPrezilo: `${alive('ally')} z ${B.size}`, nepratelPrezilo: `${alive('enemy')} z ${B.size}`, krajina: B.world.biome, naseZbrane: weaponList(), rozkazy: (B.orderLog ?? []).map(o => ({ komu: o.kind, pauza: o.seg, text: o.text })) };
+  return { vysledek: B.over === 'win' ? 'vítězství' : B.over ? 'porážka' : 'nedohráno', ...(end ? { konec: end } : {}), trvala: Math.round(B.t) + ' s', nasichPrezilo: `${alive('ally')} z ${B.size}`, nepratelPrezilo: `${alive('enemy')} z ${B.size}`, krajina: B.world.biome, naseZbrane: weaponList(), mista: terrain(B), zbrane: weaponGuide(B), bojovnici: deeds(B), rozkazy: fit((B.orderLog ?? []).map(o => ({ komu: o.kind, pauza: o.seg, text: o.text, ...(o.meant ? { pochopeno: o.meant } : {}), ...(o.state ? { situace: o.state } : {}), potom: outcome(B, o.seg), ...(Number.isFinite(o.logic) ? { prubeznaLogika: o.logic } : {}) }))), ...(B.silent?.length ? { pauzyBezRozkazu: fit(B.silent.map(q => ({ pauza: q.seg, mohlVelet: q.kind, situace: q.state, potom: outcome(B, q.seg) })), 4000) } : {}) };
 }
 // Známky od AI. Logiku hodnotí jedině AI: když neodpoví, zůstane bez známky a nikam se nepočítá, aby měli všichni stejná pravidla.
 async function judge(Q, battle, marks = []) {

@@ -60,7 +60,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
       <h3>Mám kód</h3><div class="chips"><input id="code" maxlength="8" placeholder="KÓD" autocomplete="off" autocapitalize="characters"><button data-pp="join">Připojit se</button></div>
       <h3>Přátelé</h3>${signed() ? friendRows(social.friends().filter(f => f.state !== 'pryc').slice(0, 6)) || '<p class="small">Nikdo z přátel teď není ve hře.</p>' : ''}<button class="shout" data-go="friends">👥 Přátelé a žebříček</button>
       <h3>Náhodný soupeř</h3>${chips('qsize', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10']], quick.size)}${chips('qeven', [[1, '⚖️ Souměrná mapa'], ['', '🏞 Různorodá mapa']], quick.even ? 1 : '')}${chips('qrated', RATED, quick.rated ? 1 : '')}<button class="shout" data-pp="random">Najít soupeře</button><p class="small">Bitva začne hned, jak se někdo najde. Mapu určí ten, kdo hledal dřív.</p>
-      <p class="small">Hraje se přímo mezi zařízeními hráčů, takže se navzájem dozvědí svoji IP adresu.</p>`;
+      <p class="small">Hraje se přes prostředníka, takže se dá spojit z každé sítě a adresu tvého zařízení (IP) nikdo z hráčů nezjistí.</p>`;
     if (p.quick) return `${top}<p>${p.state === 'search' ? `Hledám soupeře na ${p.cond.size} na ${p.cond.size}…` : 'Soupeř nalezen, připravuji bojiště…'}</p><p class="small">Najdu jen toho, kdo hledá ve stejnou chvíli stejně velkou bitvu. Nech hru otevřenou.</p><button class="shout" data-pp="leave">Zrušit</button>`;
     const wait = { opening: 'Zakládám party…', joining: 'Připojuji se k party…', hello: 'Spojuji se…', back: 'Spojení vypadlo, zkouším to znovu…', wait: '' }[p.state];
     const leave = '<button class="shout leave" data-pp="leave">🚪 Odejít z party</button>';

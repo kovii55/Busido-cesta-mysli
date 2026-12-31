@@ -3,6 +3,7 @@ import { ACTIONS, EVENTS, ALLIES, NAMES } from './plan.js';
 import { WEAPONS, markNo, anon, formationIn, membersOf } from './sim.js';
 import { SHAPES, SQUADS } from './formations.js';
 import { note as inLanguage } from './lang.js';
+import { LOGIC_RULES, weaponGuide } from './logika.js';
 
 const KEY = 'busido.ai', GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
 // Poskytovatelé AI. Každý dotaz hry je úplný sám o sobě, takže při přepnutí na jinou AI se žádný kontext neztratí.
@@ -105,7 +106,7 @@ MÍSTA
 NEPŘÍTEL
 - "nepřítel 1" = číslo number v playerKnownIntel.enemies, do target dej jeho id. Koho hráč neviděl, na toho miř přes "shooter" nebo "nearest" a v summary o něm nic neprozrazuj.
 HODNOCENÍ (posuzuj jen text rozkazu)
-- logicScore: jak rozumný je rozkaz vzhledem ke zbraním, terénu a situaci.
+- logicScore: jak rozumný je rozkaz. ${LOGIC_RULES}
 - memoryScore: zda hráč správně využil, co viděl nebo slyšel (playerKnownIntel, lastSeconds). Když nic takového nezmínil, dej 50; když si s tím protiřečí, méně.`;
 
 // Vzory: každý ukazuje jednu taktiku, kterou hra umí
@@ -140,6 +141,7 @@ ${RULES}
 ${sim.size > 3 ? SQUAD_RULES + '\n' : ''}V TÝMU JSOU: ${ALLIES.map(id => `${id} (${NAMES[id]})`).join(', ')}
 PŘÍKLADY (id míst vždy ber ze SITUACE; hodnocení tu není uvedené, ty ho doplň):
 ${[...EXAMPLES, ...(sim.size > 3 ? BIG : [])].map(([q, a]) => `Rozkaz: ${JSON.stringify(q)}\n${JSON.stringify(a)}`).join('\n')}
+ZBRANĚ NA BOJIŠTI: ${JSON.stringify(weaponGuide(sim))}
 ${only ? `TEĎ VELÍ JEN SÁM SOBĚ: rozkaz platí pouze pro "${only}". Do "units" dej jen "${only}", ostatním nic nedávej. Nepoužij formations, march, squads. Chce-li z formace, dej ho do release.\n` : ''}SITUACE: ${JSON.stringify(snapshot(sim, inputType, groups))}
 ${draft ? `UŽ ROZPRACOVANÝ ROZKAZ Z TÉHLE PAUZY (navazuj na něj, u dotčených vrať celý upravený seznam kroků): ${JSON.stringify(draft)}\n` : ''}ROZKAZ HRÁČE: ${JSON.stringify(order)}`;
 }

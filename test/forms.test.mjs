@@ -47,7 +47,7 @@ const two = ['Takeda, Sanada a Kiso do klínu, Kiso první', 'Mori a Asano za se
 { const { f } = after(two, 'Rozpusťte zástup, klín ať zůstane jak je.'); if (f !== both.split(' | ')[0]) bad('rozpustit', f); }
 { const { sim, f } = after(two, 'Oddíl C ať jde k levé bráně.'); if (f !== both || type(sim, 'mori') !== 'move_to') bad('oddil-c', f, type(sim, 'mori')); }
 { const { f } = after(two, 'Uesugi, Nagao a Ikeda udělají klín.'); if (f !== both + ' | wedge:uesugi,nagao,ikeda') bad('druhy-klin', f); }
-{ const { f } = after(['Všichni do kruhu'], 'Všichni do čtverce, vpředu štíty a kopí.'); if (!/^block:sanada,(takeda|uesugi|nagao)/.test(f)) bad('vpredu', f); }
+{ const { f } = after(['Všichni do kruhu'], 'Všichni do čtverce, vpředu štíty a kopí.'); if (!/^block:(sanada|takeda|uesugi|nagao),(sanada|takeda|uesugi|nagao)/.test(f)) bad('vpredu', f); }
 { // společné kroky a vlastní výstřel uprostřed: pořadí odpovídá rozkazu
   const { sim } = after(two, 'Uesugi drž.'), w = sim.world, bush = w.features.find(f => f.type === 'bush').id, gate = w.features.find(f => f.type === 'torii').id, d = P.newDraft();
   sim.byId.takeda.weapon = 'jumi';

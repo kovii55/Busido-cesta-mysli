@@ -176,7 +176,7 @@ export function parseOrder(text, sim, only = null) {
     // slova, která upřesnila místo („levý most“), už neznamenají obchvat
     const rest = place ? place.words.filter((_, i) => !place.used.includes(i)).join(' ') : c;
     let left = /zleva|vlevo|levym|leve kridlo|doleva|z leva/.test(rest), right = /zprava|vpravo|pravym|prave kridlo|doprava|z prava/.test(rest);
-    const flanking = /obejd|obchva|obejit|kridl|zleva|zprava|z leva|z prava/.test(c) || ((left || right) && /jdi|jdete|bez|pujd|utoc/.test(rest));
+    const flanking = /obejd|obchva|obejit|(?<!jerab\w* )kridl|zleva|zprava|z leva|z prava/.test(c) || ((left || right) && /jdi|jdete|bez|pujd|utoc/.test(rest));
     if (flanking && !left && !right && place) { left = !!place.q.left; right = !!place.q.right; }
     const side = place?.q.far ? 'north' : place?.q.near ? 'south' : undefined;
     let did = false;

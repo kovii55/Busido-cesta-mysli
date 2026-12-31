@@ -124,7 +124,7 @@ function readFormation(raw, units) {
   const f = raw?.formation;
   if (f === 'none' || f?.shape === 'none') return 'none';
   const order = Array.isArray(f?.order) ? [...new Set(f.order.map(allyId).filter(id => ALLIES.includes(id)))] : [];
-  if (order.length > 1) return { shape: shapeOf(f.shape) ?? 'column', order, spacing: f.spacing, ...(f.slots ? { slots: f.slots } : {}), ...(Array.isArray(f.rank) ? { rank: f.rank.filter(id => order.includes(id)), ...(order.includes(f.chief) ? { chief: f.chief } : {}) } : {}) };
+  if (order.length > 1) return { shape: shapeOf(f.shape) ?? 'column', order, spacing: f.spacing, ...(f.slots ? { slots: f.slots } : {}), ...(order.includes(f.head) ? { head: f.head } : {}), ...(Array.isArray(f.rank) ? { rank: f.rank.filter(id => order.includes(id)), ...(order.includes(f.chief) ? { chief: f.chief } : {}) } : {}) };
   const follows = Object.entries(units).flatMap(([id, u]) => u.steps.filter(s => s.type === 'formation_follow').map(s => ({ id, s })));
   if (!follows.length) return f && (shapeOf(f.shape) || f.spacing) ? { shape: shapeOf(f.shape), order: null, spacing: f.spacing } : null;
   // řetěz „C za B, B za A“ se čte jako pořadí A, B, C

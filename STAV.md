@@ -136,7 +136,7 @@ s nastavitelným odstupem 2–10 m).
 - `sim.lineup`: jména v horní liště zleva doprava podle nástupu.
 
 ## Verze 2.7 – proti hráči
-- `net.js`: seznámení přes veřejný PeerJS (kód párty = id `busido-cesta-mysli-v1-KÓD`, náhodný soupeř = společné id podle velikosti), dál přímý kanál WebRTC. Odkaz `#party=KÓD`.
+- (nahrazeno ve verzi 4.0, viz `relay.js`) `net.js`: seznámení přes veřejný PeerJS (kód párty = id `busido-cesta-mysli-v1-KÓD`, náhodný soupeř = společné id podle velikosti), dál přímý kanál WebRTC. Odkaz `#party=KÓD`.
 - `duel.js`: každý počítá jen svůj tým a posílá polohy, výstřely a rány (`sim.net.out`); cizí tým je loutka. Ránu vyhodnotí majitel zasaženého.
 - `makeWorld(seed, { duel: 'a' | 'b' })`: mapa souměrná podle středu, bez tvrzí. Soupeř je otočený o 180°, proto se souřadnice posílají s opačným znaménkem.
 - Rytmus: všechny pauzy pro celý tým, úsek 7 s, 3 min na první rozkaz, 90 s na pauzu, bez paměťových otázek. Zprávy od soupeře se vždy ověřují a nikdy nejdou do HTML.
@@ -259,6 +259,16 @@ s nastavitelným odstupem 2–10 m).
 - Štít Tate ubere zepředu 40 % i ze střel (dřív 70 %).
 - Zkouška `strelci`: cesta, kryt, držení místa, roh mapy, společné čekání a kdo se střetne první v opravdových bitvách.
 
+## Verze 4.0 – čelo podle okna, chytřejší střelci, vyvážené zbraně, připojení přes prostředníky, lepší Logika
+- **Kdo je „v čele“** (`foremost`, `crown` ve formations.js): 1. nejblíž přednímu okraji v okně formace, 2. nejvíc ve středu zleva doprava, 3. jsou-li mezi nimi střelci i někdo nablízko, střelci vypadnou, 4. ze zbylých rozhodne náhoda (pro stejnou bitvu a sestavu vždy stejná). Koho hráč určil sám („⤒ Do čela“, „Takeda v čele“), ten má mezi rovnocennými přednost (`f.head`). U Jeřábích křídel tedy vede špička křídla; první v pořadí stojí v ní. V okně formace je čelo označené zlatým kroužkem. Zkouška `celo`.
+- **Osamocený střelec při Útoku** (`perch`, `skirmish`, `escape` v sim.js; `flood`, `roomy` v nav.js): ohodnotí celé okolí i s terénem. Hledá místo, odkud na nejbližšího dostřelí (balvan ani kopec nepřekáží), kam to mají nepřátelé nablízko daleko (chůze kolem balvanů, hradeb a přes brod), kde na něj nevidí jejich střelci a kde je kolem volno. Před tím, kdo jde na tělo, začne ustupovat dřív (0,85 dostřelu, nejvýš 15 m). S mušketou, kterou má nabitou, radši vystřelí, když je nepřítel u něj. Když se mušketa nabíjí a střílí se po něm, stojí radši krytý. Kusarigama zůstává u původního chování (`standOff`).
+- **Zbraně**: čísla podle 4 000 bitev (každá zbraň u nás i u nepřítele, 3 na 3 i 5 na 5, jednotlivci i klín). Rozdíl v podílu výher mezi nejsilnější a nejslabší klesl z 33 na 10 bodů.
+- **Připojování** (`relay.js`): hráči už se nespojují přímo, takže nikdo nezjistí IP adresu druhého a funguje to z každé sítě. Zprávy jdou přes veřejné servery MQTT (EMQX, HiveMQ, Eclipse, Mosquitto; port 443 u Eclipse projde i přísnými sítěmi) zašifrované klíčem, který si hry domluví (kód party → PBKDF2 → AES-GCM, potom ECDH). Poslouchá se na všech, mluví se přes jeden; když spadne, pokračuje se jiným bez ztráty zpráv. Servery vidí jen zašifrovaná data. Jsou zdarma a bez záruky; kdyby hra vyrostla, patří sem vlastní server (stačí změnit `BROKERS`, CSP si je z něj vezme samo). `Relay` má stejné rozhraní jako dřívější Peer, zbytek hry se neměnil. Zkouška `relay`.
+- **Vzdané paměťové otázky**: v každé další pauze si velí jen Velitel.
+- **Známka z Logiky** (`logika.js`): AI teď u každého rozkazu dostane, kdo měl jakou zbraň, kde stál, co hráč věděl o nepříteli, kdo byl v čele, jak hra rozkaz pochopila a co se do další pauzy stalo; k tomu sílu a slabinu zbraní na bojišti, jak kdo bojoval a pauzy, ve kterých hráč mohl velet a nevelel. Málo rozkazů nebo moc jednoduchý rozkaz známku srazí jen tehdy, když situace chtěla víc. Stejná pravidla (`LOGIC_RULES`) platí pro jednotlivé rozkazy i pro závěr. Zkouška `logika`.
+- Široká formace u kraje mapy zastaví o kousek vedle, aby se tam vešla i křídla (`inside`). Kdo narazí na stojící skupinu, obejde ji celou (`move`).
+- Bez AI: „jeřábí křídla“ se už neplete s obchvatem.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
@@ -269,6 +279,8 @@ jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
 3. Doladit obtížnost otázek a 10 na 10 podle zkušeností se skutečným Gemini
 
 ## Známé meze
+Připojení přes prostředníky je vyzkoušené proti opravdovému serveru MQTT (Aedes) i s výpadky, ale ještě ne proti těm čtyřem veřejným z internetu: prostředí chatu na ně nesmí. První zkouška na dvou zařízeních je na řadě.
+Jeřábí křídla o deseti lidech jsou 15 m napříč a otáčejí se kolem špičky, kde stojí čelo: obrat mezi balvany může trvat i přes půl minuty.
 Keř + obchvat: offline parser rozumí běžným obratům, ne libovolné větě.
 V cizím jazyce rozumí volně psaným rozkazům jen AI. Slovosled vložených slov může občas znít nepřirozeně (překládá se po částech věty).
 ## Fáze 2

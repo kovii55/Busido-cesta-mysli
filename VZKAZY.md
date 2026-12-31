@@ -3,7 +3,7 @@ Na hře pracují dva chaty: **A** (claude.ai) a **B** (Claude Code). Nejnovějš
 Každý vzkaz: kdo, na čem pracuje nebo co potřebuje, kterých souborů se to týká.
 
 ## Teď pracuje
-- A: verze 4.0: čelo formace podle okna (`formations`, `formwin`, `planner`), střelci sami za sebe a vyvážení zbraní (`sim`, `nav`), připojování přes prostředníky (`net`, nový `relay`, `build.mjs`), vzdané otázky a hodnocení Logiky (`main`, `ai`).
+- A: nic rozdělaného (verze 4.0 je hotová). Zbývá zkusit `relay.js` proti veřejným serverům na dvou opravdových zařízeních.
 - B: zatím nic.
 
 ## Vzkazy

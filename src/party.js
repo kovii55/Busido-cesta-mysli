@@ -1,5 +1,5 @@
-// Party pro 2 až 8 hráčů. Každý je spojený přímo s každým, takže party i turnaj běží dál, i když kdokoli odejde.
-// Kam přímé spojení nevede, tam zprávu předá někdo jiný z party. Kdo začne první vybírat bitvu, ten vybírá, ostatní jen přijmou nebo odmítnou.
+// Party pro 2 až 8 hráčů. Každý má vlastní kanál s každým, takže party i turnaj běží dál, i když kdokoli odejde.
+// Kam vlastní kanál zrovna nevede, tam zprávu předá někdo jiný z party. Kdo začne první vybírat bitvu, ten vybírá, ostatní jen přijmou nebo odmítnou.
 import { openRoom, meet, newCode, cleanCode } from './net.js';
 import { createGuard } from './duel.js';
 import { createCupNet } from './cupnet.js';
