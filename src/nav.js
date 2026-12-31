@@ -82,9 +82,16 @@ function clearStep(g, a, b) {
   return true;
 }
 
-export function findPath(g, from, to) {
-  const goal = nearestFree(g, to.x, to.z);
-  if (clearLine(g, from, goal)) return [goal];
+// Vede přímá cesta moc blízko někoho, komu se chce vyhnout? (vyjít z jeho blízkosti nebo do cíle u něj se smí)
+function risky(fear, a, b) {
+  const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
+  return fear.some(f => { const k = Math.max(0, Math.min(l, (f.x - a.x) * dx + (f.z - a.z) * dz)), d = Math.hypot(a.x + dx * k - f.x, a.z + dz * k - f.z); return d < Math.min(f.r * 0.9, Math.hypot(a.x - f.x, a.z - f.z), Math.hypot(b.x - f.x, b.z - f.z)) - 0.15; });
+}
+// fear = [{ x, z, r }]: kruhy, kterým se cesta raději vyhne
+export function findPath(g, from, to, fear = null) {
+  const goal = nearestFree(g, to.x, to.z), shy = !!fear?.length;
+  if (clearLine(g, from, goal) && !(shy && risky(fear, from, goal))) return [goal];
+  const dread = shy ? n => { const x = toWorld(n % N), z = toWorld((n / N) | 0); let c = 0; for (const f of fear) { const d = Math.hypot(f.x - x, f.z - z); if (d < f.r) c += 9 * (1 - d / f.r) + 2; } return c; } : null;
   const start = nearestFree(g, from.x, from.z);
   const s = idx(toCell(start.x), toCell(start.z)), t = idx(toCell(goal.x), toCell(goal.z));
   const cost = new Float32Array(N * N).fill(Infinity), prev = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N);
@@ -106,7 +113,7 @@ export function findPath(g, from, to) {
       if (!ok(i, j) || (di && dj && (!ok(ci + di, cj) || !ok(ci, cj + dj)))) continue;
       // z buňky těsně u překážky vyrazíme jen tam, kam se dá skutečně dojít
       if (c === s && g[s] === BLOCK && !clearStep(g, from, { x: toWorld(i), z: toWorld(j) })) continue;
-      const n = idx(i, j), nc = cost[c] + (di && dj ? 1.414 : 1);
+      const n = idx(i, j), nc = cost[c] + (di && dj ? 1.414 : 1) + (dread ? dread(n) : 0);
       if (nc < cost[n]) {
         cost[n] = nc; prev[n] = c;
         open.push([nc + Math.hypot(i - (t % N), j - ((t / N) | 0)), n]);
@@ -128,7 +135,7 @@ export function findPath(g, from, to) {
   let cur = from, k = 0;
   while (k < cells.length) {
     let far = k;
-    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m])) { far = m; break; }
+    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m]) && !(shy && risky(fear, cur, cells[m]))) { far = m; break; }
     out.push(cells[far]); cur = cells[far]; k = far + 1;
   }
   return out;

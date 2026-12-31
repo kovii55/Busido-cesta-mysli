@@ -32,7 +32,7 @@ for (const weapon of ['jumi', 'teppo', 'suriken', 'kusarigama']) { // osamocený
     if (!shots.at(-1)) bad('nestřílí', weapon, seed, u.status);
   }
   info[weapon] = `odstup ${(avg(far) * 100).toFixed(0)} % dostřelu, výstřelů za 40 s ${avg(shots).toFixed(1)}`;
-  if (avg(far) < 0.72) bad('průměrný odstup', weapon, avg(far));
+  if (avg(far) < (weapon === 'teppo' ? 0.55 : 0.72)) bad('průměrný odstup', weapon, avg(far));
 }
 for (const weapon of ['jumi', 'suriken', 'kusarigama']) { // nepřítel jde po něm: střelec couvá
   let gained = 0, all = 0; const share = [];

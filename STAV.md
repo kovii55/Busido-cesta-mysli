@@ -251,6 +251,14 @@ s nastavitelným odstupem 2–10 m).
 - `CLAUDE.md` = pravidla pro každý chat, `VZKAZY.md` = vzkazy mezi chaty, `nastroje/sestav.sh` a `nastroje/testy.sh`.
 - Zkoušky: nové `lang` (úplnost slovníků, texty z bitev, rozkazy a odpovědi v cizím jazyce) a `tutor`.
 
+## Verze 3.9 – čelo první, střelec drží rozkaz, štít Tate 40 % i ze střel
+- Formace (`regroup` v sim.js): když se nepřítel přiblíží na 11 m, čelo na chvíli zastaví, formace se srovná a natočí k němu, teprve potom jde do boje. Po každém skončeném souboji se začíná znovu od čela (`updateClash`). Čelo jde proti tomu, kdo ohrožuje jeho lidi jako první. Vede-li smíšenou formaci střelec, jde na tělo stejně jako šermíř a ostatní čekají, až se střetne on.
+- Osamocený střelec na cestě (`walkTo`): nezastaví se kvůli boji, dojde na místo nebo za balvan a cestou obchází nepřátele nablízko (`findPath` s kruhy `fear`). Těsně u nepřítele nemíří, jen jde.
+- Osamocený střelec při útoku (`escape`): couvá tam, kde má kolem sebe volno a odkud na nejbližšího dostřelí. Neutíká do rohu mapy.
+- Formace, kde je každý ve svém úkrytu: „Čekat 5 s“ skončí všem najednou, až to dočká i poslední.
+- Štít Tate ubere zepředu 40 % i ze střel (dřív 70 %).
+- Zkouška `strelci`: cesta, kryt, držení místa, roh mapy, společné čekání a kdo se střetne první v opravdových bitvách.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)

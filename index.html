@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-oGGYKswXVmF0G96fk8Nw50yxurmO18lZm1beocXzJZY=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-c0rOfPf5TXnXGSuLkmZHA1ZF7mEAKACuyD3FTm47hTo=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://0.peerjs.com http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -967,9 +967,25 @@ function clearStep(g, a, b) {
   for (let k = 0.2; k <= 1; k += 0.2) if (!walkable(g, a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false;
   return true;
 }
-function findPath(g, from, to) {
-  const goal = nearestFree(g, to.x, to.z);
-  if (clearLine(g, from, goal)) return [goal];
+function risky(fear, a, b) {
+  const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
+  return fear.some((f) => {
+    const k = Math.max(0, Math.min(l, (f.x - a.x) * dx + (f.z - a.z) * dz)), d = Math.hypot(a.x + dx * k - f.x, a.z + dz * k - f.z);
+    return d < Math.min(f.r * 0.9, Math.hypot(a.x - f.x, a.z - f.z), Math.hypot(b.x - f.x, b.z - f.z)) - 0.15;
+  });
+}
+function findPath(g, from, to, fear = null) {
+  const goal = nearestFree(g, to.x, to.z), shy = !!fear?.length;
+  if (clearLine(g, from, goal) && !(shy && risky(fear, from, goal))) return [goal];
+  const dread = shy ? (n) => {
+    const x = toWorld(n % N), z = toWorld(n / N | 0);
+    let c = 0;
+    for (const f of fear) {
+      const d = Math.hypot(f.x - x, f.z - z);
+      if (d < f.r) c += 9 * (1 - d / f.r) + 2;
+    }
+    return c;
+  } : null;
   const start2 = nearestFree(g, from.x, from.z);
   const s = idx(toCell(start2.x), toCell(start2.z)), t = idx(toCell(goal.x), toCell(goal.z));
   const cost = new Float32Array(N * N).fill(Infinity), prev = new Int32Array(N * N).fill(-1), done2 = new Uint8Array(N * N);
@@ -991,7 +1007,7 @@ function findPath(g, from, to) {
       const i = ci + di, j = cj + dj;
       if (!ok(i, j) || di && dj && (!ok(ci + di, cj) || !ok(ci, cj + dj))) continue;
       if (c === s && g[s] === BLOCK && !clearStep(g, from, { x: toWorld(i), z: toWorld(j) })) continue;
-      const n = idx(i, j), nc = cost[c] + (di && dj ? 1.414 : 1);
+      const n = idx(i, j), nc = cost[c] + (di && dj ? 1.414 : 1) + (dread ? dread(n) : 0);
       if (nc < cost[n]) {
         cost[n] = nc;
         prev[n] = c;
@@ -1023,7 +1039,7 @@ function findPath(g, from, to) {
   let cur = from, k = 0;
   while (k < cells.length) {
     let far = k;
-    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m])) {
+    for (let m = cells.length - 1; m > k; m--) if (clearLine(g, cur, cells[m]) && !(shy && risky(fear, cur, cells[m]))) {
       far = m;
       break;
     }
@@ -1787,7 +1803,7 @@ var WEAPONS = {
   wakizasi: { name: "Wakizaši", range: 1.4, dmg: 17, cd: 0.55, info: "Krátký meč. Slabší, ale velmi rychlý a nosič běží nejrychleji. Dobrý na obchvaty." },
   kusarigama: { name: "Kusarigama", range: 3.1, dmg: 15, cd: 1.6, ranged: true, thrown: true, speed: 13, info: "Srp na řetězu, bojuje jako střelec: hází závaží na krátkou vzdálenost a drží si odstup. Zásah nepřítele na chvíli zamotá, takže se nemůže hýbat ani útočit." },
   suriken: { name: "Šuriken", range: 9, dmg: 11, cd: 1.3, ranged: true, thrown: true, speed: 19, info: "Vrhací hvězdice. Krátký dostřel a malé zranění, zato rychlé vrhy i za chůze." },
-  tate: { name: "Tate", range: 1.4, dmg: 15, cd: 1.3, info: "Štít. Zepředu ubere 40 % rány nablízko a 70 % ze střely; sám útočí slabě a nosič jde pomaleji." }
+  tate: { name: "Tate", range: 1.4, dmg: 15, cd: 1.3, info: "Štít. Zepředu ubere 40 % z rány nablízko i ze střely; sám útočí slabě a nosič jde pomaleji." }
 };
 var SHOT = 0.92;
 var SPEED = 3.6;
@@ -2334,9 +2350,9 @@ function applyOne(sim2, plan2) {
     for (const id of rest2) if (!next[id]) resetUnit(sim2.byId[id], [old && id !== rest2[0] ? { type: "formation_follow", leader: rest2[0] } : { type: "hold_position" }]);
   }
   const quiet = (id) => next[id]?.some((s) => s.peace);
-  const solo2 = (id) => plan2.solo?.includes(id);
+  const solo3 = (id) => plan2.solo?.includes(id);
   const boss = sim2.formation?.order[0];
-  const alone2 = boss && !plan2.formation && solo2(boss) && next[boss] && !detaches(next[boss]) && !sim2.formation.order.slice(1).every((id) => next[id] && signature(next[id]) === signature(next[boss]));
+  const alone2 = boss && !plan2.formation && solo3(boss) && next[boss] && !detaches(next[boss]) && !sim2.formation.order.slice(1).every((id) => next[id] && signature(next[id]) === signature(next[boss]));
   if (alone2) {
     const u = sim2.byId[boss];
     const before = u.queue.slice(u.step).filter((s) => s.type !== "formation_follow" && !s.rejoin && !s.own);
@@ -2591,6 +2607,18 @@ function goTo(sim2, u, p, exact2 = false) {
     if (exact2 && walkable(sim2.grid, p.x, p.z) && u.path.length) u.path[u.path.length - 1] = { x: p.x, z: p.z };
   }
 }
+var solo = (sim2, u) => u.team === "ally" && !!WEAPONS[u.weapon].ranged && u.queue[u.step]?.type !== "formation_follow" && !(sim2.formation?.order[0] === u.id && sim2.away !== u.id && followersOf(sim2, u).length);
+var blades = (sim2, u, far) => foesOf(sim2, u).filter((f) => !WEAPONS[f.weapon].ranged && !f.hidden && !f.lurk && dist(f, u) < far);
+var pressed = (sim2, u) => !(WEAPONS[u.weapon].range < 4 && u.queue[u.step]?.type === "engage") && blades(sim2, u, 6).some((f) => !(f.stun > sim2.t) && dist(f, u) < WEAPONS[f.weapon].range + (f.cooldown < 0.6 ? 1.4 : 0.5));
+function walkTo(sim2, u, p, exact2 = false) {
+  const near = solo(sim2, u) ? blades(sim2, u, 11) : [];
+  if (!near.length || u.goal && dist(u.goal, p) <= 0.8 && !u.path.length) return goTo(sim2, u, p, exact2);
+  if (u.goal && dist(u.goal, p) <= 0.8 && sim2.t < (u.wary ?? 0)) return;
+  u.wary = sim2.t + 0.35;
+  u.goal = { x: p.x, z: p.z };
+  u.path = findPath(sim2.grid, u, p, near.map((f) => ({ x: f.x + (f.vel?.x ?? 0) * 0.5, z: f.z + (f.vel?.z ?? 0) * 0.5, r: WEAPONS[f.weapon].range + 1.9 })));
+  if (exact2 && walkable(sim2.grid, p.x, p.z) && u.path.length) u.path[u.path.length - 1] = { x: p.x, z: p.z };
+}
 function makeWay(sim2, o2, u, p) {
   const f = u.team === "ally" && o2.team === "ally" && formationIn(sim2, u.squad);
   if (!f || !f.order.includes(u.id) || f.order.includes(o2.id)) return false;
@@ -2787,7 +2815,7 @@ function hurt(sim2, src, tgt, dmg) {
   }
   if (tgt.weapon === "tate") {
     const a = Math.atan2(src.x - tgt.x, src.z - tgt.z);
-    if (Math.abs(Math.atan2(Math.sin(a - tgt.face), Math.cos(a - tgt.face))) < 1.1) dmg = Math.round(dmg * (WEAPONS[src.weapon].ranged ? 0.3 : 0.6));
+    if (Math.abs(Math.atan2(Math.sin(a - tgt.face), Math.cos(a - tgt.face))) < 1.1) dmg = Math.round(dmg * 0.6);
   }
   const melee = !WEAPONS[src.weapon].ranged, side = Math.atan2(src.x - tgt.x, src.z - tgt.z) - tgt.face;
   if (melee && (src.team === "ally" && src.hidden || src.sneak)) {
@@ -2877,6 +2905,10 @@ function snipe(sim2, u) {
   const w = WEAPONS[u.weapon], s = u.queue[u.step];
   if (!w.ranged || u.aimT === sim2.t || u.stun > sim2.t || s?.peace || s?.type === "hide_in_bush" && u.inBush) return;
   const clear = (f) => dist(u, f) <= w.range * 0.95 && canSee(sim2, u, f) && !blockedBy(sim2, u, f, w.arc);
+  if (u.path.length && !(u.slip > sim2.t) && solo(sim2, u) && pressed(sim2, u)) {
+    u.aim = 0;
+    return;
+  }
   const t = u.cooldown > 0 ? null : foesOf(sim2, u).filter(clear).sort((a, b) => dist(a, u) - dist(b, u))[0];
   if (t) drawShot(sim2, u, t);
   else u.aim = 0;
@@ -2941,6 +2973,33 @@ function backOff(sim2, u, foes, want) {
   }
   return u.flee = pick2 && { ...pick2, t: sim2.t + 0.9 };
 }
+function escape(sim2, u, foes, want) {
+  if (u.flee && sim2.t < u.flee.t && dist(u, u.flee) > 0.5) return u.flee;
+  const w = WEAPONS[u.weapon], near = (p) => foes.reduce((a, f) => Math.min(a, dist(f, p)), 99), now = near(u), old = u.flee && Math.atan2(u.flee.x - u.x, u.flee.z - u.z);
+  const wall2 = (p) => {
+    const a = Math.max(0, 5 - HALF + Math.abs(p.x)), b = Math.max(0, 5 - HALF + Math.abs(p.z));
+    return (a + b) * 0.4 + a * b * 0.35;
+  }, list2 = [];
+  for (const len of [2.5, 5, 8]) for (let i = 0; i < 20; i++) {
+    const a = i / 20 * Math.PI * 2, p = { x: u.x + Math.sin(a) * len, z: u.z + Math.cos(a) * len };
+    if (Math.abs(p.x) > HALF - 0.8 || Math.abs(p.z) > HALF - 0.8 || !walkable(sim2.grid, p.x, p.z)) continue;
+    const lead = foes.reduce((m, f) => Math.min(m, dist(f, p) - len, dist(f, { x: u.x + Math.sin(a) * len * 0.4, z: u.z + Math.cos(a) * len * 0.4 }) - len * 0.4 + 0.6), 99);
+    list2.push({ p, a, len, v: Math.min(lead, 8) + Math.min(near(p), want) * 0.3 - wall2(p) + (old !== void 0 && old !== null ? Math.cos(a - old) * 0.5 : 0) + len * 0.05 });
+  }
+  list2.sort((a, b) => b.v - a.v);
+  let pick2 = null, best = -99, tried = 0;
+  for (const q of list2) {
+    if (q.v + 1.5 < best || tried > 14) break;
+    if (!clearLine(sim2.grid, u, q.p)) continue;
+    tried++;
+    const f = foes.reduce((m, o2) => dist(o2, q.p) < dist(m, q.p) ? o2 : m), sees = dist(f, q.p) <= w.range * 0.9 && !blockedBy(sim2, q.p, f, w.arc) && (w.arc || !terrainBlocked(sim2, q.p, f)), v = q.v + (sees ? 1.5 : 0);
+    if (v > best) {
+      best = v;
+      pick2 = q;
+    }
+  }
+  return u.flee = pick2 && { ...pick2.p, t: sim2.t + 0.5 };
+}
 function firingSpot(sim2, u, tgt, best, foes, men) {
   const old = u.nest;
   if (old && old.id === tgt.id && sim2.t - old.t < 1.5 && dist(u, old) > 0.6) return old;
@@ -2948,7 +3007,7 @@ function firingSpot(sim2, u, tgt, best, foes, men) {
   for (const k of [1, 0.92, 0.84, 0.7, 0.56, 0.42, 0.3]) for (let i = 0; i < 24; i++) {
     const r = best * k, a = i / 24 * Math.PI * 2, p2 = { x: tgt.x + Math.sin(a) * r, z: tgt.z + Math.cos(a) * r, r };
     if (Math.abs(p2.x) > HALF - 1 || Math.abs(p2.z) > HALF - 1 || !walkable(sim2.grid, p2.x, p2.z) || foes.some((f2) => dist(f2, p2) < r * 0.9)) continue;
-    list2.push([dist(u, p2) + (best - r) * 0.8 + (bank(p2) !== bank(u) ? 10 : 0), p2]);
+    list2.push([dist(u, p2) + (best - r) * 0.8 + (bank(p2) !== bank(u) ? 10 : 0) + Math.max(0, 4 - HALF + Math.abs(p2.x)) + Math.max(0, 4 - HALF + Math.abs(p2.z)), p2]);
   }
   const sees = (q) => !blockedBy(sim2, q, tgt) && !terrainBlocked(sim2, q, tgt);
   let p = null, most = 0, tried = 0;
@@ -2985,9 +3044,9 @@ function standOff(sim2, u, tgt, dt, only = false) {
     return;
   }
   const near = foes.map((f) => [f, Math.min(...men.map((m) => dist(m, f)))]).sort((a, b) => a[1] - b[1])[0], gap = near[1], turn2 = () => Math.atan2(near[0].x - u.x, near[0].z - u.z);
-  const whole2 = men.length > 1, least = Math.min(best * 0.8, u.nest && (dist(u, u.nest) < 1.5 || u.brave > sim2.t) ? u.nest.r * 0.85 : 99);
+  const whole2 = men.length > 1, least = Math.min(best * 0.8, whole2 ? 99 : 12, u.nest && (dist(u, u.nest) < 1.5 || u.brave > sim2.t) ? u.nest.r * 0.85 : 99);
   if (gap < least || u.flee && gap < Math.min(best * 0.96, least * 1.2)) {
-    const p = backOff(sim2, u, foes, best);
+    const p = whole2 ? backOff(sim2, u, foes, best) : escape(sim2, u, foes, Math.min(best, 16));
     if (p) {
       if (whole2) u.rigid = sim2.t;
       u.status = `Drží si odstup: ${near[0].name}`;
@@ -3040,6 +3099,13 @@ function eventMet(sim2, u, step2) {
   if (step2.crew && ["enemy_near", "enemy_fires_or_near"].includes(e.event)) {
     if (sim2.signals["c" + step2.crew] || crewOf(sim2, step2.crew).some((o2) => closeBy(sim2, o2))) return sim2.signals["c" + step2.crew] = true;
     if (e.event === "enemy_near") return false;
+  }
+  if (step2.crew && e.event === "after_seconds") {
+    const v = e.value ?? 3;
+    return u.stepT >= v && (u.stepT >= v + 12 || crewOf(sim2, step2.crew).every((o2) => {
+      const q = o2.queue[o2.step];
+      return q?.crew === step2.crew && o2.stepT >= v;
+    }));
   }
   switch (e?.event) {
     case "arrived":
@@ -3227,11 +3293,53 @@ function updateClash(sim2, dt) {
   const c = sim2.clash ??= { t: sim2.t, open: false, foe: null, calm: 0, post: null };
   c.calm = 0;
   if (!foes.some((e) => e.id === c.foe)) c.foe = foes.sort((a, b) => gap(a) - gap(b) || dist(a, lead) - dist(b, lead))[0].id;
+  if (c.open && Math.min(...foes.map(gap)) > 2.8 && men.every((m) => sim2.t - Math.max(m.cutT ?? -9, isRanged(m) ? -9 : m.atk) > 1.5)) {
+    sim2.clash = { t: sim2.t, open: false, foe: null, calm: 0, post: c.post };
+    return;
+  }
   if (c.open) return;
   if (men.some((m) => m.cutT >= c.t)) c.cut ??= sim2.t;
   const ranged = WEAPONS[lead.weapon].ranged;
   const close = Math.min(...foes.map((e) => dist(e, lead))) < WEAPONS[lead.weapon].range + 1;
-  c.open = lead.atk >= c.t || lead.stun - sim2.t > 0.8 || c.cut !== void 0 && sim2.t - c.cut > (close ? 3 : 1.5) || ranged && foes.some((e) => gap(e) < 3.5);
+  c.open = lead.atk >= c.t && !(ranged && men.some((m) => !isRanged(m)) && !foes.some((e) => dist(e, lead) < 2.8)) || lead.stun - sim2.t > 0.8 || c.cut !== void 0 && sim2.t - c.cut > (close ? 3 : 1.5) || ranged && foes.some((e) => dist(e, lead) < 2.8 || men.every(isRanged) && gap(e) < 3.5);
+}
+var ALERT = 11;
+function regroup(sim2, u, s, dt) {
+  const f = sim2.formation, off = () => {
+    u.rally = null;
+    return false;
+  };
+  if (u.team !== "ally" || !f || f.order[0] !== u.id || sim2.away === u.id || !s || s.peace || !["engage", "move_to", "flank", "follow_group"].includes(s.type) || sim2.clash?.open || sim2.muster || fortOf(sim2, u) || squeezed(sim2, u, f)) return off();
+  const men = led(sim2, u);
+  if (men.length < 2 || men.every(isRanged)) return off();
+  const gap = (e) => Math.min(...men.map((m) => dist(m, e))), g = u.rally;
+  if (!g && sim2.t < (u.rallied ?? -9)) return false;
+  const foe = foesOf(sim2, u).filter((e) => !e.hidden && !e.lurk && gap(e) < ALERT + (g ? 2.5 : 0) && men.some((m) => canSee(sim2, m, e))).sort((a, b) => gap(a) - gap(b))[0];
+  const late = Math.max(0, ...men.slice(1).filter((o2) => !(o2.stun > sim2.t)).map((o2) => dist(o2, slotPoint(sim2, o2, u.id))));
+  const end = () => {
+    if (g) {
+      u.rallied = sim2.t + (!foe ? 0.5 : late > 1.2 ? 1.5 : 3);
+      u.path = [];
+      u.goal = null;
+    }
+    return off();
+  };
+  if (!foe) return end();
+  const near = gap(foe), away = turned(Math.atan2(foe.x - u.x, foe.z - u.z), u.course ?? u.face);
+  const ready2 = late < 0.8 && away < 0.5;
+  if (!g) {
+    const v = foe.vel ?? { x: 0, z: 0 }, d = dist(foe, u) || 1, comes = (v.x * (u.x - foe.x) + v.z * (u.z - foe.z)) / d > 1;
+    if (ready2 || near < 2.2 || !(comes || s.type === "engage" || near < 6)) return false;
+    const c = { x: men.reduce((a, m) => a + m.x, 0) / men.length, z: men.reduce((a, m) => a + m.z, 0) / men.length };
+    u.rally = { t: sim2.t, at: nearestFree(sim2.grid, c.x, c.z) };
+  } else if (ready2 && sim2.t - g.t > 0.3 || sim2.t - g.t > (near > 4 && late > 1.2 ? 7 : 3.5) || dist(foe, u) < WEAPONS[u.weapon].range + 0.9 || men.some((m) => (m.cutT ?? -9) > g.t && dist(m, foe) < 4)) return end();
+  u.waiting = false;
+  u.crouch = false;
+  u.foe = null;
+  u.status = `Srovnává formaci proti: ${foe.name}`;
+  holdFormation(sim2, u, u.rally, men, dt);
+  strikeInReach(sim2, u);
+  return true;
 }
 function sally(sim2, u, s, dt) {
   if (sim2.formation?.order[0] !== u.id || sim2.away === u.id || WEAPONS[u.weapon].ranged || u.hide || u.bush || s && (s.type !== "hold_position" || s.point || s.feature || s.until)) return false;
@@ -3313,7 +3421,7 @@ function holdPlace(sim2, u, s, dt) {
   }).length, d = dist(u, s.at);
   if (d > 0.9 + 0.55 * Math.sqrt(crowd)) {
     if (!u.path.length) u.goal = null;
-    goTo(sim2, u, s.at, true);
+    walkTo(sim2, u, s.at, true);
     move(sim2, u, dt);
   } else {
     u.path = [];
@@ -3420,11 +3528,14 @@ function toRanks(sim2, u, s) {
   return !foesOf(sim2, u).some((f) => dist(f, u) < hold && canSee(sim2, u, f));
 }
 function intercept(sim2, u, s, dt) {
-  if (s.type === "engage" && u.team === "ally" && isRanged(u)) return false;
+  if (u.team === "ally" && isRanged(u) && (s.type === "engage" || solo(sim2, u))) {
+    u.foe = null;
+    return false;
+  }
   if (s.peace || !["move_to", "flank", "engage", "follow_group"].includes(s.type)) return false;
   const ahead = u.queue.slice(u.step + 1), join2 = ahead.findIndex((q) => q.type === "form_up");
   const attacking = s.type !== "engage" && (join2 < 0 ? ahead : ahead.slice(0, join2)).some((q) => q.type === "engage" || q.type === "aim_and_fire");
-  const ranged = WEAPONS[u.weapon].ranged;
+  const heads = isRanged(u) && u.team === "ally" && led(sim2, u).some((m) => !isRanged(m)), ranged = WEAPONS[u.weapon].ranged && !heads;
   if (ranged && u.team === "ally" && !foesOf(sim2, u).some((f) => dist(u, f) < 2.5 && canSee(sim2, u, f))) {
     if (u.foe) {
       u.foe = null;
@@ -3457,7 +3568,8 @@ function intercept(sim2, u, s, dt) {
   u.waiting = false;
   u.crouch = false;
   u.status = `Bojuje cestou: ${foe.name}`;
-  attack(sim2, u, foe, dt);
+  if (heads) closeIn(sim2, u, foe, dt);
+  else attack(sim2, u, foe, dt);
   return true;
 }
 var staysAt = (u) => ["hold_position", "take_cover", "hide_in_bush", "ambush_in_bush", "wait_until", "shield_wall"].includes(u.queue[u.step + 1]?.type);
@@ -3535,6 +3647,7 @@ function runStep(sim2, u, dt) {
     done2();
     return;
   }
+  if (regroup(sim2, u, s, dt)) return;
   if (intercept(sim2, u, s, dt)) {
     if (passed(sim2, u, s)) s.been = true;
     return;
@@ -3603,7 +3716,7 @@ function runStep(sim2, u, dt) {
       else if (s.rejoin) p = u.anchor;
       u.status = s.peace ? "Přesun bez boje" : label ?? { move_to: "Přesun", retreat_to: "Ústup", hold_position: "Drží pozici", take_cover: "Do krytu", hide_in_bush: "Do keře", flank: "Obchvat " + (s.side === "right" ? "zprava" : "zleva"), shield_wall: "Štítová hradba" }[s.type];
       if (p) {
-        goTo(sim2, u, p, true);
+        walkTo(sim2, u, p, true);
         move(sim2, u, dt);
       }
       let arrived = !u.path.length;
@@ -3790,7 +3903,7 @@ function runStep(sim2, u, dt) {
       }
       u.hide = null;
       if (d > 0.6) {
-        goTo(sim2, u, p);
+        walkTo(sim2, u, p);
         move(sim2, u, dt, d > 2.5 ? 1.2 : 0.95);
       } else {
         u.path = [];
@@ -3973,6 +4086,8 @@ function runStep(sim2, u, dt) {
       }
       const any = !s.target || s.target === "nearest";
       if (any && isRanged(u) && sim2.tick % 10 === 0) u.lockId = pickTarget(sim2, u, "nearest")?.id ?? u.lockId;
+      const c = any && led(sim2, u).some((m) => !isRanged(m)) && sim2.formation?.order[0] === u.id && sim2.away !== u.id && sim2.clash && !sim2.clash.open && sim2.byId[sim2.clash.foe];
+      if (c && c.hp > 0) u.lockId = c.id;
       const tgt = sim2.byId[u.lockId];
       if (u.queue[u.step + 1]?.key !== void 0 && (!s.target || s.target === "nearest") && !foesOf(sim2, u).some((f) => dist(f, u) < 6 && canSee(sim2, u, f))) {
         done2();
@@ -4525,7 +4640,7 @@ function stepSquad(sim2, dt) {
   const lead = sim2.formation && sim2.byId[sim2.formation.order[0]];
   if (lead) {
     const f = sim2.formation, reach2 = f.shape === "column" ? 1 : Math.max(1, ...layout(f).map((p) => Math.hypot(p.back, p.side))) * f.spacing;
-    if (sim2.clash && !sim2.clash.open && (lead.atk >= sim2.clash.t || followersOf(sim2, lead).some((o2) => o2.atk >= sim2.clash.t && !isRanged(o2) && inFront(sim2, o2, lead.id)))) sim2.clash.open = true;
+    if (sim2.clash && !sim2.clash.open && (lead.atk >= sim2.clash.t && !isRanged(lead) || followersOf(sim2, lead).some((o2) => o2.atk >= sim2.clash.t && !isRanged(o2) && inFront(sim2, o2, lead.id)))) sim2.clash.open = true;
     if (sim2.tick % 3 === 0) updateClash(sim2, dt * 3);
     const foe = sim2.clash && sim2.byId[sim2.clash.foe];
     if (foe && !lead.path.length && lead.rigid !== sim2.t && !lead.hide && !lead.bush && !lead.crouch) lead.face = Math.atan2(foe.x - lead.x, foe.z - lead.z);
@@ -5910,7 +6025,7 @@ function mergePlan(sim2, d, plan2, { append = false } = {}) {
   const out = {}, rest2 = Object.entries(plan2.units).filter(([id]) => !inForm.has(id)), ready2 = /* @__PURE__ */ new Set();
   for (const [id, u] of rest2) if (formOf(sim2, d, id) && u.steps.some((s) => s.type === "detach_from_formation")) (out[sq(id)] ??= []).push(id);
   for (const [k, ids] of Object.entries(out)) breakUp(sim2, d, +k, ids);
-  const gone = Object.values(out).flat(), names = rest2.map(([id]) => id), solo2 = (id) => plan2.solo?.includes(id) || d.cmd === id;
+  const gone = Object.values(out).flat(), names = rest2.map(([id]) => id), solo3 = (id) => plan2.solo?.includes(id) || d.cmd === id;
   const alike = (a, b) => sign(a) === sign(b) || a.type === b.type && ["retreat_to", "engage", "hold_position"].includes(a.type);
   for (const [id, u] of rest2) {
     const f = formOf(sim2, d, id), k = sq(id), lead = f?.order[0];
@@ -5929,7 +6044,7 @@ function mergePlan(sim2, d, plan2, { append = false } = {}) {
     if (ready2.has(k)) continue;
     ready2.add(k);
     const mates = names.filter((o2) => o2 !== lead && f.order.includes(o2) && !gone.includes(o2)), text2 = (o2) => JSON.stringify(plan2.units[o2]?.steps.filter(bare).map(sign));
-    const leads = names.includes(lead) && (!solo2(lead) || !d.cmd && f.order.slice(1).every((o2) => text2(o2) === text2(lead)));
+    const leads = names.includes(lead) && (!solo3(lead) || !d.cmd && f.order.slice(1).every((o2) => text2(o2) === text2(lead)));
     const theirs = leads ? plan2.units[lead].steps.filter(bare) : [], tasks = {};
     for (const o2 of mates) {
       const mine = plan2.units[o2].steps.filter(bare);
@@ -5943,7 +6058,7 @@ function mergePlan(sim2, d, plan2, { append = false } = {}) {
       for (const s of mine) {
         const j = theirs.findIndex((q, i) => i >= at2 && alike(s, q));
         if (j >= 0) at2 = j + 1;
-        else if (solo2(o2) || ["fire_at", "take_cover", "hide_in_bush", "follow_group"].includes(s.type)) ((tasks[at2] ??= {})[o2] ??= []).push(s);
+        else if (solo3(o2) || ["fire_at", "take_cover", "hide_in_bush", "follow_group"].includes(s.type)) ((tasks[at2] ??= {})[o2] ??= []).push(s);
       }
     }
     if (!leads && names.includes(lead)) {
@@ -18674,15 +18789,15 @@ function createMenu({ root: root2, view: view2, start: start2, startStory, showS
     if (what === "turnaj-konec" && cup.kind === "players") return cup.lost();
     if (q && cup.kind === "players") cup.update(q.cup, party2.cup.note(), party2.cup.call());
   }
-  let solo2 = null;
+  let solo3 = null;
   function turn2(what) {
     if (what === "prisel" && !party2.state?.quick && !TEAM.includes(pick2)) {
-      solo2 = pick2;
+      solo3 = pick2;
       pick2 = "duel";
       if (screen === "home") draw();
-    } else if (what === "konec" && solo2 !== null) {
-      if (TEAM.includes(pick2)) pick2 = solo2;
-      solo2 = null;
+    } else if (what === "konec" && solo3 !== null) {
+      if (TEAM.includes(pick2)) pick2 = solo3;
+      solo3 = null;
       if (screen === "home") draw();
     }
   }
@@ -19469,7 +19584,7 @@ var gen = 0;
 var tale = null;
 var forgo = false;
 var SEG = 5;
-var VERSION = "3.8";
+var VERSION = "3.9";
 var SHOUTS2 = { 3: 3, 5: 4, 10: 5 };
 var DUEL_SEG = 7;
 var duel = null;
@@ -19566,7 +19681,7 @@ var inRanks = () => {
   return !!f && f.order.includes(id) && f.order[0] !== id && f.chief !== id;
 };
 function examples() {
-  if (solo()) return [["Kryt", "Schovám se za balvan."], ["Útok", `${inRanks() ? "Oddělím se od formace a zaútočím" : "Zaútočím"} na nejbližšího nepřítele.`], ["Držet", "Držím pozici."], ["Oddělit se", "Oddělím se od formace a obejdu je zleva."]];
+  if (solo2()) return [["Kryt", "Schovám se za balvan."], ["Útok", `${inRanks() ? "Oddělím se od formace a zaútočím" : "Zaútočím"} na nejbližšího nepřítele.`], ["Držet", "Držím pozici."], ["Oddělit se", "Oddělím se od formace a obejdu je zleva."]];
   const of = (t) => sim.world.features.filter((f) => f.type === t).sort((a, b) => a.x - b.x);
   const acc2 = (f) => f.name.replace("levá brána", "levou bránu").replace("pravá brána", "pravou bránu").replace("prostřední brána", "prostřední bránu").replace(/^brána$/, "bránu");
   const bridge = of("bridge")[0], gate = of("torii").at(-1);
@@ -19587,7 +19702,7 @@ function examples() {
   return list2;
 }
 var commander = () => ALLIES.find((id) => sim.byId[id].hp > 0);
-var solo = () => phase === "pause" && kind === "solo";
+var solo2 = () => phase === "pause" && kind === "solo";
 var shoutButton = () => `<button id="shout" class="shout" ${shouts ? "" : "disabled"}>📣 ${shouts ? `Zavelet celému týmu (zbývá ${shouts}×)` : "Rozkazy celému týmu vyčerpány"}</button>`;
 var loadout = () => sim.size > 3 ? `${sim.size} bojovníků` : ALLIES.map((id) => `${NAMES[id]}: ${WEAPONS[sim.byId[id].weapon].name}`).join(" · ");
 var weaponList = () => {
@@ -19632,7 +19747,7 @@ function renderCard() {
 }
 var briefing = () => ["scout", "observe", "order"].includes(phase) || phase === "wait" && !segment;
 function freshDrafts() {
-  const cmd = sim && solo() ? commander() : null;
+  const cmd = sim && solo2() ? commander() : null;
   drafts = { text: "", plan: newDraft(cmd, cmd ? sim.byId[cmd].squad : 0), said: [], tapped: false };
   mode = "text";
   planning = null;
@@ -19712,7 +19827,7 @@ function renderText(c) {
   const log2 = first ? "" : `<ul class="small">${sim.log.filter((e) => e.t > sim.t - SEG - 0.1).slice(-4).map((e) => `<li>${esc7(anon(sim, e.text))}</li>`).join("") || "<li>Zatím klid.</li>"}${doneText(sim, sim.from ?? 0).map((t) => `<li>${esc7(t)}</li>`).join("")}</ul>`;
   const lines = describeAll(sim, d);
   const plan2 = first && !started2 ? "" : `<details class="small" ${started2 || lines.length < 4 ? "open" : ""}><summary>${started2 ? "<b>Rozkaz zatím</b> (ještě neplatí)" : "<b>Platí</b>"}</summary><ul>${lines.map((t) => `<li>${esc7(t)}</li>`).join("")}</ul>${d.msg ? `<p class="hint">${esc7(d.msg)}</p>` : ""}</details>`;
-  c.innerHTML = modeTabs() + gearHtml() + log2 + plan2 + `<div class="say-box"><textarea id="order" rows="3" placeholder="${solo() ? `Co teď uděláš ty (${NAMES[commander()]})? Nebo nech prázdné.` : started2 ? "Doplň nebo změň rozkaz…" : first ? "Napiš rozkaz celému týmu…" : "Uprav dosavadní rozkaz, nebo dej nový…"}"></textarea><button id="mic" title="Namluvit rozkaz" aria-label="Namluvit rozkaz">🎤</button></div><p class="small" id="micNote"></p>
+  c.innerHTML = modeTabs() + gearHtml() + log2 + plan2 + `<div class="say-box"><textarea id="order" rows="3" placeholder="${solo2() ? `Co teď uděláš ty (${NAMES[commander()]})? Nebo nech prázdné.` : started2 ? "Doplň nebo změň rozkaz…" : first ? "Napiš rozkaz celému týmu…" : "Uprav dosavadní rozkaz, nebo dej nový…"}"></textarea><button id="mic" title="Namluvit rozkaz" aria-label="Namluvit rozkaz">🎤</button></div><p class="small" id="micNote"></p>
     <div class="chips">${first ? "" : '<button data-act="skip">⏭ Přeskočit pokyn</button>'}${started2 ? '<button data-act="reset">🔄 Smazat změny</button>' : ""}${examples().map(([n], i) => `<button data-ex="${i}">${n}</button>`).join("")}</div>
     <p class="small">Místa: ${sim.world.features.filter((f) => ["bridge", "ford", "torii", "fort"].includes(f.type)).map((f) => f.name).join(", ")}</p>
     <div id="err" class="err"></div><button id="add" class="shout">➕ Jen přidat do plánu a ukázat na mapě</button><button class="seal" id="send">${first ? "Do boje" : "Pokračovat"}</button>${extraButton()}`;
@@ -19794,7 +19909,7 @@ var voice = createVoice({
     return readPolish(r.json, text2);
   }
 });
-var interpret = (text2) => understand({ sim, d: drafts.plan, text: text2, only: solo() ? commander() : null, first: phase === "order" });
+var interpret = (text2) => understand({ sim, d: drafts.plan, text: text2, only: solo2() ? commander() : null, first: phase === "order" });
 async function addText() {
   voice.finish();
   const text2 = drafts.text.trim(), mine = gen, d = drafts.plan, pause2 = segment;
@@ -19814,7 +19929,7 @@ async function addText() {
   setBusy(false);
   if (!r.ok) {
     renderCard();
-    $("err").textContent = (solo() ? `V téhle pauze velíš jen sobě (${NAMES[commander()]}). Ostatním můžeš zavelet tlačítkem 📣.
+    $("err").textContent = (solo2() ? `V téhle pauze velíš jen sobě (${NAMES[commander()]}). Ostatním můžeš zavelet tlačítkem 📣.
 ` : "") + r.note.join("\n");
     return false;
   }
@@ -19871,7 +19986,7 @@ async function confirm() {
   resume();
 }
 var title2 = () => phase === "order" ? "První rozkaz" : `${segment}. pauza – ${kind === "solo" ? `velí si jen ${NAMES[commander()]}` : kind === "team" ? "celý tým" : "otázka"}`;
-var extraButton = () => phase !== "pause" ? "" : solo() ? shoutButton() : paid ? "" : `<button id="back" class="shout">↩ Zpět: jen za sebe</button>`;
+var extraButton = () => phase !== "pause" ? "" : solo2() ? shoutButton() : paid ? "" : `<button id="back" class="shout">↩ Zpět: jen za sebe</button>`;
 function setKind(k) {
   stash[kind] = { drafts, mode };
   kind = k;
@@ -19881,7 +19996,7 @@ function setKind(k) {
 }
 function logOrder(text2) {
   sim.orders.push(text2);
-  (sim.orderLog ??= []).push({ seg: segment, kind: solo() ? "jen sám sobě" : "celému týmu", text: text2, logic: drafts.logic?.at(-1) });
+  (sim.orderLog ??= []).push({ seg: segment, kind: solo2() ? "jen sám sobě" : "celému týmu", text: text2, logic: drafts.logic?.at(-1) });
   if (phase === "pause" && kind === "team" && !paid) {
     shouts--;
     paid = true;

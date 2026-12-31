@@ -556,7 +556,7 @@
 "Šuriken":"Shuriken",
 "Vrhací hvězdice. Krátký dostřel a malé zranění, zato rychlé vrhy i za chůze.":"Throwing stars. Short range and little damage, but quick throws even while walking.",
 "Tate":"Tate",
-"Štít. Zepředu ubere 40 % rány nablízko a 70 % ze střely; sám útočí slabě a nosič jde pomaleji.":"A shield. From the front it takes away 40 % of a melee blow and 70 % of a shot; it attacks weakly and its bearer walks slower.",
+"Štít. Zepředu ubere 40 % z rány nablízko i ze střely; sám útočí slabě a nosič jde pomaleji.":"A shield. From the front it takes away 40 % of melee blows and of shots; it attacks weakly and its bearer walks slower.",
 "Džiró":"Jiro",
 "Saburó":"Saburo",
 "Rjú":"Ryu",
@@ -2298,4 +2298,5 @@
 "kamenitá pláň":"rocky plain",
 "říční údolí":"river valley",
 "klikatá řeka":"winding river",
-"hornatý kraj":"highlands"}
+"hornatý kraj":"highlands",
+"Srovnává formaci proti: {0}":"Lining up the formation against: {0}"}

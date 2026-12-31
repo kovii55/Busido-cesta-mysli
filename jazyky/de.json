@@ -556,7 +556,7 @@
 "Šuriken":"Shuriken",
 "Vrhací hvězdice. Krátký dostřel a malé zranění, zato rychlé vrhy i za chůze.":"Wurfsterne. Kurze Reichweite und wenig Schaden, dafür schnelle Würfe auch im Gehen.",
 "Tate":"Tate",
-"Štít. Zepředu ubere 40 % rány nablízko a 70 % ze střely; sám útočí slabě a nosič jde pomaleji.":"Ein Schild. Von vorn nimmt er 40 % eines Nahkampfhiebs und 70 % eines Schusses weg; selbst greift er schwach an und sein Träger geht langsamer.",
+"Štít. Zepředu ubere 40 % z rány nablízko i ze střely; sám útočí slabě a nosič jde pomaleji.":"Ein Schild. Von vorn nimmt er 40 % von Nahkampfhieben und von Schüssen weg; selbst greift er schwach an und sein Träger geht langsamer.",
 "Džiró":"Jiro",
 "Saburó":"Saburo",
 "Rjú":"Ryu",
@@ -2298,4 +2298,5 @@
 "kamenitá pláň":"steinige Ebene",
 "říční údolí":"Flusstal",
 "klikatá řeka":"gewundener Fluss",
-"hornatý kraj":"Bergland"}
+"hornatý kraj":"Bergland",
+"Srovnává formaci proti: {0}":"Ordnet die Formation gegen: {0}"}

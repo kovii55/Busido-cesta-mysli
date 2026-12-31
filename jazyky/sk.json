@@ -556,7 +556,7 @@
 "Šuriken":"Šuriken",
 "Vrhací hvězdice. Krátký dostřel a malé zranění, zato rychlé vrhy i za chůze.":"Vrhacie hviezdice. Krátky dostrel a malé zranenie, zato rýchle vrhy aj za chôdze.",
 "Tate":"Tate",
-"Štít. Zepředu ubere 40 % rány nablízko a 70 % ze střely; sám útočí slabě a nosič jde pomaleji.":"Štít. Spredu uberie 40 % rany nablízko a 70 % zo strely; sám útočí slabo a nosič ide pomalšie.",
+"Štít. Zepředu ubere 40 % z rány nablízko i ze střely; sám útočí slabě a nosič jde pomaleji.":"Štít. Spredu uberie 40 % z rany nablízko aj zo strely; sám útočí slabo a nosič ide pomalšie.",
 "Džiró":"Džiró",
 "Saburó":"Saburó",
 "Rjú":"Rjú",
@@ -2298,4 +2298,5 @@
 "kamenitá pláň":"kamenistá pláň",
 "říční údolí":"riečne údolie",
 "klikatá řeka":"kľukatá rieka",
-"hornatý kraj":"hornatý kraj"}
+"hornatý kraj":"hornatý kraj",
+"Srovnává formaci proti: {0}":"Zoraďuje formáciu proti: {0}"}

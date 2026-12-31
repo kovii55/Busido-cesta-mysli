@@ -56,5 +56,5 @@ for (const weapon of ['jumi', 'suriken', 'kusarigama']) for (let seed = 1; seed 
   const l = s.log.slice(n0).filter(e => e.text.startsWith('Velitel')); shots += l.filter(e => /vystřelil|hodil/.test(e.text)).length; hits += l.filter(e => /zasáhl/.test(e.text)).length;
 }
 if (shots < 20 || hits < shots) bad('přímá střela minula', shots, hits);
-if (!(WEAPONS.tate.dmg > 12) || !/70 %/.test(WEAPONS.tate.info)) bad('štít');
+if (!(WEAPONS.tate.dmg > 12) || !/40 % z rány nablízko i ze střely/.test(WEAPONS.tate.info)) bad('štít');
 console.log(`Při vyražení mimo místo průměrně ${(gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(2)} m · přímé střely ${hits}/${shots} · Selhání:`, fail);
