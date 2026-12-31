@@ -2307,11 +2307,9 @@
 "Rozehrané kolo čeká":"Rozohrané kolo čaká",
 "POKRAČOVAT V MINIHŘE":"POKRAČOVAŤ V MINIHRE",
 "POKRAČOVAT V BITVĚ":"POKRAČOVAŤ V BITKE",
-"Celá party proti sobě. Jen v party, kde má sudý počet hráčů, aspoň čtyři, dohranou svou hru.":"Celá party proti sebe. Len v party, kde má párny počet hráčov, aspoň štyria, dohranú svoju hru.",
 "⌂ Menu":"⌂ Menu",
 "Bitvu už přijal někdo jiný.":"Bitku už prijal niekto iný.",
 "🏆 Turnaj hráčů, hraje vás {0}":"🏆 Turnaj hráčov, hrá vás {0}",
-"Turnaj hráčů jde navrhnout, jen když je hráčů s dohranou hrou sudý počet a aspoň {0}. Teď takových hráčů: {1}.":"Turnaj hráčov sa dá navrhnúť, len keď je hráčov s dohranou hrou párny počet a aspoň {0}. Teraz takých hráčov: {1}.",
 "Tvůj návrh:":"Tvoj návrh:",
 "Hraje s tebou ten, kdo návrh přijme první…":"Hrá s tebou ten, kto návrh prijme prvý…",
 "Hraje s tebou ten, kdo návrh přijme první.":"Hrá s tebou ten, kto návrh prijme prvý.",
@@ -2325,11 +2323,14 @@
 "Nikdo z ostatních teď hrát nemůže. Až se někdo vrátí do menu, můžete se domluvit.":"Nikto z ostatných teraz hrať nemôže. Keď sa niekto vráti do menu, môžete sa dohodnúť.",
 "{0} má nedohranou svou hru. Až ji dohraje, můžete se domluvit.":"{0} má nedohranú svoju hru. Keď ju dohrá, môžete sa dohodnúť.",
 "Nejdřív dohraj svou rozehranou hru.":"Najprv dohraj svoju rozohranú hru.",
-"Jen v party, sudý počet hráčů, aspoň {0}":"Len v party, párny počet hráčov, aspoň {0}",
 "Hrát s nimi můžeš, až dohraješ svou hru":"Hrať s nimi môžeš, až dohráš svoju hru",
 "dohrává svou hru":"dohráva svoju hru",
 "V keři, jde za: {0}":"V kríku, ide za: {0}",
 "Rozhlédni se. Táhni prstem nebo myší po bojišti, přibližuj tlačítky + a −. Nahoře ťukni na jméno a kamera půjde za tím bojovníkem. Rozkazy se tam nedávají, je to jen pohled.":"Rozhliadni sa. Ťahaj prstom alebo myšou po bojisku, približuj tlačidlami + a −. Hore ťukni na meno a kamera pôjde za tým bojovníkom. Rozkazy sa tam nedávajú, je to len pohľad.",
 "Nejdřív označ, komu rozkaz dáváš: ťuknutím na mapě, nebo na jména tady dole. Teď ťukni na „Všichni“.":"Najprv označ, komu rozkaz dávaš: ťuknutím na mape alebo na mená tu dole. Teraz ťukni na „Všetci“.",
-"Bitvu nemusíš dohrát najednou. Když hru zavřeš nebo ti vypadne, vrátí tě přesně na stejné místo. Dokud nedohraješ, nic jiného ale začít nejde.":"Bitku nemusíš dohrať naraz. Keď hru zavrieš alebo ti vypadne, vráti ťa presne na to isté miesto. Kým nedohráš, nič iné sa ale začať nedá."
+"Bitvu nemusíš dohrát najednou. Když hru zavřeš nebo ti vypadne, vrátí tě přesně na stejné místo. Dokud nedohraješ, nic jiného ale začít nejde.":"Bitku nemusíš dohrať naraz. Keď hru zavrieš alebo ti vypadne, vráti ťa presne na to isté miesto. Kým nedohráš, nič iné sa ale začať nedá.",
+"Celá party proti sobě. Jen v party, pro tři hráče nebo sudý počet od čtyř výš, kteří mají dohranou svou hru.":"Celá party proti sebe. Len v party, pre troch hráčov alebo párny počet od štyroch vyššie, ktorí majú dohranú svoju hru.",
+"Turnaj hráčů můžou hrát tři hráči, nebo sudý počet od čtyř výš. Počítají se jen ti, kdo mají dohranou svou hru. Teď jich je: {0}.":"Turnaj hráčov môžu hrať traja hráči alebo párny počet od štyroch vyššie. Počítajú sa len tí, ktorí majú dohranú svoju hru. Teraz ich je: {0}.",
+"Jen v party, tři hráči nebo sudý počet od čtyř":"Len v party, traja hráči alebo párny počet od štyroch",
+"Nejdřív hraje každý s každým, nejhorší vypadne a zbylí dva hrají finále.":"Najprv hrá každý s každým, najhorší vypadne a zvyšní dvaja hrajú finále."
 }

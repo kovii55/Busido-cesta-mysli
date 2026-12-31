@@ -60,7 +60,7 @@ function party(n) { const l = Array.from({ length: n }, (_, i) => player('H' + i
 
 // --- turnaj hráčů ---
 function cupGame(n, { quit = null, leave = null, lost = null, late = false } = {}) {
-  const [l, code] = party(n), S = l.length; const lead = l[1 % S]; lead.p.take('cup'); if (n % 2 || n < 4) { if (lead.p.canCup() || lead.p.state.pen) bad('lichý nebo malý počet smí začít'); lead.p.take(); lead.p.set({ q: 'cup' }); if (lead.p.state.pen?.cond.q === 'cup') bad('přepnul na turnaj'); for (const o of l) o.p.leave(); flush(); return; }
+  const [l, code] = party(n), S = l.length; const lead = l[1 % S]; lead.p.take('cup'); if (n !== 3 && (n % 2 || n < 4)) { if (lead.p.canCup() || lead.p.state.pen) bad('lichý nebo malý počet smí začít'); lead.p.take(); lead.p.set({ q: 'cup' }); if (lead.p.state.pen?.cond.q === 'cup') bad('přepnul na turnaj'); for (const o of l) o.p.leave(); flush(); return; }
   lead.p.set({ size: 0, even: false }); lead.p.propose(); flush(); for (const o of l) if (o !== lead) { if (o.p.state.offer?.cond.q !== 'cup') bad('návrh turnaje', n); o.p.answer(true); flush(); }
   if (l.some(o => !o.p.cup.state || !o.what.includes('turnaj-zacal'))) return bad('turnaj nezačal', n, l.map(o => !!o.p.cup.state)); const ids = new Set(l.map(o => JSON.stringify(o.p.cup.state.cup.teams))); if (ids.size !== 1) bad('různé stromy');
   let live = [...l], done = new Map(), watcher = null, k = 0, both = 0;
@@ -75,12 +75,12 @@ function cupGame(n, { quit = null, leave = null, lost = null, late = false } = {
     if (live.every(o => o.p.cup.state?.cup.won !== null && o.p.cup.state)) break;
   }
   const cups = live.map(o => o.p.cup.state?.cup); if (k >= 900) return bad('turnaj nedohrán', n, { quit, leave, lost }, live.map(o => [o.name, o.inBattle, o.p.cup.note(), o.p.state?.state, o.p.cup.state?.cup.rounds.length].join(' ')));
-  if (new Set(cups.map(c => JSON.stringify([c.won, c.rounds]))).size !== 1) bad('různé výsledky', n); if (!late && leave === null && lost === null && quit === null && both < (n % 4 === 2 && n > 2 ? n : n)) bad('nehráli naráz', n, both);
+  if (new Set(cups.map(c => JSON.stringify([c.won, c.rounds]))).size !== 1) bad('různé výsledky', n); if (!late && leave === null && lost === null && quit === null && both < (n === 3 ? 2 : n)) bad('nehráli naráz', n, both);
   if (watcher && (watcher.p.cup.state.mine !== null || watcher.games.length)) bad('pozorovatel hraje'); const c = cups[0], me = o => c.teams.findIndex(t => t.id === o.p.state?.id); for (const i of [leave, lost, quit]) if (i !== null && c.teams[c.won].n.startsWith(l[i].name)) bad('vyhrál, kdo odešel');
   if (live.some(o => o.games.some(g => g.c.cup === undefined))) bad('jiná bitva'); for (const o of live) o.p.leave(); flush(); off.clear();
 }
-for (const n of [2, 3, 4, 6, 8]) cupGame(n);
-for (const n of [4, 6]) for (const i of [0, 1, 2]) { cupGame(n, { leave: i }); cupGame(n, { lost: i }); cupGame(n, { quit: i }); }
+for (const n of [2, 3, 3, 3, 4, 5, 6, 7, 8]) cupGame(n);
+for (const n of [3, 4, 6]) for (const i of [0, 1, 2]) { cupGame(n, { leave: i }); cupGame(n, { lost: i }); cupGame(n, { quit: i }); }
 cupGame(6, { late: true }); cupGame(4, { late: true, leave: 0 });
 { // turnaj hrají jen ti, kdo mají dohráno: z šesti dva ne, čtyři ano; z pěti jeden ne
   for (const [n, out] of [[6, [2, 5]], [5, [0]]]) { const [l] = party(n), lead = l[1], play = l.filter((_, i) => !out.includes(i)); for (const i of out) l[i].held = true; tick(1, l);
@@ -89,7 +89,7 @@ cupGame(6, { late: true }); cupGame(4, { late: true, leave: 0 });
     if (lead.p.cup.state?.cup.teams.length !== 4 || play.some(o => !o.p.cup.plays()) || out.some(i => l[i].p.cup.plays())) bad('kdo hraje turnaj', n);
     for (const i of out) l[i].held = false; tick(1, l); if (out.length === 2) { l[2].p.take(); l[2].p.propose(); flush(); if (l[2].p.state.offer?.to.length !== 1 || play.some(o => o.p.state.offer)) bad('bitva mimo turnaj', l[2].p.state.offer); l[5].p.answer(true); flush(); if (!l[2].games.length) bad('bitva mimo turnaj nezačala'); } for (const o of l) o.p.leave(); flush(); }
   { const a = player('Hraje'), b = player('Host'); a.held = true; let code = ''; a.p.create(c => code = c); flush(); b.p.join(code); flush(); if (b.p.state?.state !== 'on' || !b.p.state.other?.held || b.p.canTake()) bad('vstup k nedohranému', b.p.state?.state, b.p.note); a.p.leave(); b.p.leave(); flush(); }
-  const [l] = party(4); l[0].p.take('cup'); l[0].p.propose(); flush(); l[1].p.answer(true); l[2].p.answer(false); flush(); if (l.some(o => o.p.state.offer || o.p.state.agreed || o.p.cup.state)) bad('odmítnutý turnaj visí'); l[3].held = true; tick(1, l); if (l[0].p.canCup()) bad('tři nestačí');
+  const [l] = party(4); l[0].p.take('cup'); l[0].p.propose(); flush(); l[1].p.answer(true); l[2].p.answer(false); flush(); if (l.some(o => o.p.state.offer || o.p.state.agreed || o.p.cup.state)) bad('odmítnutý turnaj visí'); l[3].held = true; tick(1, l); if (!l[0].p.canCup() || l[0].p.ready !== 3) bad('tři stačí'); l[2].held = true; tick(1, l); if (l[0].p.canCup()) bad('dva nestačí'); l[2].held = false;
   l[0].p.random({}); if (!l[0].p.state?.quick) bad('náhodný'); l[1].held = true; l[1].p.random({}); if (l[1].p.state?.quick) bad('nedohraný hledá soupeře'); for (const o of l) o.p.leave(); flush(); }
 if (tidyText('a'.repeat(500)).length !== 200 || cond({ size: 99 }).size !== 3) bad('úprava vstupů');
 console.log('Selhání:', fail);

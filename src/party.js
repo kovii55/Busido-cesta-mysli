@@ -189,9 +189,9 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
 
   // Kdo může hrát: není v bitvě, nemá nedohranou svou hru a není ve hře v turnaji
   const free = () => P?.men.filter(m => !m.busy && !cup.active(m.id)) ?? [], able = () => !!P && !busy() && !held() && !cup.plays();
-  const CUP_MIN = 4;
+  const enough = n => n === 3 || (n >= 4 && n % 2 === 0); // turnaj: tři hráči, nebo sudý počet od čtyř; tři hrají každý s každým a pak finále
   const api = {
-    get state() { return P; }, get able() { return able(); }, get ready() { return free().length + (able() ? 1 : 0); }, CUP_MIN, get note() { return note; }, clearNote() { note = ''; }, cup, man, MAX,
+    get state() { return P; }, get able() { return able(); }, get ready() { return free().length + (able() ? 1 : 0); }, get note() { return note; }, clearNote() { note = ''; }, cup, man, MAX,
     get size() { return P ? P.men.length + 1 : 0; },
     create(done) { if (P) return done?.(P.code); note = ''; P = blank({ code: net.newCode(), made: done }); keeper(); nest(); tell(); },
     join(code) { code = cleanCode(code); if (code.length !== 6) { note = 'Kód má šest znaků.'; return tell(); } if (P?.code === code) return; if (P) api.leave(); note = ''; P = blank({ code, state: 'joining', o: 999 }); tell(); enter(); },
@@ -205,7 +205,7 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
     seen() { if (P?.unread) P.unread = 0; },
     // výběr podmínek
     canTake: () => able() && !!P?.men.length && P.state === 'on' && !P.quick && !P.offer && !P.agreed && !P.game && !penned() && free().length > 0,
-    canCup: () => able() && P.men.length > 0 && !P.quick && api.ready % 2 === 0 && api.ready >= CUP_MIN && !cup.running(), // sudý počet těch, kdo mají dohráno, a aspoň čtyři
+    canCup: () => able() && P.men.length > 0 && !P.quick && enough(api.ready) && !cup.running(), // počítají se jen ti, kdo mají dohráno
     take(q = 'duel') { if (!api.canTake() || (q === 'cup' && !api.canCup())) return; P.cond = terms({ ...P.cond, q }); if (q === 'cup') P.cond = { q, ...cupCond(P.cond) }; P.pen = { by: P.id, t: now(), cond: P.cond }; sendPen(); tell(); },
     set(c) { if (P?.pen?.by !== P?.id || (c.q === 'cup' && !api.canCup())) return; P.cond = P.pen.cond = terms({ ...P.pen.cond, ...c }); P.pen.t = now(); sendPen(); tell(); },
     drop() { if (!P?.pen || P.pen.by !== P.id) return; P.pen = null; cast({ k: 'pen', on: false }); tell(); },

@@ -20,7 +20,7 @@ export function createCupNet({ now, newCode, id, o, men, man, name, cast, post, 
         if (a && b) res = a.w === b.w ? a : (a.w === m.b) !== (b.w === m.a) ? (a.w === m.b ? a : b) : { w: coin, l: [0, 0] }; // kdo prohru sám přizná, tomu se věří
         else if ((a || b) && now() - (a ?? b).t > 3000) res = a ?? b;
         else if (!a && !b) { const pa = present(m.a), pb = present(m.b); if (!pa || !pb) { if (C.matchOf(Q.cup, m.a)?.i !== m.i && C.matchOf(Q.cup, m.b)?.i !== m.i && (pa || pb)) continue; res = { w: pa ? m.a : pb ? m.b : coin, l: pa || pb ? [pa ? 0.5 : 0, pb ? 0.5 : 0] : [0, 0] }; } }
-        if (res && C.record(Q.cup, m.r, m.i, res.w, res.l)) { moved = true; break; }
+        if (res && C.record(Q.cup, m.r, m.i, res.w, res.l, Q.cup.rounds[m.r].in.filter(t => !present(t)))) { moved = true; break; }
       }
       if (moved) { share(); saw(); tell('turnaj'); }
     }

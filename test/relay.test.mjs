@@ -1,6 +1,7 @@
 // Spojení přes prostředníky: náhradní servery MQTT v paměti, které zprávy ztrácejí, zdržují a padají
-import { packet } from '../src/relay.js';
+import { packet, hello } from '../src/relay.js';
 const fail = {}, bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] < 4) console.log(k, ...x); }, W = ms => new Promise(r => setTimeout(r, ms)), td = new TextDecoder();
+{ const t = u => td.decode(hello(u, 'bX')), f = u => hello(u, 'bX')[9]; if (f('wss://broker.emqx.io:8084/mqtt') !== 2 || f('wss://demo.tbmq.io:443/mqtt') !== 130 || !t('wss://demo.tbmq.io:443/mqtt').endsWith('demo') || f('wss://public.cloud.shiftr.io:443/') !== 194) bad('přihlášení k serveru'); }
 const net = {}, heard = []; let loss = 0;
 const server = u => net[u] ??= { up: true, socks: new Set() };
 globalThis.BusidoBrokers = ['wss://a', 'wss://b', 'wss://c'];

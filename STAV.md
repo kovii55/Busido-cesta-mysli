@@ -286,8 +286,13 @@ Dokud je něco rozehrané, menu místo „změnit“ a HRÁT ukazuje „Pokračo
 **Ostatní:** z rozkazů zmizely řádky ✓ (co kdo splnil v minulém kole), jména nahoře mění jen kameru, „Čekat [x] s“ je v jednom rámečku, v turnaji proti botům nejsou paměťové otázky a Paměť se nehodnotí.
 Testy: `resume`, `v41`, `party`.
 
+## Verze 4.2
+**Turnaj hráčů** jde i ve třech (výjimka), jinak dál jen sudý počet od čtyř. Tři hrají každý s každým, nejhorší vypadne a zbylí dva hrají finále. Lichý počet v kterémkoli kole včetně prvního = každý s každým (`cup.js`). Kdo z turnaje odejde během takového kola, je v něm poslední (`x` u kola), takže nebere místo tomu, kdo hraje dál.
+**Servery:** místo Eclipse a Mosquitto jsou shiftr.io a TBMQ (`relay.js`). Chtějí veřejné jméno, které mají na webu; je v `LOGIN` a není to tajemství. Z notebooku autora odpověděly oba kolem 60 ms, bez ztráty i při 25 zprávách za vteřinu.
+Testy: `cup`, `party`, `relay`.
+
 ## Známé meze
-Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): odpovídají EMQX a HiveMQ, Eclipse a Mosquitto z té sítě ne. Dvě zařízení v různých sítích ještě ne.
+Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): přes EMQX a HiveMQ. Dvě zařízení v různých sítích ještě ne.
 Jeřábí křídla o deseti lidech jsou 15 m napříč a otáčejí se kolem špičky, kde stojí čelo: obrat mezi balvany může trvat i přes půl minuty.
 Keř + obchvat: offline parser rozumí běžným obratům, ne libovolné větě.
 V cizím jazyce rozumí volně psaným rozkazům jen AI. Slovosled vložených slov může občas znít nepřirozeně (překládá se po částech věty).

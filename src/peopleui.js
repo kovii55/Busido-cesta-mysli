@@ -31,7 +31,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
     if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.scrollTop = 1e6;
   }
   const by = id => esc(party.man(id)?.name ?? 'Hráč'), PICK = [['duel', '⚔️ Proti hráči'], ['cup', '🏆 Turnaj hráčů']];
-  const cupWhy = () => `Turnaj hráčů jde navrhnout, jen když je hráčů s dohranou hrou sudý počet a aspoň ${party.CUP_MIN}. Teď takových hráčů: ${party.ready}.`;
+  const cupWhy = () => `Turnaj hráčů můžou hrát tři hráči, nebo sudý počet od čtyř výš. Počítají se jen ti, kdo mají dohranou svou hru. Teď jich je: ${party.ready}.`;
   function terms() { // domluva na bitvě nebo turnaji
     const p = party.state, all = party.size, Q = party.cup.state, on = Q && Q.cup.won === null, held = p.men.filter(m => m.held), names = l => l.map(m => esc(m.name)).join(', ');
     const tree = Q ? `<button class="${on ? 'seal' : 'shout'}" data-pp="tree">🏆 ${on ? party.cup.plays() ? 'Zpět na strom turnaje' : 'Pozorovat strom turnaje' : 'Ukázat strom posledního turnaje'}</button>` : '';
@@ -44,7 +44,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
     if (p.pen?.by === p.id) {
       const c = p.pen.cond, cup = c.q === 'cup', free = party.ready - 1, ok = party.canCup(), base = `<div class="chips">${PICK.map(([v, n]) => `<button data-set="q:${v}" class="${c.q === v ? 'on' : ''}" ${v === 'cup' && !ok && !cup ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
       if (cup) return `${base}${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10'], [0, '🎲 Náhodně']], c.size)}${chips('even', [[1, '⚖️ Souměrné mapy'], ['', '🏞 Různorodé mapy']], c.even ? 1 : '')}
-        <p class="small">${ok ? `Hraje vás ${party.ready} a všichni musí souhlasit. Strom a počet kol se zařídí podle počtu hráčů. Body cti se v turnaji nemění.` : `<b>${cupWhy()}</b>`}</p>${wait}<button class="seal" data-pp="propose" ${ok ? '' : 'disabled'}>Navrhnout turnaj</button><button class="shout" data-pp="drop">Nechat výběr na ostatních</button>`;
+        <p class="small">${ok ? `Hraje vás ${party.ready} a všichni musí souhlasit. Strom a počet kol se zařídí podle počtu hráčů. Body cti se v turnaji nemění.` : `<b>${cupWhy()}</b>`}</p>${ok && party.ready === 3 ? '<p class="small">Nejdřív hraje každý s každým, nejhorší vypadne a zbylí dva hrají finále.</p>' : ''}${wait}<button class="seal" data-pp="propose" ${ok ? '' : 'disabled'}>Navrhnout turnaj</button><button class="shout" data-pp="drop">Nechat výběr na ostatních</button>`;
       return `${base}${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10']], c.size)}${chips('even', [[1, '⚖️ Souměrná mapa'], ['', '🏞 Různorodá mapa']], c.even ? 1 : '')}${chips('time', Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), c.time)}${chips('rated', RATED, c.rated ? 1 : '')}
       <p class="small">${c.even ? 'Obě strany mají stejný terén.' : 'Každá strana má jiný terén a jiný počet úkrytů.'} Čas platí na rozkaz v každé pauze. ${c.rated ? 'Hodnocená bitva mění body cti a AI hodnotí Logiku.' : 'Přátelská bitva se nikam nezapočítá.'}</p>${free > 1 ? '<p class="small">Hraje s tebou ten, kdo návrh přijme první.</p>' : ''}${wait}<button class="seal" data-pp="propose" ${free > 0 ? '' : 'disabled'}>Navrhnout bitvu</button><button class="shout" data-pp="drop">Nechat výběr na ${all > 2 ? 'ostatních' : 'druhém'}</button>`;
     }
@@ -86,7 +86,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
       ${sent.length ? `<h3>Čeká na přijetí</h3>${sent.map(f => `<div class="friend"><div><b>${esc(f.name)}</b><small>${showTag(f.tag)}</small></div><button data-del="${f.uid}" data-now="1">Zrušit</button></div>`).join('')}` : ''}`;
   }
   function status(cup = pick() === 'cupnet') {
-    const p = party.state, o = p?.other; if (!p || p.quick) return cup ? `Jen v party, sudý počet hráčů, aspoň ${party.CUP_MIN}` : 'S přítelem, přes kód, nebo náhodný soupeř';
+    const p = party.state, o = p?.other; if (!p || p.quick) return cup ? 'Jen v party, tři hráči nebo sudý počet od čtyř' : 'S přítelem, přes kód, nebo náhodný soupeř';
     if (party.cup.plays()) return 'Turnaj právě běží'; const many = p.men.length > 1 ? `${party.size} hráčů v party` : null;
     return !o ? p.state === 'wait' ? `Kód ${p.code}, čeká se na ostatní` : 'Spojuji se…' : p.offer ? p.offer.mine ? 'Čeká se na odpověď na tvůj návrh' : `${by(p.offer.by)} má pro tebe návrh` : mine() ? 'Hrát s nimi můžeš, až dohraješ svou hru' : p.pen && p.pen.by !== p.id ? `${by(p.pen.by)} vybírá…` : many ?? `${esc(o.name)}: ${o.held ? 'dohrává svou hru' : o.busy ? 'je v bitvě' : 'domluvte si bitvu'}`;
   }

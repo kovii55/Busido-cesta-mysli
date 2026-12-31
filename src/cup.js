@@ -38,16 +38,18 @@ export function matchOf(cup, team) {
 export function standings(cup, r) {
   const q = luck(cup, r, 991), t = Object.fromEntries(cup.rounds[r].in.map(k => [k, { team: k, wins: 0, played: 0, diff: 0, lot: q() }]));
   for (const m of cup.rounds[r].m) if (m.w !== null) { t[m.w].wins++; t[m.a].played++; t[m.b].played++; t[m.a].diff += m.l[0] - m.l[1]; t[m.b].diff += m.l[1] - m.l[0]; }
-  return Object.values(t).sort((a, b) => b.wins - a.wins || b.diff - a.diff || b.lot - a.lot);
+  const away = cup.rounds[r].x ?? [], here = s => away.includes(s.team) ? 0 : 1; // kdo z turnaje odešel, je poslední a nebere místo tomu, kdo hraje dál
+  return Object.values(t).sort((a, b) => here(b) - here(a) || b.wins - a.wins || b.diff - a.diff || b.lot - a.lot);
 }
 export const roundDone = (cup, r = cup.rounds.length - 1) => cup.rounds[r].m.every(m => m.w !== null);
 export const lastOf = (cup, r) => cup.rounds[r].t === 'rr' && roundDone(cup, r) ? standings(cup, r).at(-1).team : null;
 // kdo z kola postoupil, v pořadí ve stromu
 export const through = (cup, r) => !roundDone(cup, r) ? null : cup.rounds[r].t === 'ko' ? cup.rounds[r].m.map(m => m.w) : cup.rounds[r].in.filter(k => k !== lastOf(cup, r));
 // w = číslo vítězného týmu, l = [kolik životů zbylo a, b] (0 až 1)
-export function record(cup, r, i, w, l = [0, 0]) {
+export function record(cup, r, i, w, l = [0, 0], away = []) { // away = týmy, které z turnaje odešly
   const m = cup.rounds[r]?.m[i]; if (!m || m.w !== null || r !== cup.rounds.length - 1 || (w !== m.a && w !== m.b)) return false;
   m.w = w; m.l = [0, 1].map(k => Math.round(Math.max(0, Math.min(1, Number(l[k]) || 0)) * 100) / 100); cup.rev++;
+  if (cup.rounds[r].t === 'rr' && roundDone(cup, r) && Array.isArray(away)) { const x = cup.rounds[r].in.filter(k => away.includes(k)); if (x.length) cup.rounds[r].x = x; }
   if (roundDone(cup, r)) openRound(cup, through(cup, r));
   return true;
 }
@@ -73,7 +75,7 @@ export function safeCup(c) {
     const teams = c.teams.map(t => ({ n: String(t?.n ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 18) || '?', ...(typeof t?.id === 'string' ? { id: t.id.slice(0, 24) } : {}), ...(t?.bot ? { bot: true, p: Math.max(0.1, Math.min(1, Number(t.p) || 0.6)) } : {}), ...(t?.me ? { me: true } : {}) }));
     const out = newCup({ id: String(c.id ?? '').slice(0, 24), kind: c.kind, size: c.size, even: c.even, teams, seed: c.seed });
     // strom se poskládá znovu z výsledků, takže nemůže být nesmyslný
-    for (let r = 0; r < c.rounds.length && out.won === null; r++) { const m = c.rounds[r]?.m; if (!Array.isArray(m) || m.length !== out.rounds[r]?.m.length) return null; m.forEach((q, i) => { if (q?.w !== null && q?.w !== undefined) record(out, r, i, q.w, q.l); }); if (out.rounds.length === r + 1) break; }
+    for (let r = 0; r < c.rounds.length && out.won === null; r++) { const m = c.rounds[r]?.m; if (!Array.isArray(m) || m.length !== out.rounds[r]?.m.length) return null; m.forEach((q, i) => { if (q?.w !== null && q?.w !== undefined) record(out, r, i, q.w, q.l, c.rounds[r].x); }); if (out.rounds.length === r + 1) break; }
     out.rev = Math.max(out.rev, Number.isSafeInteger(c.rev) ? Math.min(c.rev, 1e6) : 0); return out;
   } catch { return null; }
 }

@@ -1,7 +1,10 @@
 // Spojení hráčů přes prostředníky: nikdo se nepřipojuje přímo k druhému, takže se hráči navzájem nedozvědí adresu svého zařízení (IP) a spojí se z jakékoli sítě.
 // Prostředníci jsou veřejné servery MQTT přes zabezpečený WebSocket. Obsah nepřečtou: všechno je zašifrované klíčem, který si obě hry domluví mezi sebou.
 // Relay se chová jako Peer z PeerJS (open, connection, disconnected, error; connect, disconnect, reconnect, destroy), takže zbytek hry o výměně neví.
-const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://public.cloud.shiftr.io:443/', 'wss://demo.tbmq.io:443/mqtt'];
+// Dva z nich chtějí jméno; je veřejné a stejné pro všechny (píšou ho na svém webu), žádné tajemství to není
+const LOGIN = { 'wss://public.cloud.shiftr.io:443/': ['public', 'public'], 'wss://demo.tbmq.io:443/mqtt': ['demo'] };
+export const hello = (url, id) => { const [user, pass] = (globalThis.BusidoLogin ?? LOGIN)[url] ?? []; return packet(0x10, str('MQTT'), [4, 2 | (user ? 128 : 0) | (pass ? 64 : 0), 0, 150], str(id), user ? str(user) : [], pass ? str(pass) : []); };
 const ROOT = 'busido3/', te = new TextEncoder(), td = new TextDecoder(), C = () => globalThis.crypto.subtle;
 const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join(''), rand = n => crypto.getRandomValues(new Uint8Array(n));
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), un64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
@@ -19,7 +22,7 @@ class Line {
     if (this.dead) return; clearTimeout(this.timer); let ws; const Sock = globalThis.BusidoSocket ?? WebSocket;
     try { ws = this.ws = new Sock(this.url, 'mqtt'); } catch { return this.later(); }
     ws.binaryType = 'arraybuffer'; this.buf = new Uint8Array(0); this.heard = Date.now();
-    ws.onopen = () => ws === this.ws && this.put(packet(0x10, str('MQTT'), [4, 2, 0, 150], str('b' + hex(rand(10)))));
+    ws.onopen = () => ws === this.ws && this.put(hello(this.url, 'b' + hex(rand(10))));
     ws.onmessage = e => { if (ws === this.ws) { this.heard = Date.now(); this.feed(new Uint8Array(e.data)); } };
     ws.onclose = ws.onerror = () => { if (ws === this.ws) this.drop(); };
   }
