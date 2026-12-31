@@ -1,6 +1,7 @@
 // Diktování: rozpoznávač řeči v prohlížeči přepisuje živě, slovo se ale ukáže až po chvilce, když se už nemění.
 // Potom se zkomolená jména a zbraně srovnají podle bitvy a na konci může celý text doladit AI.
 import { plain } from './places.js';
+import { speech, foreign } from './lang.js';
 
 // --- ustálení slov: slovo projde, když se delay ms nezměnilo, nebo ho rozpoznávač potvrdil ---
 export function createSteady(delay = 750) {
@@ -26,6 +27,7 @@ function distance(a, b) {
 const sound = t => plain(t).replace(/[^a-z]/g, '').replace(/[yj]/g, 'i').replace(/w/g, 'v').replace(/sh/g, 's').replace(/ch/g, 'c').replace(/(.)\1+/g, '$1');
 // terms: [[kmen, jak se píše]] – zbytek slova (koncovka) zůstane, jak byl
 export function fixWords(text, terms) {
+  if (foreign()) return text; // koncovky zná jen čeština, jinde slova doladí AI
   return text.replace(/[\p{L}]+/gu, word => {
     const w = sound(word); if (w.length < 4) return word;
     let best = null;
@@ -62,7 +64,7 @@ export function createVoice(io, { Recognition = globalThis.SpeechRecognition ?? 
     if (live) io.note(`🔴 Poslouchám… ${rest ? `<i>${esc(rest)}</i>` : ''}`);
   }
   function open() {
-    const mine = token; rec = new Recognition(); rec.lang = 'cs-CZ'; rec.interimResults = true; rec.maxAlternatives = 1;
+    const mine = token; rec = new Recognition(); rec.lang = speech(); rec.interimResults = true; rec.maxAlternatives = 1;
     rec.continuous = !android; // na Androidu souvislý režim slova zdvojuje, místo toho se poslech sám obnovuje
     if (bias && globalThis.SpeechRecognitionPhrase && 'phrases' in rec) try { rec.phrases = io.phrases().map(p => new SpeechRecognitionPhrase(p, 4)); } catch {}
     rec.onresult = e => {

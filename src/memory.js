@@ -5,6 +5,7 @@ import { ALLIES, NAMES, STEMS } from './plan.js';
 import { shapeName, SQUADS } from './formations.js';
 import { plain } from './places.js';
 import { rng } from './terrain.js';
+import { foreign, tr, counted } from './lang.js';
 
 const quote = f => `„${f.name}“`;
 const lateral = x => x < -4 ? 'vlevo' : x > 4 ? 'vpravo' : 'uprostřed';
@@ -440,7 +441,12 @@ export function localGrade(sim, q, answer) {
     if (p.count) { const part = parts.find(x => p.count[0].test(x)); return !!part && numberRe(p.count[1]).test(part); }
     return parts.some(x => p.yes.test(x) && !(p.no ?? []).some(re => re.test(x)));
   };
-  const ok = q.points.map(p => p.yes || p.count ? hit(p) : false), n = ok.filter(Boolean).length;
+  // v jiném jazyce rozhodují slova přeloženého správného údaje
+  const said = plain(answer), abroad = p => {
+    if (p.count) { const part = plain(tr(p.label ?? p.what)).match(/\p{L}{4,}/gu)?.[0]?.slice(0, 5); return (numberRe(p.count[1]).test(answer) || counted(said, p.count[1])) && (q.points.length < 2 || !part || said.includes(part)); }
+    const words = plain(tr(p.label ?? p.what).replace(/^[^:]{0,14}: /, '')).match(/\p{L}{3,}/gu) ?? []; return words.length > 0 && words.filter(x => said.includes(x.slice(0, 5))).length >= Math.max(1, words.length * 0.6);
+  };
+  const ok = q.points.map(p => p.yes || p.count ? hit(p) || (foreign() && abroad(p)) : false), n = ok.filter(Boolean).length;
   const score = Math.round(100 * n / (q.points.length || 1)), can = allowed(q, score, answer);
   const type = ['alert', 'ready', 'edge', 'misled'].find(e => can.includes(e)) ?? 'none';
   return { score, comment: n === q.points.length ? 'Všechno správně.' : `Chybělo nebo nesedělo: ${q.points.filter((_, i) => !ok[i]).map(p => p.label ?? p.what).join(', ')}.`,

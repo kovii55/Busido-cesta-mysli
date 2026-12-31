@@ -27,7 +27,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
   }
   function lines(box) { // nová zpráva překreslí jen řádky, takže klávesnice zůstane otevřená
     const el = box?.querySelector('.lines'), p = party.state; if (!el || !p) return;
-    const h = p.chat.map(m => m.sys ? `<p class="sys">${esc(m.sys)}</p>` : `<p class="${m.me ? 'mine' : ''}"><b>${m.me ? 'Ty' : esc(m.from)}:</b> ${esc(m.x)}</p>`).join('') || '<p class="sys">Napiš něco do chatu.</p>';
+    const h = p.chat.map(m => m.sys ? `<p class="sys">${esc(m.sys)}</p>` : `<p class="${m.me ? 'mine' : ''}"><b>${m.me ? 'Ty' : `<span data-raw>${esc(m.from)}</span>`}:</b> <span data-raw>${esc(m.x)}</span></p>`).join('') || '<p class="sys">Napiš něco do chatu.</p>';
     if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.scrollTop = 1e6;
   }
   const by = id => esc(party.man(id)?.name ?? 'Hráč'), PICK = [['duel', '⚔️ Proti hráči'], ['cup', '🏆 Turnaj hráčů']];

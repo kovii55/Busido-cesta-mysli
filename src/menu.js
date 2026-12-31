@@ -10,6 +10,8 @@ import { createPeople } from './peopleui.js';
 import { createCloud } from './cloud.js';
 import { createAccount } from './accountui.js';
 import { createCup } from './cupui.js';
+import * as lang from './lang.js';
+import { loadSettings, callTacticalAI, lineup } from './ai.js';
 import { FIREBASE } from './firebase.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -23,7 +25,7 @@ const SCENES = { ryze: 3, sakura: 4, podzim: 5, bambus: 21, zima: 25 }; // míst
 
 export const campOf = theme => SCENES[theme] ?? 3;
 
-export function createMenu({ root, view, start, startStory, showSettings, scene, startDuel, startCup, full, version, closing }) {
+export function createMenu({ root, view, start, startStory, showSettings, scene, startDuel, startCup, startLesson, full, version, closing }) {
   let screen = null, pick = store.lastPick(), tab = 'helmet', sure = false, note = '', buying = '';
   const earned = () => Object.entries(store.BADGES).filter(([k]) => store.hasBadge(k)).map(([, b]) => `${b[0]} ${b[1]}`);
   const games = createMini({ root, back: () => api.show('mini'), badges: earned, today: () => store.dayOf() });
@@ -57,6 +59,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     get live() { return ['home', 'modes', 'editor'].includes(screen); }, // jen tady je za menu vidět 3D
     area() { const t = root.querySelector('.mtop'), b = root.querySelector('.mbot'); return { top: t?.getBoundingClientRect().bottom ?? 0, bottom: b?.getBoundingClientRect().top ?? innerHeight }; },
     join(code) { api.show('duel'); party.join(code); },
+    choose(v) { pick = v; },
     show(s, say) {
       const back = screen === null;
       if (back) { const keys = Object.keys(SCENES); scene(SCENES[keys[new Date().getDate() % keys.length]]); }
@@ -73,6 +76,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
   const mode = () => { // co spustí HRÁT
     if (pick === 'duel') return ['Proti hráči', people.status(), '', '🤝'];
     if (pick === 'cupnet') return ['Turnaj hráčů', people.status(true), '', '🏆'];
+    if (pick === 'tutorial') return ['Tutoriál', 'První bitva s rádcem, který ti všechno ukáže', '', '🎓'];
     if (pick === 'cup') return ['Turnaj proti botům', 'Vyřazovací strom, kdo prohraje, vypadne', '', '🎌'];
     if (pick === 'story') { const s = story.load(); return ['Příběh', s && s.step !== 'done' ? esc(story.heading(s)) : 'Rozhodnutí, stopy a bitvy, které z nich plynou', '', '📜']; }
     return MODES[pick];
@@ -102,7 +106,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     },
     modes() {
       const inParty = !!party.state?.other && !party.state.quick, off = inParty ? ' disabled' : ''; // v party jen režimy pro víc hráčů
-      return `<div class="sheet mbot">${back('Vyber režim')}${inParty ? '<p class="small">Jsi v party, takže jde vybrat jen Proti hráči a Turnaj hráčů. Ostatní režimy jsou pro jednoho.</p>' : ''}${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === pick ? ' on' : ''}" data-size="${k}"${off}><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join('')}
+      return `<div class="sheet mbot">${back('Vyber režim')}${inParty ? '<p class="small">Jsi v party, takže jde vybrat jen Proti hráči a Turnaj hráčů. Ostatní režimy jsou pro jednoho.</p>' : ''}<button class="big-mode${pick === 'tutorial' ? ' on' : ''}" data-size="tutorial"${off}><span class="ico">🎓</span><span><b>Tutoriál</b><small>První bitva s rádcem. Asi pět minut, nic se nezapočítává.</small></span></button>${Object.entries(MODES).map(([k, [n, vs, t, i]]) => `<button class="big-mode${+k === pick ? ' on' : ''}" data-size="${k}"${off}><span class="ico">${i}</span><span><b>${n} · ${vs}</b><small>${t}</small></span></button>`).join('')}
         <button class="big-mode${pick === 'duel' ? ' on' : ''}" data-size="duel"><span class="ico">🤝</span><span><b>Proti hráči</b><small>Party s přítelem nebo přes kód, případně náhodný soupeř.</small></span></button>
         <button class="big-mode${pick === 'cupnet' ? ' on' : ''}" data-size="cupnet"><span class="ico">🏆</span><span><b>Turnaj hráčů</b><small>Celá party proti sobě. Jen v party se sudým počtem hráčů.</small></span></button>
         <button class="big-mode${pick === 'cup' ? ' on' : ''}" data-size="cup"${off}><span class="ico">🎌</span><span><b>Turnaj proti botům</b><small>Vyřazovací strom, kdo prohraje, vypadne.</small></span></button>
@@ -145,7 +149,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
       return `<div class="page">${back('Minihry')}${games.overview()}</div>`;
     },
     data() {
-      return `<div class="page">${back('Nastavení')}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
+      return `<div class="page">${back('Nastavení')}${tongues()}<h3>Umělá inteligence</h3><p class="small">Vymýšlí hlášení zvědů a záměr nepřítele, rozumí rozkazům, ptá se na paměť a hodnotí. Bez ní hra funguje, ale jednodušeji.</p><button class="seal" data-ai>Nastavení AI a test spojení</button>
         <h3>Celá obrazovka</h3><p class="small">Tlačítko ⛶ schová řádek prohlížeče. Natrvalo: v Chromu otevři nabídku ⋮ a dej „Přidat na plochu“ (Instalovat). Hra se pak spouští z plochy jako aplikace.</p>
         <h3>Účet</h3><div id="ucet"></div>
         ${cloud.signed ? '' : `<h3>Záloha postupu</h3><p class="small">Výsledky, odznaky, příběh a vzhled Velitele jsou uložené jen v tomhle prohlížeči. API klíč v záloze není.</p>
@@ -153,6 +157,23 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
         <h3>Začít od nuly</h3><p class="small">Smaže výsledky, hodnost, odznaky, příběh, minihry i vzhled Velitele. Nastavení AI zůstane.</p><button class="shout" data-wipe>${sure ? 'Opravdu smazat všechno? Nejde to vrátit' : 'Smazat celý postup'}</button>`}</div>`;
     },
   };
+
+  // Výběr jazyka: hotové jazyky se načtou hned, ostatní přeloží AI hráče a překlad zůstane v prohlížeči
+  let tongue = '', working = false;
+  function tongues() {
+    const c = lang.current(), pick = l => l.map(k => `<option value="${k}" ${k === c ? 'selected' : ''}>${lang.LANGS[k].name}</option>`).join(''), more = Object.keys(lang.LANGS).filter(k => !lang.READY.includes(k)), own = !lang.READY.includes(c), key = lineup(loadSettings()).length > 0, left = own && !lang.finished(c);
+    return `<h3>Výběr jazyka</h3><label data-raw class="tongue">🌐 <select id="tongue" aria-label="Language">${pick(lang.READY)}<optgroup label="${lang.tr('Přeloží tvoje AI')}">${pick(more)}</optgroup></select></label>
+      ${own ? `<p class="small">${key ? 'Tenhle jazyk hře přeloží tvoje AI, trvá to pár minut. Co ještě není hotové, je anglicky.' : 'Tenhle jazyk hře přeloží tvoje AI. Zatím nemáš vyplněný žádný klíč, takže je hra anglicky.'}</p>` : ''}
+      ${left && key ? `<button class="seal" data-translate ${working ? 'disabled' : ''}>${lang.started(c) ? 'Dokončit překlad' : 'Přeložit hru pomocí AI'}</button>` : ''}
+      ${c !== 'cs' ? '<p class="small">Rozkazům psaným vlastními slovy a odpovědím rozumí v tomhle jazyce jen AI. Klikání na mapě a hotové příklady fungují i bez ní.</p>' : ''}<p class="small" id="tongueNote">${esc(tongue)}</p>`;
+  }
+  const saying = t => { tongue = t; const el = root.querySelector('#tongueNote'); if (el) el.textContent = t; };
+  async function translate() {
+    const c = lang.current(); if (working) return; working = true; tongue = ''; draw();
+    try { await lang.translateAll(c, (prompt, check) => callTacticalAI(loadSettings(), prompt, check, 0.2, true, true).then(r => r.json), (n, all) => saying(`Překládám… ${Math.round(100 * n / all)} %`)); tongue = 'Přeloženo.'; }
+    catch (e) { tongue = `Překlad se přerušil: ${String(e.message).slice(0, 160)} Hotová část zůstala.`; }
+    working = false; if (api.open && screen === 'data') draw();
+  }
 
   function draw() {
     const old = root.querySelector('.opts, .page, .sheet')?.scrollTop ?? 0;
@@ -162,7 +183,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     const on = (q, fn) => root.querySelectorAll(q).forEach(b => b.onclick = () => fn(b));
     go(root); people.draw(); if (['turnaj', 'strom'].includes(screen)) cup.wire(root);
     on('[data-mini]', b => games.start(b.dataset.mini));
-    on('[data-play]', () => pick === 'cup' ? api.show('turnaj') : pick === 'cupnet' ? api.show('duel') : ['duel', 'story'].includes(pick) ? api.show(pick) : start(pick)); on('[data-story]', startStory);
+    on('[data-play]', () => pick === 'tutorial' ? startLesson() : pick === 'cup' ? api.show('turnaj') : pick === 'cupnet' ? api.show('duel') : ['duel', 'story'].includes(pick) ? api.show(pick) : start(pick)); on('[data-story]', startStory);
     on('[data-restart]', () => { if (!sure) { sure = true; return draw(); } sure = false; story.save(null); draw(); });
     on('[data-size]', b => { const v = b.dataset.size; pick = +v || v; store.savePick(pick); api.show('home'); });
     on('[data-reset]', () => { if (!sure) { sure = true; return draw(); } sure = false; store.resetImprovement(); draw(); });
@@ -176,6 +197,8 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     on('[data-opt]', b => { buying = ''; const p = store.profile(); p[tab] = b.dataset.opt; store.saveProfile(p); view.cam.weapon = p.weapon; view.setLook(store.lookOf(p)); draw(); });
     const acc = root.querySelector('#ucet'); if (acc) account.attach(acc);
     on('[data-wipe]', () => { if (!sure) { sure = true; return draw(); } sure = false; if (cloud.signed) return; store.resetAll(); note = 'Postup je smazaný, začínáš od nuly.'; view.setLook(store.lookOf(store.profile())); draw(); });
+    const say = root.querySelector('#tongue'); if (say) say.onchange = async () => { const want = say.value; tongue = ''; try { await lang.setLang(want); } catch { tongue = 'Jazyk se nepodařilo načíst. Zkontroluj internet.'; } if (screen === 'data') draw(); if (!lang.READY.includes(want) && !lang.finished(want) && lineup(loadSettings()).length) translate(); };
+    on('[data-translate]', translate);
     on('[data-ai]', showSettings); on('[data-full]', full);
     on('[data-export]', () => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.exportData()], { type: 'application/json' })); a.download = `busido-zaloha-${store.dayOf()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);

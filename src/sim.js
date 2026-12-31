@@ -17,7 +17,7 @@ export const WEAPONS = {
   wakizasi: { name: 'Wakizaši', range: 1.4, dmg: 17, cd: 0.55, info: 'Krátký meč. Slabší, ale velmi rychlý a nosič běží nejrychleji. Dobrý na obchvaty.' },
   kusarigama: { name: 'Kusarigama', range: 3.1, dmg: 15, cd: 1.6, ranged: true, thrown: true, speed: 13, info: 'Srp na řetězu, bojuje jako střelec: hází závaží na krátkou vzdálenost a drží si odstup. Zásah nepřítele na chvíli zamotá, takže se nemůže hýbat ani útočit.' },
   suriken: { name: 'Šuriken', range: 9, dmg: 11, cd: 1.3, ranged: true, thrown: true, speed: 19, info: 'Vrhací hvězdice. Krátký dostřel a malé zranění, zato rychlé vrhy i za chůze.' },
-  tate: { name: 'Tate', range: 1.4, dmg: 15, cd: 1.3, info: 'Štít. Zepředu ubere třetinu rány nablízko a 70 % ze střely; sám útočí slabě a nosič jde pomaleji.' },
+  tate: { name: 'Tate', range: 1.4, dmg: 15, cd: 1.3, info: 'Štít. Zepředu ubere 40 % rány nablízko a 70 % ze střely; sám útočí slabě a nosič jde pomaleji.' },
 };
 export const SHOT = 0.92; // do porostu se střílí z téhle části dostřelu
 const SPEED = 3.6, RADIUS = 0.6, SNEAK = 2.6; // SNEAK = kam až se dojde v podřepu
@@ -869,12 +869,13 @@ export function remoteShot(sim, src, tgt, blind) { fire(sim, src, tgt, blind ? '
 
 function hurt(sim, src, tgt, dmg) {
   if (sim.net && !sim.net.stand && tgt.team === 'enemy') { sim.net.last[tgt.id] = src.id; sim.net.out.push(['h', mate(sim, src), mate(sim, tgt), src.hidden ? 1 : 0]); return; } // ránu vyhodnotí soupeřovo zařízení
+  if (sim.easy && tgt.team === 'ally') dmg = Math.max(1, Math.round(dmg * sim.easy)); // tutoriál odpouští chyby
   if (tgt.brace?.includes(src.id) && WEAPONS[src.weapon].ranged) { dmg = Math.round(dmg * 0.35); tgt.brace = null; sim.log.push({ t: sim.t, text: `${tgt.name} střelu čekal a uhnul` }); }
   if (src.edge?.includes(tgt.id)) { dmg = Math.round(dmg * 1.35); src.edge = null; }
   if (tgt.misled) { dmg = Math.round(dmg * 1.25); tgt.misled = false; }
   if (tgt.weapon === 'tate') {
     const a = Math.atan2(src.x - tgt.x, src.z - tgt.z);
-    if (Math.abs(Math.atan2(Math.sin(a - tgt.face), Math.cos(a - tgt.face))) < 1.1) dmg = Math.round(dmg * (WEAPONS[src.weapon].ranged ? 0.3 : 0.67));
+    if (Math.abs(Math.atan2(Math.sin(a - tgt.face), Math.cos(a - tgt.face))) < 1.1) dmg = Math.round(dmg * (WEAPONS[src.weapon].ranged ? 0.3 : 0.6));
   }
   // taktika se vyplácí: rána do zad, přepad z porostu, a spolubojovníci těsně vedle sebe se kryjí
   const melee = !WEAPONS[src.weapon].ranged, side = Math.atan2(src.x - tgt.x, src.z - tgt.z) - tgt.face;

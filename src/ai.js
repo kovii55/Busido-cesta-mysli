@@ -2,6 +2,7 @@
 import { ACTIONS, EVENTS, ALLIES, NAMES } from './plan.js';
 import { WEAPONS, markNo, anon, formationIn, membersOf } from './sim.js';
 import { SHAPES, SQUADS } from './formations.js';
+import { note as inLanguage } from './lang.js';
 
 const KEY = 'busido.ai', GOOGLE = 'https://generativelanguage.googleapis.com/v1beta';
 // Poskytovatelé AI. Každý dotaz hry je úplný sám o sobě, takže při přepnutí na jinou AI se žádný kontext neztratí.
@@ -238,7 +239,8 @@ function rest(q, e) {
 
 // check(json) vyhodí chybu, když je odpověď nepoužitelná: model dostane jednu šanci ji opravit.
 // Když AI do chvíle neodpoví nebo selže, zeptáme se současně další; platí první použitelná odpověď.
-export async function callTacticalAI(s, prompt, check = () => {}, temperature = 0.2, keep = false) {
+export async function callTacticalAI(s, prompt, check = () => {}, temperature = 0.2, keep = false, plain = false) {
+  if (!plain) prompt += inLanguage(); // texty pro hráče v jazyce, který si zvolil
   const all = runners(s), errors = [], mine = Object.assign(new Set(), { keep }), epoch = stopped, begun = Date.now(), halted = () => !keep && stopped !== epoch;
   if (!all.length) throw new Error(`Chybí API klíč (Nastavení AI)${s.provider !== 'offline' ? ': ' + PROVIDERS[s.provider].name : ''}.`);
   let list = all.filter(q => (resting.get(nameOf(q))?.until ?? 0) < Date.now());
@@ -285,4 +287,4 @@ export async function callTacticalAI(s, prompt, check = () => {}, temperature = 
   throw new Error(errors.join('\n\n'));
 }
 // zkouška jediné AI, bez záloh
-export const testAI = (s, id) => callTacticalAI({ ...s, provider: id, ...Object.fromEntries(Object.entries(PROVIDERS).filter(([k]) => k !== id).map(([, p]) => [p.key, ''])), ...(id !== 'openai' ? { baseUrl: '' } : {}) }, 'Odpověz pouze JSON objektem {"ok":true}.');
+export const testAI = (s, id) => callTacticalAI({ ...s, provider: id, ...Object.fromEntries(Object.entries(PROVIDERS).filter(([k]) => k !== id).map(([, p]) => [p.key, ''])), ...(id !== 'openai' ? { baseUrl: '' } : {}) }, 'Odpověz pouze JSON objektem {"ok":true}.', undefined, undefined, undefined, true);

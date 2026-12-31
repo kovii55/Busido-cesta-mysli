@@ -5,6 +5,7 @@ import { validatePlan } from './plan.js';
 import { makeSim, applyPlan, step } from './sim.js';
 import { loadSettings, callTacticalAI, buildPrompt } from './ai.js';
 import * as planner from './planner.js';
+import { foreign, offlineOrders, original } from './lang.js';
 
 const formsOf = p => [...(p.forms ?? []), ...(p.formation?.order ? [p.formation] : []), ...Object.values(p.per ?? {}).map(q => q.formation).filter(f => f?.order), ...(p.march?.order?.length ? [p.march] : [])];
 const kin = (a, b) => a === b || [a, b].sort().join() === 'arrow,wedge'; // malý šíp je klín
@@ -68,7 +69,9 @@ export async function tryOrder(world, text, { before = [], offline = false } = {
 }
 
 export async function understand({ sim, d, text, only = null, first = true, s = loadSettings() }) {
-  const local = parseOrder(text, sim, only), usable = p => Object.keys(p.units).length || p.formation || p.forms?.length || p.end?.length || p.tail || p.squads || p.per || p.suspects?.length;
+  const said = original(text), czech = !foreign() || said !== text; text = said; // hotový příklad v jiném jazyce → jeho česká podoba
+  let local = parseOrder(czech ? text : '', sim, only); // cizí slova by čeština pochopila špatně, řídíme se jen AI
+  const usable = p => Object.keys(p.units).length || p.formation || p.forms?.length || p.end?.length || p.tail || p.squads || p.per || p.suspects?.length;
   let plan = null, raw, source = 'offline parser', note = [], byAI = false;
   if (s.provider !== 'offline') {
     try {
@@ -86,6 +89,10 @@ export async function understand({ sim, d, text, only = null, first = true, s = 
       for (const u of Object.values(plan.units)) for (const q of u.steps) if (q.type === 'hold_position') q.guard = true; // „drž“ z rozkazu = bránit místo
     } catch (e) { note = ['AI selhala, použit offline parser.', e.message]; }
   }
+  if (!byAI && !czech) { // bez AI: slovenštině rozbor češtiny většinou rozumí, ostatním jazykům ne
+    if (offlineOrders()) local = parseOrder(text, sim, only);
+    else return { plan: validatePlan(local, sim.world), local, byAI, note: ['Bez AI hra rozumí psaným rozkazům jen česky. Naklikej rozkaz na mapě, ťukni na hotový příklad, nebo zapni AI v Nastavení (⚙).', ...note.slice(1)], source, raw, ok: false };
+  }
   if (!byAI) { plan = validatePlan(local, sim.world); note.push(...local.notes); }
   else for (const id of local.quiet) { // „bez boje“ hlídáme i po AI
     const u = plan.units[id];
@@ -94,7 +101,7 @@ export async function understand({ sim, d, text, only = null, first = true, s = 
   }
   plan.suspects = [...new Set([...(plan.suspects ?? []), ...local.suspects])];
   if (only) plan.solo = [only]; else { const inForm = formsOf(plan).flatMap(f => f.order); plan.solo = [...new Set([...local.solo, ...(byAI ? plan.solo ?? [] : [])])].filter(id => !inForm.includes(id)); }
-  if (byAI && !only) fixForms(plan, local, norm(text));
-  if (byAI) { trim(plan, norm(text)); note.push(...local.notes.filter(n => /^Takové místo/.test(n))); }
+  if (byAI && !only && czech) fixForms(plan, local, norm(text));
+  if (byAI && czech) { trim(plan, norm(text)); note.push(...local.notes.filter(n => /^Takové místo/.test(n))); }
   return { plan, local, byAI, note, source, raw, ok: !!usable(plan) || local.skip || local.ask.length > 0 };
 }

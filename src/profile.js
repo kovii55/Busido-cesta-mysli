@@ -139,7 +139,7 @@ export const card = () => { const all = battles(), l = all.filter(b => !b.cup), 
 export const rankName = p => RANKS[at(p)][1];
 
 // co spouští HRÁT: 3, 5, 10, duel nebo story
-export const lastPick = () => { const v = read(K.pick, null); return ['duel', 'story', 'cup', 'cupnet'].includes(v) ? v : lastMode(); };
+export const lastPick = () => { const v = read(K.pick, null); return ['duel', 'story', 'cup', 'cupnet', 'tutorial'].includes(v) ? v : v === null && read(K.mode, null) === null && !battles().length ? 'tutorial' : lastMode(); }; // úplně nový hráč začíná tutoriálem
 export const savePick = v => { write(K.pick, v); if ([3, 5, 10].includes(v)) saveMode(v); };
 export const lastMode = () => [3, 5, 10].includes(read(K.mode, 3)) ? read(K.mode, 3) : 3;
 export const saveMode = m => write(K.mode, m);

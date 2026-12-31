@@ -6,7 +6,7 @@ Při pokračování: přiložit celý ZIP (nebo repozitář) a napsat, co upravi
 - sim.js – stepQueue, zbraně, nepřátelé · parser.js – offline čeština · ai.js – Gemini/Gemma/OpenAI
 - scenery.js – vzhled krajiny
 - memory.js – hlášení, fakta, paměťové otázky
-- planner.js – rozkazy z mapy
+- planner.js – rozkazy z mapy · tutor.js – tutoriál · lang.js – jazyky
 - render.js – 3D a kamery · main.js – fáze a UI · index.html – vzhled
 Sestavení: `npm i && node build.mjs` → dist/index.html · Test: `node test/sim.test.mjs`
 
@@ -243,6 +243,14 @@ s nastavitelným odstupem 2–10 m).
 - V party jde z režimů vybrat jen Proti hráči a Turnaj hráčů.
 - Zkoušky: nová `cup`, přepsaná `party` (šest hráčů, prostředník, odchod zakladatele, výpadky, turnaje 2 až 8 hráčů).
 
+## Verze 3.8 – Tutoriál, výběr jazyka, štít Tate 40 %, dva chaty
+- Štít Tate zepředu ubere 40 % rány nablízko (dřív 33 %) a 70 % ze střely.
+- Režim Tutoriál (`tutor.js`): 15 pokynů s bublinou a zvýrazněným tlačítkem, pevná mapa (`SEED`), tři slabší nepřátelé, zranění našich je sníženo (`sim.easy`). Nic se neukládá do Pokroku. Nový hráč ho má předvolený (`lastPick` v profile.js), pak platí poslední vybraný režim. Kdo už hrál, tomu se výběr nezměnil.
+- Výběr jazyka v Nastavení (`lang.js`): hra uvnitř běží česky a překládá se až text na stránce (MutationObserver), takže spolu můžou hrát hráči s různými jazyky. Hotové: čeština, angličtina, slovenština, němčina (`jazyky/*.json`). Dalších 25 jazyků přeloží AI hráče po částech; překlad je v localStorage `busido.preklad.<kód>`, přerušený naváže, nehotové texty jsou anglicky.
+- AI dostává jazyk hráče (`note()`), diktování se přepne taky. Bez AI hra rozumí psaným rozkazům jen česky (slovensky zhruba); klikání a hotové příklady fungují ve všech jazycích.
+- `CLAUDE.md` = pravidla pro každý chat, `VZKAZY.md` = vzkazy mezi chaty, `nastroje/sestav.sh` a `nastroje/testy.sh`.
+- Zkoušky: nové `lang` (úplnost slovníků, texty z bitev, rozkazy a odpovědi v cizím jazyce) a `tutor`.
+
 ## Až bude hra hotová (přání hráče)
 Po prvním rozkazu nepůjde bitvu vzdát, jen pozastavit nebo odejít. Bitva se průběžně uloží a po zapnutí se musí dohrát;
 jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
@@ -254,5 +262,6 @@ jiná do té doby nejde spustit. (Do té doby zůstává ⌂ a ↻ volné.)
 
 ## Známé meze
 Keř + obchvat: offline parser rozumí běžným obratům, ne libovolné větě.
+V cizím jazyce rozumí volně psaným rozkazům jen AI. Slovosled vložených slov může občas znít nepřirozeně (překládá se po částech věty).
 ## Fáze 2
 Širší statistiky, balíček pro Google Play.
