@@ -2570,5 +2570,7 @@
 "V téhle pauze velíš jen sobě, celému týmu přes 📣. Nechceš nic měnit? Sjeď dolů a pokračuj.":"In this pause you command only yourself, the whole team with 📣. Don’t want to change anything? Scroll down and continue.",
 "Velíš celému týmu. Označ lidi, vyber pokyny, zkontroluj dole „Rozkazy“ a potvrď je.":"You command the whole team. Mark your men, choose instructions, check “Orders” below and confirm them.",
 "Pokyn „{0}“ sám neskončí.":"The instruction “{0}” does not end by itself.",
-"Na další dojde, až ho přeskočíš.":"The next one comes once you skip it."
+"Na další dojde, až ho přeskočíš.":"The next one comes once you skip it.",
+"❌ „Čekat…“ se nemá za co připojit: nikdo zatím nemá žádný rozkaz. Nejdřív nějaký zadej, třeba „Drž“.":"❌ “Wait…” has nothing to attach to: nobody has an order yet. First give one, for example “Hold”.",
+"Utvořit, změnit nebo rozpustit formaci je taky pokyn v řadě. Za „Útokem“ nebo „Drž“ na něj dojde, až je přeskočíš.":"Forming, changing or disbanding a formation is an instruction in the queue too. After “Attack” or “Hold” it comes up only once you skip them."
 }

@@ -29,7 +29,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '4.8', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
+const SEG = 5, VERSION = '4.9', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
 let duel = null; // spojení se soupeřem: { link, size, mine, theirs, peerT, until }
 
 // --- začátek bitvy ---
@@ -230,10 +230,10 @@ function renderText(c) {
   $('mic').onclick = () => voice.toggle();
   c.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => $('order').value = drafts.text = lang.remember(examples()[b.dataset.ex][1]));
   $('send').onclick = confirm;
-  $('add').onclick = async () => { if (!drafts.text.trim()) { $('err').textContent = 'Nejdřív něco napiš.'; return; } if (await addText()) setMode(drafts.plan.quiet ? 'quiet' : 'map'); };
+  $('add').onclick = async () => { if (!drafts.text.trim()) { tell('Nejdřív něco napiš.'); return; } if (await addText()) setMode(drafts.plan.quiet ? 'quiet' : 'map'); };
 }
 
-let opened = false; // právě se otevřelo okno pod hlavními možnostmi, nasune se do záběru
+let lastMsg = '', opened = false; // právě se otevřelo okno pod hlavními možnostmi, nasune se do záběru
 function renderPlanner(c) {
   const top = c.scrollTop;
   $('cardTitle').textContent = title() + (mode === 'quiet' ? ' – bez boje' : ' – mapa');
@@ -242,6 +242,8 @@ function renderPlanner(c) {
   const win = c.querySelector('.drawer');
   if (win && opened) { const over = win.getBoundingClientRect().bottom - c.getBoundingClientRect().bottom + 6; if (over > 0) c.scrollTop += over; }
   opened = false;
+  if (planning.msg !== lastMsg && /^❌|sám neskončí/.test(planning.msg)) c.querySelector('.hint')?.scrollIntoView({ block: 'nearest' }); // důležitou hlášku hráč uvidí, i když má kartu sjetou níž
+  lastMsg = planning.msg;
   bindShared(c);
   c.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { planner.toggle(sim, planning, b.dataset.pick); refreshPlan(); });
   const all = c.querySelector('[data-all]'), form = c.querySelector('[data-form]');
@@ -268,6 +270,8 @@ const voice = createVoice({
 
 const interpret = text => understand({ sim, d: drafts.plan, text, only: solo() ? commander() : null, first: phase === 'order' });
 
+// hláška pod „Rozkazy“: odkudkoli z karty na ni sjede, ať ji hráč nepřehlédne
+function tell(text, html) { const e = $('err'); if (html) e.innerHTML = html; else e.textContent = text; e.scrollIntoView({ block: 'nearest' }); }
 // Přidá napsaný text do společného plánu. Vrací true, když se povedlo a je co potvrdit.
 async function addText() {
   voice.finish();
@@ -276,26 +280,26 @@ async function addText() {
   if (busy) return false;
   if (phase !== 'order' && /^\s*(pokra[cč]ujte|pokra[cč]uj|beze zm[eě]ny)\W*$/i.test(text)) { drafts.text = ''; return true; }
   setBusy(true);
-  if (loadSettings().provider !== 'offline') { $('err').innerHTML = '🧠 Plánuji… <button id="stop">Zrušit</button>'; $('stop').onclick = cancelAI; }
+  if (loadSettings().provider !== 'offline') { tell('', '🧠 Plánuji… <button id="stop">Zrušit</button>'); $('stop').onclick = cancelAI; }
   const r = await interpret(text);
   if (mine !== gen || pause !== segment) return false;
   setBusy(false);
   if (!r.ok) {
     renderCard();
-    $('err').textContent = (solo() ? `V téhle pauze velíš jen sobě (${NAMES[commander()]}). Ostatním můžeš zavelet tlačítkem 📣.\n` : '') + r.note.join('\n');
+    tell((solo() ? `V téhle pauze velíš jen sobě (${NAMES[commander()]}). Ostatním můžeš zavelet tlačítkem 📣.\n` : '') + r.note.join('\n'));
     return false;
   }
   if (r.local.skip && !r.byAI) { d.sel = d.cmd ? [d.cmd] : []; planner.action(sim, d, 'skip'); }
   const idle = planner.waitsForNothing(sim, d, r.plan); // samotné „Čekat…“ se nemá za co připojit
-  if (idle) { renderCard(); $('err').textContent = idle; $('err').scrollIntoView({ block: 'nearest' }); return false; }
+  if (idle) { renderCard(); tell(idle); return false; }
   // AI vrací celý upravený seznam; čeština bez AI navazuje na to, co už v plánu z téhle pauzy je
-  planner.mergePlan(sim, d, r.plan, { said: text, append: id => planner.onlyWaits(r.plan, id) || !r.byAI && (r.local.append || (!!d.units[id] && !/misto (toho|nich)/.test(norm(text)))) });
+  planner.mergePlan(sim, d, r.plan, { said: text, append: id => planner.joins(r.plan, id) && !/misto (toho|nich)/.test(norm(text)) || !r.byAI && (r.local.append || (!!d.units[id] && !/misto (toho|nich)/.test(norm(text)))) });
   lastPlan = { order: text, source: r.source, plan: r.plan, note: r.note, raw: r.raw };
   drafts.said.push(text); drafts.text = '';
   if (r.plan.scores?.logic) (drafts.logic ??= []).push(r.plan.scores.logic.value);
   const warn = [r.note.find(n => /^Takov/.test(n)), d.muted, planner.stuckNote(sim, d)].filter(Boolean).join(' ');
   d.msg = warn;
-  if (d.muted && planner.isEmpty(d)) { drafts.said.pop(); drafts.text = text; renderCard(); $('err').textContent = d.muted; return false; } // rozkaz by neudělal vůbec nic
+  if (d.muted && planner.isEmpty(d)) { drafts.said.pop(); drafts.text = text; renderCard(); tell(d.muted); return false; } // rozkaz by neudělal vůbec nic
   const ask = r.local.ask.filter(id => !d.units[id]?.some(s => s.peace));
   if (ask.length) { // „utečte“ bez místa: cíl hráč ukáže ťuknutím
     d.quiet = true; d.sel = ask; d.used = false; d.msg = 'Kam mají bez boje dojít? Ťukni na místo.';
@@ -314,7 +318,7 @@ async function confirm() {
   if (planner.isEmpty(d)) {
     if (phase !== 'order') return resume();
     if (planning) { d.msg = 'Nejdřív dej aspoň jeden pokyn.'; return refreshPlan(); }
-    $('err').textContent = 'Nejdřív napiš rozkaz, nebo ho naťukej na mapě.';
+    tell('Nejdřív napiš rozkaz, nebo ho naťukej na mapě.');
     return;
   }
   const text = [drafts.said.join(' '), drafts.tapped ? `[na mapě: ${planner.describeAll(sim, d).join('; ')}]` : ''].filter(Boolean).join(' ');

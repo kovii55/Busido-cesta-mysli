@@ -6,7 +6,8 @@ Vzdělávací 3D taktická hra o samurajích (paměť a logika). Běží v prohl
 ## Než začneš
 1. `git pull` na větvi `main`. Na hře pracují **dva chaty** (jeden na claude.ai, druhý v Claude Code), druhý mohl mezitím něco nahrát.
 2. Přečti `VZKAZY.md` (co druhý chat dělá nebo potřebuje) a v `STAV.md` poslední verzi a „Známé meze“.
-3. Na čem budeš pracovat, zapiš do `VZKAZY.md` a hned nahraj, ať se chaty nepotkají na stejných souborech.
+3. Přečti `PRANI.md`: všechno, co autor ke hře řekl a co teď platí. Autor své starší zadání neopakuje, druhý chat ho proto nemusí znát. Když autor řekne něco nového, doplň to tam.
+4. Na čem budeš pracovat, zapiš do `VZKAZY.md` a hned nahraj, ať se chaty nepotkají na stejných souborech.
 
 ## Přání autora hry (platí stále)
 - Odpovídej česky, tykej, stručně a jednoduše. Nejdřív výsledek, bez zbytečných podrobností o kódu.

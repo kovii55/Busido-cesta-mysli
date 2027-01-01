@@ -2570,5 +2570,7 @@
 "V téhle pauze velíš jen sobě, celému týmu přes 📣. Nechceš nic měnit? Sjeď dolů a pokračuj.":"In dieser Pause befiehlst du nur dir selbst, dem ganzen Team mit 📣. Willst du nichts ändern? Scrolle nach unten und mach weiter.",
 "Velíš celému týmu. Označ lidi, vyber pokyny, zkontroluj dole „Rozkazy“ a potvrď je.":"Du befiehlst dem ganzen Team. Markiere deine Leute, wähle Anweisungen, prüfe unten „Befehle“ und bestätige sie.",
 "Pokyn „{0}“ sám neskončí.":"Die Anweisung „{0}“ endet nicht von selbst.",
-"Na další dojde, až ho přeskočíš.":"Die nächste kommt erst, wenn du sie überspringst."
+"Na další dojde, až ho přeskočíš.":"Die nächste kommt erst, wenn du sie überspringst.",
+"❌ „Čekat…“ se nemá za co připojit: nikdo zatím nemá žádný rozkaz. Nejdřív nějaký zadej, třeba „Drž“.":"❌ „Warten…“ kann an nichts angehängt werden: Noch hat niemand einen Befehl. Gib zuerst einen, zum Beispiel „Halten“.",
+"Utvořit, změnit nebo rozpustit formaci je taky pokyn v řadě. Za „Útokem“ nebo „Drž“ na něj dojde, až je přeskočíš.":"Eine Formation bilden, ändern oder auflösen ist auch eine Anweisung in der Reihe. Nach „Angriff“ oder „Halten“ ist sie erst dran, wenn du diese überspringst."
 }

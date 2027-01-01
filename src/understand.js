@@ -64,7 +64,7 @@ export async function tryOrder(world, text, { before = [], offline = false } = {
   const sim = makeSim(world), commit = d => applyPlan(sim, validatePlan(planner.buildPlan(d), world)), off = { ...loadSettings(), provider: 'offline' };
   for (const t of before) { const d = planner.newDraft(); planner.mergePlan(sim, d, (await understand({ sim, d, text: t, s: off })).plan); commit(d); for (let i = 0; i < 40; i++) step(sim); }
   const d = planner.newDraft(), was = planner.describeAll(sim, d), r = await understand({ sim, d, text, first: !before.length, ...(offline ? { s: off } : {}) });
-  planner.mergePlan(sim, d, r.plan, { append: () => !r.byAI && r.local.append });
+  planner.mergePlan(sim, d, r.plan, { append: id => planner.joins(r.plan, id) || !r.byAI && r.local.append });
   return { text, was, now: planner.describeAll(sim, d), groups: planner.groups(sim, d).map(g => `${g.group}: ${g.formation ? g.formation.shape + ' ' + g.formation.spacing + ' ' + g.formation.order.join('>') : g.members.join()}`), source: r.source, note: r.note, summary: r.plan.summary, scores: r.plan.scores, raw: r.raw };
 }
 

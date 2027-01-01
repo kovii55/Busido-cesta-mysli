@@ -76,7 +76,7 @@ E: ${EVENTS.join(', ')}
 - Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za úkryty (balvany) u nás" = každému take_cover s nejbližším úkrytem na straně south, za jeden nejvýš dva bojovníci. Když hráč jmenuje jeden konkrétní balvan pro víc lidí nebo pro formaci, dej ho všem.
 - "Čekej 2,5 sekundy", "po 3 vteřinách" = wait_until s {"event":"after_seconds","value":2.5}, i desetinné číslo.
 - "útočte 5 sekund a vraťte se" = engage, wait_until after_seconds 5, retreat_to. "jdi za Kisem, dokud nevystřelí, pak zaútoč" = follow_group, wait_until enemy_fires, engage. engage na určitého nepřítele (id, shooter, weakest) skončí jeho pádem.
-- wait_until se vždy váže na krok před sebou. Má-li někdo jen čekat na místě, dej mu před wait_until hold_position.
+- wait_until se vždy váže na krok před sebou, tedy i na poslední krok ze standingSteps. Řekne-li hráč jen „čekejte“, přidej jen wait_until a nic jiného. Má-li po čekání následovat další krok a nikdo před ním nic nemá, dej před wait_until hold_position.
 - hold_position = brání místo, kde stojí nebo kam ho dovedl předchozí krok: nikoho nehoní, bije jen toho, kdo přijde na dosah.
 - "až X vystřelí / až nabíjí / až budou všichni na místě" = wait_until s enemy_fires / target_reloading / all_allies_in_position a teprve potom další krok.
 - Obchvat = flank se side left/right (a feature mostu, jde-li přes něj), potom engage. "zaútoč na místo" = move_to tam a potom engage.

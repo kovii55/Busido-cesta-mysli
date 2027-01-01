@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-psRX68fX6OP04/yOhS9a9/165S5ziGbzJnOV/POILqs=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-k3MNbgV78RB2WS9at8MNyFjsJ9u+zY0J11NlvUC0e4w=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1662,13 +1662,12 @@ function formTogether(sim2, u, s) {
   const ready2 = (o2) => {
     const c = o2.queue[o2.step];
     if (c?.key === s.key) return true;
-    if (u.stepT > 1.2 && c && endless(c) && o2.queue[o2.step + 1]?.key === s.key) return true;
     if (c?.type !== "formation_follow" || o2.queue[o2.step + 1]?.key !== s.key) return false;
     const lead = sim2.byId[c.leader];
     return lead.hp <= 0 || lead.queue[lead.step]?.key === s.key || !!sim2.signals[s.key] || idle(lead);
   };
   if (!members.every(ready2)) {
-    const now = (o2) => o2.queue[o2.step], forever = (q) => ["hold_position", "ambush_in_bush"].includes(q?.type) && !q.until;
+    const now = (o2) => o2.queue[o2.step], forever = (q) => ["hold_position", "ambush_in_bush"].includes(q?.type) && !q.until && !q.guard;
     const stuck = (o2, key, seen) => {
       const c = now(o2);
       if (forever(c)) return true;
@@ -3306,17 +3305,6 @@ function react(sim2, u) {
   u.queue.splice(u.step, 0, step2);
   Object.assign(u, { stepT: 0, path: [], goal: null, lockId: null, route: null, foe: null, waiting: false });
 }
-function toRanks(sim2, u, s) {
-  const nx = u.queue[u.step + 1], turn2 = (q) => ["form_up", "break_up"].includes(q?.type);
-  if (u.team === "ally" && s.guard && (turn2(nx) || nx?.rejoin && turn2(u.queue.slice(u.step + 2).find((q) => q.type !== "signal")))) return u.stepT > 0.5 && !foesOf(sim2, u).some((f) => dist(f, u) < (isRanged(u) ? 2.5 : 6) && canSee(sim2, u, f));
-  if (u.team !== "ally" || s.type !== "engage" || nx?.type !== "form_up" || s.target && s.target !== "nearest") return false;
-  const w = WEAPONS[u.weapon], waits = nx.f.order.some((id) => {
-    const o2 = sim2.byId[id];
-    return o2.hp > 0 && o2 !== u && o2.queue[o2.step]?.key === nx.key;
-  });
-  const hold = w.ranged ? 2.5 : waits ? w.range + 0.8 : 6;
-  return !foesOf(sim2, u).some((f) => dist(f, u) < hold && canSee(sim2, u, f));
-}
 function intercept(sim2, u, s, dt) {
   if (u.team === "ally" && isRanged(u) && (s.type === "engage" || solo(sim2, u))) {
     u.foe = null;
@@ -3446,10 +3434,6 @@ function runStep(sim2, u, dt) {
     }
     nextStep(u);
   };
-  if (toRanks(sim2, u, s)) {
-    done2();
-    return;
-  }
   if (regroup(sim2, u, s, dt)) return;
   if (intercept(sim2, u, s, dt)) {
     if (passed(sim2, u, s)) s.been = true;
@@ -3679,7 +3663,7 @@ function runStep(sim2, u, dt) {
         done2();
         return;
       }
-      const nx = u.queue[u.step + 1], more = nx && !cutBy(u, s) && (!endless(s) || nx.key !== void 0);
+      const nx = u.queue[u.step + 1], more = nx && !cutBy(u, s) && !endless(s);
       u.crouch = false;
       g.lead.followed = sim2.t;
       u.status = label ?? `Jde za: ${s.who.unit ? g.lead.name : "oddíl " + SQUADS[s.who.squad]} (${s.gap} m)`;
@@ -3936,10 +3920,6 @@ function runStep(sim2, u, dt) {
       const c = any && led(sim2, u).some((m) => !isRanged(m)) && sim2.formation?.order[0] === u.id && sim2.away !== u.id && sim2.clash && !sim2.clash.open && sim2.byId[sim2.clash.foe];
       if (c && c.hp > 0) u.lockId = c.id;
       const tgt = sim2.byId[u.lockId];
-      if (u.queue[u.step + 1]?.key !== void 0 && (!s.target || s.target === "nearest") && !foesOf(sim2, u).some((f) => dist(f, u) < 6 && canSee(sim2, u, f))) {
-        done2();
-        return;
-      }
       u.status = label ?? `Útočí na: ${tgt.name}`;
       if (!isRanged(u)) attack(sim2, u, tgt, dt);
       else if (led(sim2, u).some((m) => !isRanged(m))) closeIn(sim2, u, tgt, dt);
@@ -4909,7 +4889,7 @@ var PACK = 3200;
 var DONE = (c) => OWN(c) + ".verze";
 var started = (c) => Object.keys(own(c)).length > 0;
 var finished = (c) => READY.includes(c) || !!read(DONE(c)) && read(DONE(c)) === String(size);
-async function translateAll(c, ask2, tell = () => {
+async function translateAll(c, ask2, tell2 = () => {
 }) {
   const src = await (await fetch("jazyky/en.json")).json(), have = own(c), all2 = Object.entries(src);
   const packs = [];
@@ -4926,7 +4906,7 @@ async function translateAll(c, ask2, tell = () => {
   }
   if (pack2.length) packs.push(pack2);
   for (const p of packs) {
-    tell(Object.keys(have).length, all2.length);
+    tell2(Object.keys(have).length, all2.length);
     const prompt = `Translate the texts of a samurai strategy game from English to ${LANGS[c].ai}. Answer ONLY with one JSON object with the same keys and translated values.
 RULES: Natural, short, informal (address the player familiarly). Keep every placeholder like {0} exactly, also {a}, emoji, symbols and punctuation at the ends. Do not translate names of people and Japanese words (use the usual transcription). Same term = same translation.
 TEXTS: ${JSON.stringify(Object.fromEntries(p.map(([, en], i) => [i, en])))}`, check = (j) => {
@@ -4952,7 +4932,7 @@ TEXTS: ${JSON.stringify(Object.fromEntries(p.map(([, en], i) => [i, en])))}`, ch
   }
   write(DONE(c), String(all2.length));
   size = all2.length;
-  tell(all2.length, all2.length);
+  tell2(all2.length, all2.length);
 }
 
 // src/logika.js
@@ -5629,7 +5609,7 @@ function pending(sim2, d, ids, free = false) {
     const f = formOf(sim2, d, id);
     if (f) all2.add(f.order[0]);
   }
-  return [...all2].some((id) => d.raw[id] || remaining(sim2, d, id).some(linked) || (d.units[id] ?? standing(sim2, d, id, true)).some((s) => free ? !ENDLESS.includes(s.type) : !still(s)));
+  return [...all2].some((id) => d.raw[id] || remaining(sim2, d, id).some(linked) || (d.units[id] ?? standing(sim2, d, id, true)).some((s) => free ? !lasting(s) : !still(s)));
 }
 function dropKey(sim2, d, key) {
   for (const id of everyone(sim2)) if (listNow(sim2, d, id).some((s) => s.key === key || s.exc === key)) {
@@ -5655,14 +5635,12 @@ function atEnd(sim2, d, id, ...steps) {
   list2.push(...steps, ...end);
 }
 var headOf = (sim2, f) => crown(f, (id) => !!WEAPONS[sim2.byId[id].weapon].ranged, sim2.world.seed);
-function setFormation(sim2, d, was, to) {
+function setFormation(sim2, d, was, to, free = false) {
   const f = headOf(sim2, was), first = was.order[0];
   const order = f.order, k = to ?? home(sim2, d, order);
-  if (!pending(sim2, d, order, true)) {
-    const on = !d.units[order[0]] && standing(sim2, d, order[0], true).filter((s) => s.guard);
-    if (on?.length) {
-      d.units[order[0]] = on;
-    }
+  if (!pending(sim2, d, order, free)) {
+    const on = !d.units[order[0]] && standing(sim2, d, order[0], true).filter(endless);
+    if (on?.length) d.units[order[0]] = on;
     quit(sim2, d, order, k);
     for (const id of order) if (squadOf(sim2, d, id) !== k) d.assign[id] = k;
     part(d, k).formation = f;
@@ -5672,18 +5650,24 @@ function setFormation(sim2, d, was, to) {
     for (const id of order.slice(1)) delete d.units[id];
     return false;
   }
-  const last2 = order.map((id) => listNow(sim2, d, id).at(-1));
+  const at2 = (l) => (free ? lastAt(l) : l.length) - 1, last2 = order.map((id) => {
+    const l = listNow(sim2, d, id);
+    return l[at2(l)];
+  });
   d.squad = k;
   if (last2.every((s) => s?.type === "form_up" && s.key === last2[0].key) && last2[0].f.order.length === order.length && last2[0].squad === k) {
     for (const id of order) {
-      const l = fullList(sim2, d, id);
-      l[l.length - 1] = { ...l.at(-1), f, after: f };
+      const l = fullList(sim2, d, id, free ? null : void 0), i = at2(l);
+      l[i] = { ...l[i], f, after: f };
     }
     return true;
   }
   const key = ++sim2.seq;
   letGo(sim2, d, order, key, k);
-  for (const id of order) fullList(sim2, d, id).push({ type: "form_up", key, f, after: f, squad: k, of: k });
+  for (const id of order) {
+    const end = free ? cutLasting(fullList(sim2, d, id, null)) : [];
+    fullList(sim2, d, id).push({ type: "form_up", key, f, after: f, squad: k, of: k }, ...id === order[0] ? end : []);
+  }
   return true;
 }
 function quit(sim2, d, ids, stay2) {
@@ -5692,15 +5676,23 @@ function quit(sim2, d, ids, stay2) {
     if (k !== stay2 && order.length < f.order.length && d.per[k]?.formation) d.per[k].formation = without(f, ids, dice) ?? "none";
   }
 }
-function breakUp(sim2, d, k, ids = null, to) {
+function breakUp(sim2, d, k, ids = null, to, free = false) {
   const f = formationOf(sim2, d, k), order = f.order, lead = order[0];
   if (ids) to ??= looseSquad(sim2, d, k);
-  if (!pending(sim2, d, order, true)) {
+  if (!pending(sim2, d, order, free || !!ids)) {
     if (!ids) {
       part(d, k).formation = "none";
       return false;
     }
+    const on = ids.includes(lead) ? (d.units[lead] ?? standing(sim2, d, lead, true)).filter(endless) : [], next = on.length && without(f, ids, dice)?.order[0];
+    if (on.length) delete d.units[lead];
+    if (on.length && part(d, k).formation === void 0) d.per[k].formation = f;
     quit(sim2, d, ids);
+    if (next) {
+      const g2 = formationOf(sim2, d, k), head2 = g2?.order[0] ?? next;
+      d.units[head2] = on;
+      part(d, k).command = head2;
+    }
     for (const id of ids) {
       d.assign[id] = to;
       d.units[id] ??= [{ type: "hold_position" }];
@@ -5713,7 +5705,10 @@ function breakUp(sim2, d, k, ids = null, to) {
     for (const id of g.order) fullList(sim2, d, id).push({ type: "form_up", key, f: g, after: g, squad: k, of: k });
     fullList(sim2, d, lead).push({ type: "signal", key });
   } else if (g) atEnd(sim2, d, lead, { type: "signal", key });
-  for (const id of g ? ids : order) fullList(sim2, d, id).push({ type: "break_up", key, all: !g && id === lead, after: g, of: k, ...ids?.includes(id) ? { squad: to } : {} });
+  for (const id of g ? ids : order) {
+    const end = free ? cutLasting(fullList(sim2, d, id, null)) : [];
+    fullList(sim2, d, id).push({ type: "break_up", key, all: !g && id === lead, after: g, of: k, ...ids?.includes(id) ? { squad: to } : {} }, ...end);
+  }
   return true;
 }
 function moveTo(sim2, d, ids, k) {
@@ -5862,7 +5857,7 @@ function mark(sim2, d, id, only = false) {
 }
 var bare = (s) => !["formation_follow", "detach_from_formation"].includes(s.type);
 function merge(sim2, d, plan2, adds) {
-  const add = (id) => !!adds[id], sq = (id) => squadOf(sim2, d, id), mute2 = /* @__PURE__ */ new Set();
+  const add = (id) => !!adds[id], newly = (ids) => !ids.some(add), sq = (id) => squadOf(sim2, d, id), mute2 = /* @__PURE__ */ new Set();
   d.muted = "";
   for (const id of plan2.suspects ?? []) mark(sim2, d, id, true);
   const forms2 = [...plan2.forms ?? []], change = [], end = [], marches = [], tails = [];
@@ -5881,10 +5876,10 @@ function merge(sim2, d, plan2, adds) {
   const moves = {};
   for (const [id, k] of Object.entries(plan2.squads ?? {})) if (sim2.byId[id].hp > 0 && !inForm.has(id) && sq(id) !== k) (moves[k] ??= []).push(id);
   for (const [k, ids] of Object.entries(moves)) moveTo(sim2, d, ids, +k);
-  for (const k of new Set(end)) if (formationOf(sim2, d, k)) breakUp(sim2, d, k);
+  for (const k of new Set(end)) if (formationOf(sim2, d, k)) breakUp(sim2, d, k, null, void 0, newly(formationOf(sim2, d, k).order));
   for (const [k, f] of change) {
     const q = k ?? plan2.said?.find((x) => formationOf(sim2, d, x)) ?? (formationOf(sim2, d) ? d.squad : formed(sim2, d)[0]), now = q === void 0 ? null : formationOf(sim2, d, q);
-    if (now) setFormation(sim2, d, { ...now, order: f.shape && !now.chief ? numbers(now) : now.order, shape: f.shape ?? now.shape, spacing: spacingFrom(f.spacing, now.spacing), slots: f.shape && f.shape !== "custom" ? void 0 : now.slots }, q);
+    if (now) setFormation(sim2, d, { ...now, order: f.shape && !now.chief ? numbers(now) : now.order, shape: f.shape ?? now.shape, spacing: spacingFrom(f.spacing, now.spacing), slots: f.shape && f.shape !== "custom" ? void 0 : now.slots }, q, newly(now.order));
     else if (f.shape && !f.derived) forms2.push({ ...f, order: living2(sim2, d) });
   }
   const fresh3 = (id, steps) => {
@@ -5932,8 +5927,8 @@ function merge(sim2, d, plan2, adds) {
       delete u[said[0]];
     }
     const steps = (id) => plan2.units[id]?.steps.filter(bare) ?? [];
-    if (!pending(sim2, d, order, true)) {
-      const k2 = home(sim2, d, order);
+    if (!pending(sim2, d, order, newly(order))) {
+      const k2 = home(sim2, d, order), on = newly(order) && !u[order[0]] ? (d.units[order[0]] ?? standing(sim2, d, order[0], true)).filter(endless) : [];
       const first = (plan2.units[order[0]]?.steps ?? []).map((s) => s.type);
       for (const id of order) {
         delete d.units[id];
@@ -5944,25 +5939,26 @@ function merge(sim2, d, plan2, adds) {
       }
       quit(sim2, d, order, k2);
       for (const id of order) if (sq(id) !== k2) d.assign[id] = k2;
-      Object.assign(part(d, k2), { formation: g }, plan2.units[order[0]] && !plan2.solo?.includes(order[0]) ? { command: order[0] } : {});
+      Object.assign(part(d, k2), { formation: g }, plan2.units[order[0]] && !plan2.solo?.includes(order[0]) || on.length ? { command: order[0] } : {});
+      if (on.length) d.units[order[0]] = on;
       d.squad = k2;
       continue;
     }
     const k = home(sim2, d, order), key = ++sim2.seq;
     letGo(sim2, d, order, key, k);
     for (const id of order) {
-      const mine = steps(id), n = add(id) ? { all: true, rest: mine } : mine.length ? fresh3(id, mine) : { all: true, rest: [] }, l = fullList(sim2, d, id);
+      const end2 = newly(order) ? cutLasting(fullList(sim2, d, id, null)) : [], mine = steps(id), n = add(id) ? { all: true, rest: mine } : mine.length ? fresh3(id, mine) : { all: true, rest: [] }, l = fullList(sim2, d, id);
       if (!n.all) {
         const kept2 = [...n.kept];
         d.units[id] = l.filter((s) => linked(s) || s.exc !== void 0 || !bare(s) || kept2[0] === sign(s) && kept2.shift());
       }
-      d.units[id].push(...id === order[0] ? [] : n.rest.filter((s) => ["take_cover", "wait_until"].includes(s.type)), { type: "form_up", key, f: g, after: g, squad: k, of: k, ...f.n ? { n: f.n } : {} }, ...id === order[0] ? n.rest : []);
+      d.units[id].push(...id === order[0] ? [] : n.rest.filter((s) => ["take_cover", "wait_until"].includes(s.type)), { type: "form_up", key, f: g, after: g, squad: k, of: k, ...f.n ? { n: f.n } : {} }, ...id === order[0] ? n.rest.length || mine.length ? n.rest : end2 : []);
     }
     d.squad = k;
   }
   const out = {}, rest2 = Object.entries(plan2.units).filter(([id]) => !inForm.has(id)), ready2 = /* @__PURE__ */ new Set();
   for (const [id, u] of rest2) if (formOf(sim2, d, id) && u.steps.some((s) => s.type === "detach_from_formation")) (out[sq(id)] ??= []).push(id);
-  for (const [k, ids] of Object.entries(out)) breakUp(sim2, d, +k, ids);
+  for (const [k, ids] of Object.entries(out)) breakUp(sim2, d, +k, ids, void 0, newly(ids));
   const gone = Object.values(out).flat(), names = rest2.map(([id]) => id), solo3 = (id) => plan2.solo?.includes(id) || d.cmd === id;
   const alike = (a, b) => sign(a) === sign(b) || a.type === b.type && ["retreat_to", "engage", "hold_position"].includes(a.type);
   for (const [id, u] of rest2) {
@@ -6103,8 +6099,9 @@ function selectAll(sim2, d, every = false) {
 }
 var around = (i) => i ? ring(i)[i - 1] : { x: 0, z: 0 };
 function stuckNote(sim2, d, ids = everyone(sim2)) {
+  const hid = (q) => ["signal", "away", "leave", "formation_follow"].includes(q.type) || q.rejoin;
   const waits = (id) => {
-    const l = d.units[id] ?? [], i = l.findIndex((s, k) => endless(s) && l[k + 1] && !l[k + 1].rejoin && !["wait_until", "formation_follow"].includes(l[k + 1].type) && !groupStep(l[k + 1]));
+    const l = d.units[id] ?? [], i = l.findIndex((s, k) => endless(s) && l[k + 1] && l[k + 1].type !== "wait_until" && !l[k + 1].rejoin && l.slice(k + 1).some((q) => !hid(q)));
     return i < 0 ? [] : [stepText(sim2, l[i])];
   };
   const now = ids.flatMap(waits)[0];
@@ -6175,8 +6172,7 @@ function give(sim2, d, steps, label, each = false) {
   if (tail) behind(sim2, d, rest2, full[0], d.gap, true);
   d.used = true;
   const who2 = [...full.map((k) => formed(sim2, d).length > 1 ? `Formace ${SQUADS[k]}` : "Formace"), ...tail ? [] : rest2.map((id) => NAMES[id])].join(", ");
-  const stuck = steps[0]?.type === "wait_until" ? "" : stuckNote(sim2, d, goers);
-  d.msg = `${who2}: ${d.quiet ? "bez boje – " : ""}${label}${tail ? ` · ${rest2.map((id) => NAMES[id]).join(", ")} půjde ${d.gap} m za ní` : ""}${later ? " (další krok)" : ""}${stuck ? `. ${stuck}` : ""}`;
+  d.msg = `${who2}: ${d.quiet ? "bez boje – " : ""}${label}${tail ? ` · ${rest2.map((id) => NAMES[id]).join(", ")} půjde ${d.gap} m za ní` : ""}${later ? " (další krok)" : ""}`;
 }
 function ovals(sim2, d) {
   return [.../* @__PURE__ */ new Set([d.squad, ...usedSquads(sim2, d)])].flatMap((k) => {
@@ -6273,10 +6269,34 @@ var onlyWaits = (plan2, id) => {
   const l = plan2.units[id]?.steps.filter((s) => s.type !== "formation_follow") ?? [];
   return l.length > 0 && l.every((s) => s.type === "wait_until");
 };
+var waitsFirst = (plan2, id) => bareSteps(plan2, id)[0]?.type === "wait_until";
+var bareSteps = (plan2, id) => plan2.units[id]?.steps.filter((s) => s.type !== "formation_follow") ?? [];
+var joins = (plan2, id) => !formsIn(plan2).length && waitsFirst(plan2, id);
+function holdFirst(sim2, d, plan2) {
+  const ids = Object.keys(plan2.units).filter((id) => sim2.byId[id]?.hp > 0 && joins(plan2, id) && !onlyWaits(plan2, id));
+  if (!ids.length) return plan2;
+  const none = nothingToWait(sim2, d, ids), p = copy(plan2);
+  for (const id of none) {
+    const f = formOf(sim2, d, id);
+    if (!f || whole(f, ids) && f.order[0] === id) p.units[id].steps.unshift({ type: "hold_position", guard: true });
+  }
+  return p;
+}
 function waitsForNothing(sim2, d, plan2) {
   if (formsIn(plan2).length) return "";
   const ids = Object.keys(plan2.units).filter((id) => sim2.byId[id]?.hp > 0 && onlyWaits(plan2, id)), none = ids.length ? nothingToWait(sim2, d, ids) : [];
   return none.length ? noWait(sim2, d, none) : "";
+}
+function waitFor(sim2, d, name) {
+  const n = name.startsWith("wait:after_seconds:") ? seconds(name.slice(19)) : 0, event = name.slice(5);
+  if (n === null) {
+    d.msg = "Napiš, kolik sekund se má čekat, třeba 2,5.";
+    return;
+  }
+  if (n) {
+    d.secs = n;
+    give(sim2, d, [{ type: "wait_until", until: { event: "after_seconds", value: n } }], `čekat ${secText(n)}, pak další pokyn`);
+  } else give(sim2, d, [{ type: "wait_until", until: { event } }], `${WAITS[event].toLowerCase()}, pak další pokyn`);
 }
 function act(sim2, d, name) {
   if (["follow", "shoot"].includes(name)) d.quiet = false;
@@ -6375,11 +6395,26 @@ function act(sim2, d, name) {
   }
   if (name === "skip") {
     let ids = d.sel.length ? [...d.sel] : living2(sim2, d);
-    const f2 = ids.length ? formOf(sim2, d, ids[0]) : null, all2 = whole(f2, ids), lead = f2?.order[0];
-    if (all2 || f2 && ids.every((id) => f2.order.includes(id) && id !== lead && !(d.units[id] ?? standing(sim2, d, id)).some((s) => s.type !== "formation_follow"))) ids = [lead, ...ids.filter((id) => !f2.order.includes(id))];
+    const now = (id) => {
+      const f2 = start2(sim2, d, id);
+      return f2 && f2.order.filter((o2) => sim2.byId[o2].hp > 0).length > 1 ? f2 : null;
+    }, heads = /* @__PURE__ */ new Set(), firstOf = (id) => listNow(sim2, d, id).find((s) => !["formation_follow", "signal", "away"].includes(s.type));
+    ids = [...new Set(ids.map((id) => {
+      const f2 = now(id), q = f2 && firstOf(id);
+      if (!f2 || id !== f2.order[0] && !whole(f2, ids) && (d.units[id] && !d.raw[id] || q && !groupStep(q))) return id;
+      heads.add(f2.order[0]);
+      return f2.order[0];
+    }))];
+    const ahead = ids.filter((id) => {
+      const q = firstOf(id);
+      return q && !groupStep(q);
+    });
     const done2 = [];
     for (const id of ids) {
-      if (id === lead) part(d, squadOf(sim2, d, id)).command = id;
+      const first0 = firstOf(id);
+      if (first0 && groupStep(first0) && ahead.some((o2) => o2 !== id && listNow(sim2, d, o2).some((s) => s.key === first0.key))) continue;
+      const lead = heads.has(id);
+      if (lead) part(d, squadOf(sim2, d, id)).command = id;
       if (linkedNow(sim2, d, id)) {
         const l = fullList(sim2, d, id);
         const first = l.find((s) => !["formation_follow", "signal", "away"].includes(s.type));
@@ -6398,7 +6433,7 @@ function act(sim2, d, name) {
         }
         continue;
       }
-      const list2 = d.units[id] ?? standing(sim2, d, id, id === lead);
+      const list2 = d.units[id] ?? standing(sim2, d, id, lead);
       if (!list2.length) continue;
       const gone = list2.shift();
       if (gone.type === "hide_in_bush" && list2[0]?.type === "ambush_in_bush") list2.shift();
@@ -6443,12 +6478,22 @@ function act(sim2, d, name) {
     d.msg = `Rozestupy na cestě ${d.march.spacing} m`;
     return;
   }
-  if (name.startsWith("wait:") && d.sel.length) {
-    const none = nothingToWait(sim2, d, d.sel);
-    if (none.length) {
+  if (name.startsWith("wait:")) {
+    const was = d.sel, live2 = everyone(sim2), all2 = was.length ? was : (orders(sim2, d).findLast((o2) => o2.ids.some((id) => live2.includes(id)))?.ids ?? []).filter((id) => live2.includes(id));
+    if (!all2.length) {
+      d.msg = "❌ „Čekat…“ se nemá za co připojit: nikdo zatím nemá žádný rozkaz. Nejdřív nějaký zadej, třeba „Drž“.";
+      return;
+    }
+    const none = nothingToWait(sim2, d, all2), some = all2.filter((id) => !none.includes(id));
+    if (!some.length) {
       d.msg = noWait(sim2, d, none);
       return;
     }
+    d.sel = some;
+    waitFor(sim2, d, name);
+    d.sel = was;
+    if (none.length) d.msg = `${noWait(sim2, d, none)} ${d.msg}`;
+    return;
   }
   if (name === "attack") {
     const all2 = d.sel, part2 = all2.filter((id) => {
@@ -6464,15 +6509,6 @@ function act(sim2, d, name) {
     d.sel = all2;
     if (part2.length) d.msg += `. ${muteText(d, part2)}`;
   } else if (name === "hold") give(sim2, d, [{ type: "hold_position", guard: true }], "bránit místo");
-  else if (name.startsWith("wait:after_seconds:")) {
-    const n = seconds(name.slice(19));
-    if (!n) {
-      d.msg = "Napiš, kolik sekund se má čekat, třeba 2,5.";
-      return;
-    }
-    d.secs = n;
-    give(sim2, d, [{ type: "wait_until", until: { event: "after_seconds", value: n } }], `čekat ${secText(n)}, pak další pokyn`);
-  } else if (name.startsWith("wait:")) give(sim2, d, [{ type: "wait_until", until: { event: name.slice(5) } }], `${WAITS[name.slice(5)].toLowerCase()}, pak další pokyn`);
   else if (name === "rocks") {
     const rocks = sim2.world.features.filter((q) => q.type === "boulder" && q.side === "south"), ids = d.sel.filter((id) => sim2.byId[id].hp > 0), took = {}, plan2 = {};
     if (!rocks.length) {
@@ -6507,7 +6543,7 @@ function act(sim2, d, name) {
       return;
     }
     const spacing = gapStep(f.spacing, name === "wider");
-    const later = setFormation(sim2, d, { ...f, spacing }, hot[0]);
+    const later = setFormation(sim2, d, { ...f, spacing }, hot[0], true);
     d.msg = `Rozestupy ${spacing} m${later ? " (další krok)" : ""}`;
   } else if (name === "detach") {
     const out = f ? d.sel.filter((id) => f.order.includes(id)) : [];
@@ -6616,7 +6652,11 @@ function record(sim2, d, e) {
   if (enact(sim2, d, e)) {
     d.log.push(e);
     d.trash = null;
-  }
+  } else return;
+  const adds = e.tap || e.form || SHAPES[e.act] || /^(attack|hold|rocks|followok|disband|detach|wider|tighter|move:)/.test(e.act ?? "");
+  const stuck = adds && !d.spot ? stuckNote(sim2, d, e.parts.flatMap((q) => q.ids)) : "";
+  d.note = stuck;
+  if (stuck && !e.form) d.msg = `${d.msg.replace(/\.$/, "")}. ${stuck}`;
 }
 function rebuild(sim2, d) {
   const ui = view(d), msg = d.msg, log = d.log;
@@ -6683,6 +6723,7 @@ function acts(sim2, d, id) {
   let f = start2(sim2, d, id);
   const head2 = () => f?.order[0] === id, full = listNow(sim2, d, id);
   if (!d.raw[id] && d.units[id]) return d.units[id].map((s) => ({ s, in: f, f: head2() && d.per[squadOf(sim2, d, id)]?.command === id ? f : null, alone: !!f && !(head2() && d.per[squadOf(sim2, d, id)]?.command === id) }));
+  if (!d.raw[id] && f && !head2() && d.per[d.assign[id] ?? sim2.byId[id].squad ?? 0]?.formation && !full.some((s) => s.type === "formation_follow")) return [];
   return tidy(full).map((s) => {
     const team2 = head2() && !s.own && !s.rejoin && !groupStep(s) ? f : null, was = f;
     if (s.after !== void 0) f = s.after?.order.includes(id) ? s.after : null;
@@ -6776,7 +6817,7 @@ function discard(sim2, d) {
 }
 var saidIn = (d) => d.log.map((e) => e.said).filter(Boolean);
 function mergePlan(sim2, d, plan2, { append = false, said } = {}) {
-  record(sim2, d, { said, plan: copy(plan2), add: Object.fromEntries(everyone(sim2).map((id) => [id, typeof append === "function" ? append(id) : append])) });
+  record(sim2, d, { said, plan: copy(holdFirst(sim2, d, plan2)), add: Object.fromEntries(everyone(sim2).map((id) => [id, typeof append === "function" ? append(id) : append])) });
 }
 function tap(sim2, d, hit) {
   const { unit, enemy, feature, point: point2, formation, squad: squad2 } = hit;
@@ -6786,7 +6827,7 @@ function makeFormation(sim2, d, f) {
   record(sim2, d, { form: f });
   const later = d.msg === "later";
   d.msg = "";
-  return later;
+  return later ? { note: d.note ?? "" } : false;
 }
 function action(sim2, d, name) {
   if (name === "undo") return undo(sim2, d);
@@ -7175,7 +7216,7 @@ var LESSONS = [
     foes: [[-6, -13, "katana", 90, 14], [0, -14, "jari", 90, 14], [6, -13, "katana", 90, 14]],
     brief: "Pohromadě jste silnější. Vyzkoušej si klín.",
     intel: ["Takeda: „Když jdeme spolu, nikdo z nás nestojí proti přesile sám.“"],
-    end: ["Formace dojde k nepříteli pohromadě. První udeří ten v čele a ostatní mu hned pomůžou.", "Rozkaz dostane celá formace, jde za tím, kdo je v čele.", "Klín na útok, zástup na úzká místa, řada na obranu. Vlastní tvar a místa nastavíš v „⛶ Okně formace“."],
+    end: ["Formace dojde k nepříteli pohromadě. První udeří ten v čele a ostatní mu hned pomůžou.", "Rozkaz dostane celá formace, jde za tím, kdo je v čele.", "Utvořit, změnit nebo rozpustit formaci je taky pokyn v řadě. Za „Útokem“ nebo „Drž“ na něj dojde, až je přeskočíš.", "Klín na útok, zástup na úzká místa, řada na obranu. Vlastní tvar a místa nastavíš v „⛶ Okně formace“."],
     steps: [
       { t: "Když jde každý sám, doběhnou k nepříteli po jednom. Formace dojde pohromadě: první udeří ten v čele a ostatní mu hned pomůžou.", next: true, when: look },
       START,
@@ -7545,7 +7586,7 @@ var HERE = 4500;
 var NAP = 4e3;
 var QUIET = 7e3;
 var GIVEUP = 18e4;
-function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name, cast: cast2, post: post2, free, watching, tell, begin, cutOff = () => false }) {
+function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name, cast: cast2, post: post2, free, watching, tell: tell2, begin, cutOff = () => false }) {
   let Q2 = null;
   const key = (m) => `${m.r}.${m.i}`, chief = () => men().every((q) => q.o > o2() || q.o === o2() && q.id > id()), teamOf = (pid) => Q2.cup.teams.findIndex((t) => t.id === pid);
   const take = (cup) => {
@@ -7614,7 +7655,7 @@ function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name,
     if (moved2) {
       share();
       marks2();
-      tell("turnaj");
+      tell2("turnaj");
     }
   }
   function marks2() {
@@ -7639,7 +7680,7 @@ function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name,
     Q2.fight = null;
     cast2({ k: "cupr", c: Q2.cup.id, m: key(m), w: q.w, l: q.l, ...q.x ? { x: 1 } : {} });
     if (chief()) decide3();
-    tell("turnaj");
+    tell2("turnaj");
   }
   const mineNow = () => !Q2 || Q2.mine === null || Q2.quit || Q2.cup.won !== null ? null : matchOf(Q2.cup, Q2.mine);
   function adopt2(c) {
@@ -7647,7 +7688,7 @@ function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name,
     if (text2 !== JSON.stringify(Q2.cup)) {
       Q2.cup = next;
       marks2();
-      tell("turnaj");
+      tell2("turnaj");
     }
     return text2;
   }
@@ -7672,7 +7713,7 @@ function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name,
       take(newCup({ id: newCode2() + newCode2(), kind: "players", size: c.size, even: c.even, teams, seed: Math.floor(Math.random() * 1e9) }));
       marks2();
       share();
-      tell("turnaj-zacal");
+      tell2("turnaj-zacal");
     },
     joined(q) {
       if (Q2) post2(q.id, { k: "cup", c: Q2.cup });
@@ -7680,14 +7721,14 @@ function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name,
     stop() {
       if (Q2) {
         Q2 = null;
-        tell("turnaj-konec");
+        tell2("turnaj-konec");
       }
     },
     left(pid) {
       if (Q2 && teamOf(pid) >= 0) {
         Q2.gone[pid] = true;
         if (chief()) decide3();
-        tell("turnaj");
+        tell2("turnaj");
       }
     },
     // sám odešel z party
@@ -7697,7 +7738,7 @@ function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name,
       Q2.gone[id()] = true;
       cast2({ k: "cupx", c: Q2.cup.id });
       if (chief()) decide3();
-      tell("turnaj");
+      tell2("turnaj");
     },
     read(q, m) {
       if (m.k === "cup") {
@@ -7715,7 +7756,7 @@ function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name,
         if (Q2 && Q2.cup.won === null && !men().every((x) => x.o >= q.o)) return;
         take(c);
         marks2();
-        return tell(c.rev === 0 && Q2.mine !== null ? "turnaj-zacal" : "turnaj");
+        return tell2(c.rev === 0 && Q2.mine !== null ? "turnaj-zacal" : "turnaj");
       }
       if (!Q2 || m.c !== Q2.cup.id) return;
       const t = teamOf(q.id);
@@ -7723,7 +7764,7 @@ function createCupNet({ now, newCode: newCode2, id, o: o2, men, man: man2, name,
       if (m.k === "cupx") {
         Q2.gone[q.id] = true;
         if (chief()) decide3();
-        return tell("turnaj");
+        return tell2("turnaj");
       }
       const [r, i] = String(m.m).split(".").map(Number), M = Q2.cup.rounds[r]?.m[i], K2 = key({ r, i });
       if (!M || M.a !== t && M.b !== t) return;
@@ -8798,7 +8839,7 @@ E: ${EVENTS.join(", ")}
 - Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za úkryty (balvany) u nás" = každému take_cover s nejbližším úkrytem na straně south, za jeden nejvýš dva bojovníci. Když hráč jmenuje jeden konkrétní balvan pro víc lidí nebo pro formaci, dej ho všem.
 - "Čekej 2,5 sekundy", "po 3 vteřinách" = wait_until s {"event":"after_seconds","value":2.5}, i desetinné číslo.
 - "útočte 5 sekund a vraťte se" = engage, wait_until after_seconds 5, retreat_to. "jdi za Kisem, dokud nevystřelí, pak zaútoč" = follow_group, wait_until enemy_fires, engage. engage na určitého nepřítele (id, shooter, weakest) skončí jeho pádem.
-- wait_until se vždy váže na krok před sebou. Má-li někdo jen čekat na místě, dej mu před wait_until hold_position.
+- wait_until se vždy váže na krok před sebou, tedy i na poslední krok ze standingSteps. Řekne-li hráč jen „čekejte“, přidej jen wait_until a nic jiného. Má-li po čekání následovat další krok a nikdo před ním nic nemá, dej před wait_until hold_position.
 - hold_position = brání místo, kde stojí nebo kam ho dovedl předchozí krok: nikoho nehoní, bije jen toho, kdo přijde na dosah.
 - "až X vystřelí / až nabíjí / až budou všichni na místě" = wait_until s enemy_fires / target_reloading / all_allies_in_position a teprve potom další krok.
 - Obchvat = flank se side left/right (a feature mostu, jde-li přes něj), potom engage. "zaútoč na místo" = move_to tam a potom engage.
@@ -9139,7 +9180,7 @@ async function tryOrder(world, text2, { before: before2 = [], offline = false } 
     for (let i = 0; i < 40; i++) step(sim2);
   }
   const d = newDraft(), was = describeAll(sim2, d), r = await understand({ sim: sim2, d, text: text2, first: !before2.length, ...offline ? { s: off } : {} });
-  mergePlan(sim2, d, r.plan, { append: () => !r.byAI && r.local.append });
+  mergePlan(sim2, d, r.plan, { append: (id) => joins(r.plan, id) || !r.byAI && r.local.append });
   return { text: text2, was, now: describeAll(sim2, d), groups: groups(sim2, d).map((g) => `${g.group}: ${g.formation ? g.formation.shape + " " + g.formation.spacing + " " + g.formation.order.join(">") : g.members.join()}`), source: r.source, note: r.note, summary: r.plan.summary, scores: r.plan.scores, raw: r.raw };
 }
 async function understand({ sim: sim2, d, text: text2, only = null, first = true, s = loadSettings() }) {
@@ -11742,6 +11783,7 @@ function openFormation(sim2, d, body, done2) {
       d.sel = [...s.order];
       d.used = false;
       d.msg = `Formace ${SHAPES[kind2()].name} (${s.order.length})${later ? " vznikne, až dodělají, co mají teď" : ""}. Teď ťukni, kam má jít.`;
+      if (later?.note) d.msg += ` ${later.note}`;
       done2();
     });
     drag();
@@ -14413,7 +14455,7 @@ var tidyText = (t) => String(t ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f
 var isId = (v) => typeof v === "string" && /^[A-Z0-9]{12}$/.test(v);
 function createParty({ version, me, busy: busy2, held: held2 = () => false, begin, changed, watching = () => false, net = { openRoom, meet, newCode }, now = () => Date.now() }) {
   let P2 = null, note3 = "", seq = 0, lastSaid = 0, search = null, beat2 = 0;
-  const tell = (what = "") => changed(what);
+  const tell2 = (what = "") => changed(what);
   const blank = (o2) => ({ code: "", id: net.newCode() + net.newCode(), o: 0, token: net.newCode() + net.newCode(), quick: false, state: "opening", men: [], other: null, chat: [], unread: 0, pen: null, cond: { q: "duel", ...cond() }, offer: null, agreed: null, game: null, door: null, nest: null, dials: {}, tries: 0, get host() {
     return !!this.door;
   }, ...o2 });
@@ -14466,7 +14508,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
     for (const d of Object.values(p.dials)) d.stop?.();
     p.door?.stop();
     p.nest?.stop();
-    tell("konec");
+    tell2("konec");
   }
   function remove2(m, text2) {
     if (!P2?.men.includes(m)) return;
@@ -14487,15 +14529,15 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
     if (!P2) return;
     if (!P2.quick) line2(t);
     if (P2.quick) return end(t);
-    if (P2.men.length) return keeper(), tell("odesel");
+    if (P2.men.length) return keeper(), tell2("odesel");
     note3 = t;
     if (text2.startsWith("odešel")) {
       P2.state = "wait";
       keeper();
-      return tell("odesel");
+      return tell2("odesel");
     }
     back3();
-    tell("odesel");
+    tell2("odesel");
   }
   function refuse(id) {
     const f = P2?.offer;
@@ -14514,7 +14556,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
     P2.state = "back";
     P2.tries = 0;
     P2.seek = { t: 0, until: now() + 18e4 };
-    tell();
+    tell2();
   }
   function seek() {
     const k = P2?.seek;
@@ -14583,7 +14625,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
     if (P2.quick) end("Spojení se přerušilo.");
     else if (P2.door) {
       P2.state = "wait";
-      tell();
+      tell2();
     } else if (!P2.seek) back3();
   }
   function take(id, m) {
@@ -14601,13 +14643,13 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       if (P2.quick || !P2.door) return void end(t);
       note3 = t;
       P2.state = P2.men.length ? "on" : "wait";
-      return void tell();
+      return void tell2();
     }
     if (m.i === P2.id) {
       link?.close();
       if (P2.state === "back" && P2.door && !P2.men.length) {
         P2.state = "wait";
-        tell();
+        tell2();
       }
       return;
     }
@@ -14652,8 +14694,8 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       if (!P2.quick) line2(`Hráč ${q.name} je v party.`);
       else if (link.host) start3(q, P2.cond);
       cup.joined(q);
-      tell("prisel");
-    } else tell();
+      tell2("prisel");
+    } else tell2();
     return q.id;
   }
   function crew(q, m) {
@@ -14668,7 +14710,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
     nest();
     for (const x of m.m.slice(0, MAX)) reach2(q, Array.isArray(x) ? x[0] : null);
     keeper();
-    tell();
+    tell2();
   }
   const reach2 = (q, id) => {
     if (!isId(id) || id === P2.id || man2(id) || P2.men.length >= MAX - 1) return;
@@ -14724,7 +14766,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
         }
         mine.made?.(mine.code);
         mine.made = null;
-        tell();
+        tell2();
       },
       guest: (l) => {
         if (P2 !== mine) return l.close();
@@ -14732,7 +14774,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
         l.quiet = mine.men.length >= MAX - 1;
         if (!mine.men.length) mine.state = "hello";
         attach(l);
-        tell();
+        tell2();
       },
       fail: (t) => {
         mine.opening = false;
@@ -14771,7 +14813,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       if (++mine.tries >= 3 && mine.state === "back") {
         if (mine.door) {
           mine.state = "wait";
-          tell();
+          tell2();
         } else keeper();
       }
     }, ready: (l) => {
@@ -14779,7 +14821,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       if (P2 !== mine) return l.close();
       if (!mine.seek) mine.state = "hello";
       attach(l);
-      tell();
+      tell2();
     } });
   }
   function channel(q) {
@@ -14805,7 +14847,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
           mend2(q);
         }
         cast2(hi());
-        tell();
+        tell2();
       }
     };
     return mine.game = ch;
@@ -14820,7 +14862,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
     P2.cond = { ...P2.cond, ...c };
     const { q: _, ...rest2 } = c;
     begin(channel(q), rest2, seed2);
-    tell();
+    tell2();
   }
   const cup = createCupNet({
     now,
@@ -14834,12 +14876,12 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
     post: post2,
     free: () => !!P2 && !P2.game && !busy2(),
     watching,
-    tell,
+    tell: tell2,
     cutOff: () => !P2 || !["on", "wait"].includes(P2.state) || globalThis.navigator?.onLine === false,
     begin: (q, c, seed2) => {
       clear2();
       begin(channel(q), c, seed2);
-      tell();
+      tell2();
     }
   });
   const penned = () => P2.pen && now() - P2.pen.t <= IDLE ? P2.pen : null;
@@ -14856,13 +14898,13 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       if (!P2.quick && Number.isInteger(m.o) && m.o !== q.o) {
         q.o = m.o;
         sort();
-        tell();
+        tell2();
       }
       if (b !== q.busy || h !== q.held || d !== q.door) {
         q.busy = b;
         q.held = h;
         q.door = d;
-        tell();
+        tell2();
       }
       return;
     }
@@ -14872,7 +14914,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       P2.chat.push({ from: q.name, x });
       P2.chat = P2.chat.slice(-60);
       P2.unread++;
-      return tell("chat");
+      return tell2("chat");
     }
     if (k === "cup" || k === "cupr" || k === "cupg" || k === "cupx") return P2.quick ? void 0 : cup.read(q, m);
     if (k === "start") {
@@ -14888,7 +14930,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
         if (!m.on) {
           if (P2.pen?.by === q.id) {
             P2.pen = null;
-            tell();
+            tell2();
           }
           return;
         }
@@ -14896,7 +14938,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
         if (have && have.by !== q.id && (have.by === P2.id ? P2.o : man2(have.by)?.o ?? 99) < q.o) return;
         P2.pen = { by: q.id, t: now(), cond: terms(m) };
         P2.cond = P2.pen.cond;
-        return tell();
+        return tell2();
       }
       if (k === "offer") {
         if (!Number.isInteger(m.id)) return;
@@ -14907,7 +14949,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
           cast2({ k: "pen", on: false });
         }
         P2.offer = { mine: false, by: q.id, id: m.id, cond: terms(m), n: Number.isInteger(m.n) ? Math.max(2, Math.min(MAX, m.n)) : P2.men.length + 1 };
-        return tell("nabidka");
+        return tell2("nabidka");
       }
       const f = P2.offer;
       if (k === "off") {
@@ -14916,7 +14958,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
         if (sure3) P2.agreed = null;
         if (open || sure3) {
           if (m.z === 1) line2("Bitvu už přijal někdo jiný.");
-          tell();
+          tell2();
         }
         return;
       }
@@ -14927,7 +14969,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       if (k === "no") {
         line2(m.z ? `Hráč ${q.name} teď nemůže.` : `Hráč ${q.name} návrh odmítl.`);
         refuse(q.id);
-        return tell("odmitl");
+        return tell2("odmitl");
       }
       if (f.cond.q === "cup") {
         if (!f.yes.includes(q.id)) f.yes.push(q.id);
@@ -14935,7 +14977,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
           P2.offer = null;
           cup.create(f.cond, f.to);
         }
-        return tell();
+        return tell2();
       }
       f.to = f.to.filter((id) => id !== q.id);
       withdraw(f, 1);
@@ -14973,19 +15015,19 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       P2 = blank({ code: net.newCode(), made: done2 });
       keeper();
       nest();
-      tell();
+      tell2();
     },
     join(code2) {
       code2 = cleanCode(code2);
       if (code2.length !== 6) {
         note3 = "Kód má šest znaků.";
-        return tell();
+        return tell2();
       }
       if (P2?.code === code2) return;
       if (P2) api.leave();
       note3 = "";
       P2 = blank({ code: code2, state: "joining", o: 999 });
-      tell();
+      tell2();
       enter2();
     },
     random(c) {
@@ -14994,7 +15036,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       note3 = "";
       P2 = blank({ quick: true, state: "search", cond: { q: "duel", ...cond(c) } });
       const mine = P2;
-      tell();
+      tell2();
       search = net.meet({ mode: "random", size: `${mine.cond.size}${mine.cond.rated ? "" : "-pratelsky"}`, say() {
       }, fail: (t) => P2 === mine && end(t), ready: (l) => {
         search = null;
@@ -15015,7 +15057,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       cast2({ k: "msg", x });
       P2.chat.push({ me: true, x });
       P2.chat = P2.chat.slice(-60);
-      tell("chat");
+      tell2("chat");
       return true;
     },
     seen() {
@@ -15031,20 +15073,20 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       if (q === "cup") P2.cond = { q, ...cupCond(P2.cond) };
       P2.pen = { by: P2.id, t: now(), cond: P2.cond };
       sendPen();
-      tell();
+      tell2();
     },
     set(c) {
       if (P2?.pen?.by !== P2?.id || c.q === "cup" && !api.canCup()) return;
       P2.cond = P2.pen.cond = terms({ ...P2.pen.cond, ...c });
       P2.pen.t = now();
       sendPen();
-      tell();
+      tell2();
     },
     drop() {
       if (!P2?.pen || P2.pen.by !== P2.id) return;
       P2.pen = null;
       cast2({ k: "pen", on: false });
-      tell();
+      tell2();
     },
     propose() {
       const p = P2?.pen, to = free().map((m) => m.id);
@@ -15053,12 +15095,12 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       cast2({ k: "pen", on: false });
       P2.offer = { mine: true, by: P2.id, id: ++seq * 100 + P2.o, cond: p.cond, to, yes: [], n: to.length + 1 };
       for (const id of to) post2(id, { k: "offer", id: P2.offer.id, n: P2.offer.n, ...p.cond });
-      tell();
+      tell2();
     },
     recall() {
       if (!P2?.offer?.mine) return;
       withdraw(P2.offer);
-      tell();
+      tell2();
     },
     answer(yes) {
       const f = P2?.offer;
@@ -15068,7 +15110,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       P2.offer = null;
       if (yes) P2.agreed = { by: f.by, id: f.id, cond: f.cond, t: now() };
       else line2("Návrh jsi odmítl.");
-      tell();
+      tell2();
     },
     quitCup() {
       cup.quit();
@@ -15081,7 +15123,7 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
         end(why);
       } else {
         line2(why);
-        tell();
+        tell2();
       }
     },
     tick() {
@@ -15090,11 +15132,11 @@ function createParty({ version, me, busy: busy2, held: held2 = () => false, begi
       const t = now();
       if (P2.agreed && t - P2.agreed.t > 2e4 && P2.agreed.cond.q === "duel") {
         P2.agreed = null;
-        tell();
+        tell2();
       }
       if (P2.agreed?.cond.q === "cup" && (cup.running() || t - P2.agreed.t > IDLE * 3)) {
         P2.agreed = null;
-        tell();
+        tell2();
       }
       for (const q of [...P2.men]) {
         if (P2?.game?.foe === q.id) continue;
@@ -15152,10 +15194,10 @@ function createSocial({ kit, card: card2, where, changed = () => {
 }, now = () => Date.now(), beat: beat2 = BEAT }) {
   let K2 = null, uid = "", stops = [], cards = {}, pairs = {}, calls = {}, skew = 0, last2 = "", lastAt2 = 0, timer = 0, soon = 0, ask2 = null, gone = false;
   const st = { on: false, tag: "", error: "", invited: null };
-  const F = () => K2.S.db, at2 = (c, id) => F().doc(K2.db, c, id), tell = (what) => changed(what);
+  const F = () => K2.S.db, at2 = (c, id) => F().doc(K2.db, c, id), tell2 = (what) => changed(what);
   const failed = (e) => {
     st.error = e?.code === "permission-denied" ? "Přátelé ještě nejsou v úložišti hry povolení (chybí nová pravidla)." : /unavailable|offline|network/i.test(`${e?.code} ${e?.message}`) ? "Přátelé teď nejsou dostupní. Zkontroluj internet." : e?.code === "resource-exhausted" ? "Úložiště je pro dnešek plné, přátelé se vrátí zítra." : `Nepovedlo se: ${e?.message ?? e}`;
-    tell();
+    tell2();
   };
   async function publish(state2 = where(), force = false) {
     if (!K2 || !st.tag) return;
@@ -15171,7 +15213,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
     } };
     c.stop = F().onSnapshot(at2("vizitky", other), (s) => {
       c.data = s.exists() ? s.data({ serverTimestamps: "estimate" }) : null;
-      tell();
+      tell2();
     }, () => {
       delete cards[other];
     });
@@ -15185,7 +15227,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
     const mine = K2, alive3 = () => K2 === mine;
     st.on = true;
     st.error = "";
-    tell();
+    tell2();
     try {
       const own2 = await F().getDoc(at2("vizitky", uid));
       if (!alive3()) return;
@@ -15217,7 +15259,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
           delete cards[o2];
         }
         Object.keys(pairs).forEach(watch4);
-        tell("pratele");
+        tell2("pratele");
       }, failed));
       stops.push(F().onSnapshot(F().query(F().collection(K2.db, "pozvanky"), F().where("komu", "==", uid)), (s) => {
         calls = {};
@@ -15225,13 +15267,13 @@ function createSocial({ kit, card: card2, where, changed = () => {
           const v = d.data({ serverTimestamps: "estimate" });
           calls[v.od] = { code: v.parta, no: v.ne, at: v.at?.toMillis?.() ?? now() + skew };
         });
-        tell("pozvanka");
+        tell2("pozvanka");
       }, failed));
       timer = setInterval(() => {
         if (globalThis.document?.visibilityState !== "hidden") publish().catch(failed);
-        tell();
+        tell2();
       }, beat2 / 4);
-      tell();
+      tell2();
     } catch (e) {
       if (alive3()) {
         stop();
@@ -15287,7 +15329,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
       }) : null;
       await Promise.race([p, new Promise((r) => setTimeout(r, 1500))]);
       stop();
-      tell();
+      tell2();
     },
     // spolu s účtem zmizí i vizitka, kód, přátelství a pozvánky
     async wipe() {
@@ -15298,7 +15340,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
       await Promise.all(l.map((d) => deleteDoc(d).catch(() => {
       })));
       stop();
-      tell();
+      tell2();
     },
     friends: () => all2().filter((f) => f.ok).sort((a, b) => (b.state !== "pryc") - (a.state !== "pryc") || a.name.localeCompare(b.name, "cs")),
     asks: () => all2().filter((f) => !f.ok && f.from !== uid),
@@ -15347,12 +15389,12 @@ function createSocial({ kit, card: card2, where, changed = () => {
           ask2 = null;
           F().deleteDoc(ref).catch(() => {
           });
-          tell("odmitl");
+          tell2("odmitl");
         }
       }, () => {
       });
       ask2 = { ref, stop: drop3 };
-      tell();
+      tell2();
     },
     uninvite() {
       if (ask2) {
@@ -15369,7 +15411,7 @@ function createSocial({ kit, card: card2, where, changed = () => {
       need();
       const ref = at2("pozvanky", `${uid}_${o2}`);
       delete calls[o2];
-      tell();
+      tell2();
       if (yes) await F().deleteDoc(ref);
       else await F().updateDoc(ref, { ne: true });
     }
@@ -15445,9 +15487,9 @@ function createCloud({ config, store, changed = () => {
     } catch {
     }
   };
-  const tell = () => changed(st), say = (t) => {
+  const tell2 = () => changed(st), say = (t) => {
     st.sync = t;
-    tell();
+    tell2();
   };
   const ref = () => S2.db.doc(db, "hraci", auth.currentUser.uid);
   const view3 = (u) => u && { email: u.email, verified: u.emailVerified, password: u.providerData.some((p) => p.providerId === "password"), google: u.providerData.some((p) => p.providerId === "google.com"), second: S2.auth.multiFactor(u).enrolledFactors.length > 0 };
@@ -15456,7 +15498,7 @@ function createCloud({ config, store, changed = () => {
     opening = null;
     S2 = null;
     st.sync = "Účet teď není dostupný, hra ukládá do zařízení a nahraje to později.";
-    tell();
+    tell2();
     console.warn(e);
   });
   async function start3() {
@@ -15474,13 +15516,13 @@ function createCloud({ config, store, changed = () => {
         st.ready = true;
         st.choice = null;
         if (u) {
-          tell();
+          tell2();
           await meet2().catch((e) => {
             say(explain(e));
             if (e.code !== "permission-denied") timer = setTimeout(sync, 6e4);
           });
         }
-        tell();
+        tell2();
         if (first) {
           first = false;
           ok();
@@ -15495,11 +15537,11 @@ function createCloud({ config, store, changed = () => {
       }
       if (mail) await api.finishLink(mail).catch((e) => {
         st.note = explain(e);
-        tell();
+        tell2();
       });
       else {
         st.askMail = true;
-        tell();
+        tell2();
       }
     }
   }
@@ -15549,7 +15591,7 @@ function createCloud({ config, store, changed = () => {
     }
     busy2 = true;
     st.sync = "Ukládám do účtu…";
-    tell();
+    tell2();
     try {
       if (meta().uid === auth.currentUser.uid) {
         await put2(meta().rev ?? 0);
@@ -15565,7 +15607,7 @@ function createCloud({ config, store, changed = () => {
       }
     }
     busy2 = false;
-    tell();
+    tell2();
     if (again) {
       again = false;
       sync();
@@ -15598,7 +15640,7 @@ function createCloud({ config, store, changed = () => {
       const res = S2.auth.getMultiFactorResolver(auth, e), hint = res.hints.find((h) => h.factorId === "totp");
       if (!hint) throw e;
       st.second = { res, hint, then };
-      tell();
+      tell2();
       return null;
     }
   }
@@ -15606,7 +15648,7 @@ function createCloud({ config, store, changed = () => {
   const refresh = async () => {
     await user()?.reload();
     st.user = view3(user());
-    tell();
+    tell2();
   };
   const api = {
     get state() {
@@ -15622,7 +15664,7 @@ function createCloud({ config, store, changed = () => {
       await S2.auth.sendEmailVerification(c.user, { url: page() }).catch(() => {
       });
       st.note = "Účet je založený. Na e-mail ti přišel odkaz k potvrzení adresy (podívej se i do spamu).";
-      tell();
+      tell2();
     },
     login: (email, pass) => enter2(() => S2.auth.signInWithEmailAndPassword(auth, email, pass)),
     google: () => enter2(() => S2.auth.signInWithPopup(auth, new S2.auth.GoogleAuthProvider())),
@@ -15631,11 +15673,11 @@ function createCloud({ config, store, changed = () => {
       await res.resolveSignIn(S2.auth.TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code2.replace(/\s/g, "")));
       st.second = null;
       await then?.();
-      tell();
+      tell2();
     },
     cancelSecond() {
       st.second = null;
-      tell();
+      tell2();
     },
     async sendLink(email) {
       await S2.auth.sendSignInLinkToEmail(auth, email, { url: page(), handleCodeInApp: true });
@@ -15644,7 +15686,7 @@ function createCloud({ config, store, changed = () => {
       } catch {
       }
       st.note = "Odkaz k přihlášení je na cestě. Otevři ho na tomhle zařízení.";
-      tell();
+      tell2();
     },
     async finishLink(email) {
       await enter2(() => S2.auth.signInWithEmailLink(auth, email, link));
@@ -15661,12 +15703,12 @@ function createCloud({ config, store, changed = () => {
         if (e.code !== "auth/user-not-found") throw e;
       });
       st.note = "Jestli na ten e-mail účet je, přišel na něj odkaz ke změně hesla.";
-      tell();
+      tell2();
     },
     async verify() {
       await S2.auth.sendEmailVerification(user(), { url: page() });
       st.note = "Odkaz k potvrzení je na cestě.";
-      tell();
+      tell2();
     },
     async setPassword(old, pass) {
       const w = weak(pass, user().email);
@@ -15699,7 +15741,7 @@ function createCloud({ config, store, changed = () => {
         throw e;
       }
       st.note = on ? "Přihlášení přes Google je zapnuté." : "Přihlášení přes Google je vypnuté, k postupu pustí jen heslo nebo odkaz v e-mailu.";
-      tell();
+      tell2();
     },
     async startSecond(pass) {
       if (!st.user.verified) throw new Error("Nejdřív potvrď svůj e-mail.");
@@ -15707,7 +15749,7 @@ function createCloud({ config, store, changed = () => {
       await again2(pass);
       const s = await S2.auth.TotpMultiFactorGenerator.generateSecret(await S2.auth.multiFactor(user()).getSession());
       st.secret = { s, key: s.secretKey, url: s.generateQrCodeUrl(user().email, "BUSIDO") };
-      tell();
+      tell2();
     },
     async confirmSecond(code2) {
       await S2.auth.multiFactor(user()).enroll(S2.auth.TotpMultiFactorGenerator.assertionForEnrollment(st.secret.s, code2.replace(/\s/g, "")), "Aplikace s kódy");
@@ -15717,7 +15759,7 @@ function createCloud({ config, store, changed = () => {
     },
     cancelSecret() {
       st.secret = null;
-      tell();
+      tell2();
     },
     async stopSecond(pass) {
       await enter2(() => again2(pass), async () => {
@@ -15755,7 +15797,7 @@ function createCloud({ config, store, changed = () => {
       st.note = own2 ? "Odhlášeno. Postup zůstal v účtu, tady začínáš od začátku." : "Odhlášeno.";
       st.sync = "";
       st.google = true;
-      tell();
+      tell2();
     },
     async remove(pass) {
       await enter2(() => again2(pass), async () => {
@@ -15767,7 +15809,7 @@ function createCloud({ config, store, changed = () => {
         setMeta(null);
         st.note = "Účet i postup v něm jsou smazané. V tomhle zařízení postup zůstal.";
         st.sync = "";
-        tell();
+        tell2();
       });
     },
     // přihlášení vypršelo a hráč se k účtu nechce vracet: v zařízení začne od nuly
@@ -15776,7 +15818,7 @@ function createCloud({ config, store, changed = () => {
       quietly(() => store.reset());
       st.note = "";
       st.sync = "";
-      tell();
+      tell2();
     },
     get signed() {
       return !!config && !!(meta().uid || st.user);
@@ -17157,7 +17199,7 @@ var gen = 0;
 var tale2 = null;
 var forgo = false;
 var SEG = 5;
-var VERSION = "4.8";
+var VERSION = "4.9";
 var SHOUTS2 = { 3: 3, 5: 4, 10: 5 };
 var DUEL_SEG = 7;
 var duel = null;
@@ -17479,12 +17521,13 @@ function renderText(c) {
   $("send").onclick = confirm;
   $("add").onclick = async () => {
     if (!drafts.text.trim()) {
-      $("err").textContent = "Nejdřív něco napiš.";
+      tell("Nejdřív něco napiš.");
       return;
     }
     if (await addText()) setMode(drafts.plan.quiet ? "quiet" : "map");
   };
 }
+var lastMsg = "";
 var opened = false;
 function renderPlanner(c) {
   const top = c.scrollTop;
@@ -17497,6 +17540,8 @@ function renderPlanner(c) {
     if (over > 0) c.scrollTop += over;
   }
   opened = false;
+  if (planning.msg !== lastMsg && /^❌|sám neskončí/.test(planning.msg)) c.querySelector(".hint")?.scrollIntoView({ block: "nearest" });
+  lastMsg = planning.msg;
   bindShared(c);
   c.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
     toggle(sim, planning, b.dataset.pick);
@@ -17550,6 +17595,12 @@ var voice = createVoice({
   }
 });
 var interpret = (text2) => understand({ sim, d: drafts.plan, text: text2, only: solo2() ? commander() : null, first: phase === "order" });
+function tell(text2, html) {
+  const e = $("err");
+  if (html) e.innerHTML = html;
+  else e.textContent = text2;
+  e.scrollIntoView({ block: "nearest" });
+}
 async function addText() {
   voice.finish();
   const text2 = drafts.text.trim(), mine = gen, d = drafts.plan, pause2 = segment;
@@ -17561,7 +17612,7 @@ async function addText() {
   }
   setBusy(true);
   if (loadSettings().provider !== "offline") {
-    $("err").innerHTML = '🧠 Plánuji… <button id="stop">Zrušit</button>';
+    tell("", '🧠 Plánuji… <button id="stop">Zrušit</button>');
     $("stop").onclick = cancelAI;
   }
   const r = await interpret(text2);
@@ -17569,8 +17620,8 @@ async function addText() {
   setBusy(false);
   if (!r.ok) {
     renderCard();
-    $("err").textContent = (solo2() ? `V téhle pauze velíš jen sobě (${NAMES[commander()]}). Ostatním můžeš zavelet tlačítkem 📣.
-` : "") + r.note.join("\n");
+    tell((solo2() ? `V téhle pauze velíš jen sobě (${NAMES[commander()]}). Ostatním můžeš zavelet tlačítkem 📣.
+` : "") + r.note.join("\n"));
     return false;
   }
   if (r.local.skip && !r.byAI) {
@@ -17580,11 +17631,10 @@ async function addText() {
   const idle2 = waitsForNothing(sim, d, r.plan);
   if (idle2) {
     renderCard();
-    $("err").textContent = idle2;
-    $("err").scrollIntoView({ block: "nearest" });
+    tell(idle2);
     return false;
   }
-  mergePlan(sim, d, r.plan, { said: text2, append: (id) => onlyWaits(r.plan, id) || !r.byAI && (r.local.append || !!d.units[id] && !/misto (toho|nich)/.test(norm(text2))) });
+  mergePlan(sim, d, r.plan, { said: text2, append: (id) => joins(r.plan, id) && !/misto (toho|nich)/.test(norm(text2)) || !r.byAI && (r.local.append || !!d.units[id] && !/misto (toho|nich)/.test(norm(text2))) });
   lastPlan = { order: text2, source: r.source, plan: r.plan, note: r.note, raw: r.raw };
   drafts.said.push(text2);
   drafts.text = "";
@@ -17595,7 +17645,7 @@ async function addText() {
     drafts.said.pop();
     drafts.text = text2;
     renderCard();
-    $("err").textContent = d.muted;
+    tell(d.muted);
     return false;
   }
   const ask2 = r.local.ask.filter((id) => !d.units[id]?.some((s) => s.peace));
@@ -17621,7 +17671,7 @@ async function confirm() {
       d.msg = "Nejdřív dej aspoň jeden pokyn.";
       return refreshPlan();
     }
-    $("err").textContent = "Nejdřív napiš rozkaz, nebo ho naťukej na mapě.";
+    tell("Nejdřív napiš rozkaz, nebo ho naťukej na mapě.");
     return;
   }
   const text2 = [drafts.said.join(" "), drafts.tapped ? `[na mapě: ${describeAll(sim, d).join("; ")}]` : ""].filter(Boolean).join(" ");

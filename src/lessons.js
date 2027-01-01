@@ -93,7 +93,7 @@ export const LESSONS = [
     ] },
   { id: 'formace', sec: 'rozkazy', name: 'Formace', about: 'Proč držet spolu, kdo jde v čele a jak si z formace na chvíli odskočit.', size: 3, seed: 3025, rhythm: 'solo', easy: 0.55, ours: ['tate', 'naginata', 'jari'], foes: [[-6, -13, 'katana', 90, 14], [0, -14, 'jari', 90, 14], [6, -13, 'katana', 90, 14]],
     brief: 'Pohromadě jste silnější. Vyzkoušej si klín.', intel: ['Takeda: „Když jdeme spolu, nikdo z nás nestojí proti přesile sám.“'],
-    end: ['Formace dojde k nepříteli pohromadě. První udeří ten v čele a ostatní mu hned pomůžou.', 'Rozkaz dostane celá formace, jde za tím, kdo je v čele.', 'Klín na útok, zástup na úzká místa, řada na obranu. Vlastní tvar a místa nastavíš v „⛶ Okně formace“.'],
+    end: ['Formace dojde k nepříteli pohromadě. První udeří ten v čele a ostatní mu hned pomůžou.', 'Rozkaz dostane celá formace, jde za tím, kdo je v čele.', 'Utvořit, změnit nebo rozpustit formaci je taky pokyn v řadě. Za „Útokem“ nebo „Drž“ na něj dojde, až je přeskočíš.', 'Klín na útok, zástup na úzká místa, řada na obranu. Vlastní tvar a místa nastavíš v „⛶ Okně formace“.'],
     steps: [
       { t: 'Když jde každý sám, doběhnou k nepříteli po jednom. Formace dojde pohromadě: první udeří ten v čele a ostatní mu hned pomůžou.', next: true, when: look },
       START, MAP,

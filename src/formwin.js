@@ -109,7 +109,7 @@ export function openFormation(sim, d, body, done) {
       if (a !== 'ok') return draw();
       const later = makeFormation(sim, d, made());
       d.sel = [...s.order]; d.used = false;
-      d.msg = `Formace ${SHAPES[kind()].name} (${s.order.length})${later ? ' vznikne, až dodělají, co mají teď' : ''}. Teď ťukni, kam má jít.`;
+      d.msg = `Formace ${SHAPES[kind()].name} (${s.order.length})${later ? ' vznikne, až dodělají, co mají teď' : ''}. Teď ťukni, kam má jít.`; if (later?.note) d.msg += ` ${later.note}`;
       done();
     });
     drag();

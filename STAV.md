@@ -325,7 +325,7 @@ Kolo = pevné bojiště (`seed`, `foes`, `ours`, `easy`) + `steps` (text `t`, co
 ## Verze 4.8
 **Body na mapě jsou kruhy** (`circle`, `landed`, `ring` v `sim.js`). Ťuknutí určí střed. Kdo dojde do kruhu, je na místě a už se nepřetlačuje; kdo má dostat místo vedle ostatních, má ho v kruhu kolem bodu. Po „Bez boje na místo“ bez formace se všichni rozestaví kolem cíle (`endMarch`). „Drž“: jednotlivec se smí pohybovat uvnitř kruhu, víc lidí se stejným rozkazem má společný střed (`heldPlace`), formace se drží tak, aby bod zůstal v jejím oválu, nejvýš 3 m od jejího středu (`holdFormation`, `AREA`). Totéž za úkrytem: kdo se na své místo nedostane, zůstane, kde je krytý, nebo si najde jiné (`shutOut`), dřív balvan obíhal dokola. Ve formaci, jejíž čelo stojí, na místo nedosažitelné přes překážku po čase přestane běhat (`beside`).
 **Limit pronásledování i pro boj nablízko** (`intercept`, `DETOUR` = 5 m): kdo má nejdřív někam dojít, smí si kvůli nepříteli prodloužit cestu jen o tolik. Kdo mu stojí v cestě nebo na dosah, s tím bojuje vždycky.
-**Nekonečné pokyny** (`endless`): „Útok“ na nejbližšího, „Drž“ a „Jít za…“ samy neskončí. Ukončí je přeskočení, smazání, nebo splněné „Čekat…“ hned za nimi. Další pokyn se vždycky zařadí za ně a hra to připíše do hlášky (`stuckNote`). Útok na určitého nepřítele končí jeho pádem. Utvořit, změnit a rozpustit formaci jde i za „Drž“, jakmile není nablízku nepřítel.
+**Nekonečné pokyny** (`endless`): „Útok“ na nejbližšího, „Drž“ a „Jít za…“ samy neskončí. Ukončí je přeskočení, smazání, nebo splněné „Čekat…“ hned za nimi. Další pokyn se vždycky zařadí za ně a hra to připíše do hlášky (`stuckNote`). Útok na určitého nepřítele končí jeho pádem. (Formace za „Drž“ a „Útokem“: viz 4.9.)
 **„Čekat…“** se připojí za poslední rozkaz, klikáním i textem. Kdo žádný nemá, u toho se nepřidá a hra to řekne (`nothingToWait`, `waitsForNothing`). Každý řádek v „Rozkazech“ končí „→ nemá rozkaz/drží“ (`END`).
 **Zpět po „Zahodit“ nebo „Smazat změny“** vrátí smazané jen tehdy, když jsou označení všichni, nebo nikdo.
 **„Do boje“ / „Pokračovat“** je až úplně dole pod „Rozkazy“ a jde vidět a ťuknout, teprve když je karta sjetá na konec (`deep` v `main.js`, třída `go-on`). Každá pauza a každá záložka začíná nahoře.
@@ -333,6 +333,16 @@ Kolo = pevné bojiště (`seed`, `foes`, `ours`, `easy`) + `steps` (text `t`, co
 **Tutoriál, nová verze:** rady „v boji“ (`stay: true`) zůstanou vidět i po něm, dokud hráč neklikne na „Dál“. Jen první kolo má `rhythm: 'team'`. „Rozkaz vlastními slovy“, „Řada pokynů“, „Formace“ a „Oddíly“ mají `rhythm: 'solo'` (v pauze jen za sebe, týmu přes 📣, bez otázek), ostatních pět je jako opravdová bitva: otázka, pak jen za sebe, 📣 omezeně. Každé z nich má připravenou otázku (`QUESTIONS`).
 Parser: „a počkejte“ je samostatný pokyn („schovejte se a počkejte na výstřel“ dřív čekalo jako první).
 Testy: nové `kruhy` (točení okolo bodu a úkrytu, vylákání z trasy) a `nekonecne` (řady za nekonečnými pokyny, „Čekat…“); `tutor` hlídá i počet normálních bitev a rady z boje.
+
+## Verze 4.9
+Srovnání verze 4.8 s tím, co autor chtěl dřív. Souhrn všech přání je nově v `PRANI.md`.
+**Přísné pořadí i pro formace:** utvořit, změnit tvar a rozpustit čeká za „Útokem“, „Drž“ i „Jít za…“, dokud je hráč nepřeskočí, nesmaže, nebo se nesplní „Čekat…“ hned za nimi. Dřív je formace sama ukončila (`toRanks`, zrušeno). Hra to připíše k hlášce u každého přidaného pokynu (`record` → `stuckNote`). Rozestupy platí hned (`setFormation` s `free`).
+**Odchod z formace** na „Útok“ ani „Drž“ nečeká; odejde-li čelo, převezme rozkaz formace další (`breakUp`).
+**„Přeskočit pokyn“** u celé formace přeskočí jen to, co dělá ona teď; společný krok, na který ostatní čekají, nesmaže.
+**„Čekat…“** bez označení se připojí za úplně poslední rozkaz. Když rozkaz mají jen někteří z označených, přidá se jim a u ostatních je ❌ hláška. Psané „počkejte na výstřel a pak zaútočte“ naváže na dosavadní rozkaz; kdo žádný nemá, do té doby brání místo (`holdFirst`).
+**Psaná formace** v další pauze nahradí dosavadní „Útok“ nebo „Drž“ (`newly` v `merge`): „Všichni do klínu“ = utvoří klín hned a pokračují v tom.
+**Hlášky** ❌ a „sám neskončí“ i hlášky v „Psát“ si kartu samy posunou, aby byly vidět (`tell`).
+Testy: rozšířený `nekonecne`.
 
 ## Známé meze
 Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): přes EMQX a HiveMQ. Dvě zařízení v různých sítích ještě ne.

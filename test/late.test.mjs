@@ -1,4 +1,4 @@
-// Rozkaz „do formace“ uprostřed boje 10 na 10: nikdo (hlavně střelci) nezůstane bojovat stranou
+// Rozkaz „do formace“ uprostřed boje 10 na 10: nikdo (hlavně střelci) nezůstane bojovat stranou. „Útok“ sám neskončí, hráč ho proto nejdřív přeskočí (4.9).
 import { makeWorld } from '../src/terrain.js';
 import { makeSim, step, applyPlan, formationIn, WEAPONS } from '../src/sim.js';
 import { validatePlan } from '../src/plan.js';
@@ -10,7 +10,7 @@ for (let seed = 1; seed <= +(process.env.N ?? 30); seed++) for (const next of ['
   order(d => P.action(sim, d, 'attack'));
   while (sim.t < 14 && !sim.over) step(sim);
   if (sim.over || live().length < 4) continue;
-  order(d => { P.action(sim, d, seed % 2 ? 'wedge' : 'block'); if (next === 'attack') P.action(sim, d, 'attack'); else P.tap(sim, d, { point: { x: 0, z: 8 } }); });
+  order(d => { P.action(sim, d, 'skip'); P.action(sim, d, seed % 2 ? 'wedge' : 'block'); if (next === 'attack') P.action(sim, d, 'attack'); else P.tap(sim, d, { point: { x: 0, z: 8 } }); });
   const t0 = sim.t, form = () => sim.squads.map((_, k) => formationIn(sim, k)).find(f => f);
   let done = null;
   while (sim.t < t0 + 9 && !sim.over && live().length > 2) { step(sim); if (done === null && live().every(u => form()?.order.includes(u.id))) done = sim.t - t0; }

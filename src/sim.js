@@ -353,14 +353,13 @@ function formTogether(sim, u, s) {
   const ready = o => {
     const c = o.queue[o.step];
     if (c?.key === s.key) return true;
-    if (u.stepT > 1.2 && c && endless(c) && o.queue[o.step + 1]?.key === s.key) return true; // zaklesnutý v souboji: dlouho se nečeká, bojuje dál už jako člen formace
     if (c?.type !== 'formation_follow' || o.queue[o.step + 1]?.key !== s.key) return false;
     const lead = sim.byId[c.leader];
     return lead.hp <= 0 || lead.queue[lead.step]?.key === s.key || !!sim.signals[s.key] || idle(lead);
   };
   if (!members.every(ready)) {
-    // kdo stojí a nikdy nepřijde (drží místo, nebo čeká navzájem na nás), na toho se nečeká
-    const now = o => o.queue[o.step], forever = q => ['hold_position', 'ambush_in_bush'].includes(q?.type) && !q.until;
+    // kdo jen stojí a nikdy nepřijde (nebo čeká navzájem na nás), na toho se nečeká; na toho, kdo plní „Útok“, „Drž“ nebo „Jít za…“, ano: skončí mu, až ho hráč přeskočí
+    const now = o => o.queue[o.step], forever = q => ['hold_position', 'ambush_in_bush'].includes(q?.type) && !q.until && !q.guard;
     const stuck = (o, key, seen) => { const c = now(o); if (forever(c)) return true; return c?.type === 'form_up' && c.key !== key && c.f.order.map(id => sim.byId[id]).some(m => m.hp > 0 && m !== o && now(m)?.key !== c.key && m.queue.slice(m.step).some(q => q.key === c.key) && (seen.includes(m) || stuck(m, c.key, [...seen, o]))); };
     const lost = members.filter(o => !ready(o) && stuck(o, s.key, [u]));
     if (u.stepT > 2) for (const o of lost) o.queue = o.queue.filter((q, i) => i <= o.step || q.key !== s.key);
@@ -1591,17 +1590,6 @@ function react(sim, u) {
 }
 
 // Nepřítel v cestě: nejdřív boj, potom pokračuje v rozkazu (krok se neztrácí)
-// Další krok je nástup do formace: střelec se od boje odpoutá hned (střílí i za chůze), ostatní, když na ně už někdo čeká a nikdo je nedrží u těla
-function toRanks(sim, u, s) {
-  const nx = u.queue[u.step + 1], turn = q => ['form_up', 'break_up'].includes(q?.type);
-  // „Drž“ sám za sebe pro změnu formace neskončí jen tehdy, když má někoho u sebe
-  if (u.team === 'ally' && s.guard && (turn(nx) || (nx?.rejoin && turn(u.queue.slice(u.step + 2).find(q => q.type !== 'signal'))))) return u.stepT > 0.5 && !foesOf(sim, u).some(f => dist(f, u) < (isRanged(u) ? 2.5 : 6) && canSee(sim, u, f));
-  if (u.team !== 'ally' || s.type !== 'engage' || nx?.type !== 'form_up' || (s.target && s.target !== 'nearest')) return false;
-  const w = WEAPONS[u.weapon], waits = nx.f.order.some(id => { const o = sim.byId[id]; return o.hp > 0 && o !== u && o.queue[o.step]?.key === nx.key; });
-  const hold = w.ranged ? 2.5 : waits ? w.range + 0.8 : 6;
-  return !foesOf(sim, u).some(f => dist(f, u) < hold && canSee(sim, u, f));
-}
-
 function intercept(sim, u, s, dt) {
   if (u.team === 'ally' && isRanged(u) && (s.type === 'engage' || solo(sim, u))) { u.foe = null; return false; } // střelec se při útoku drží dál (standOff) a sám na cestě se nezastavuje (walkTo)
   if (s.peace || !['move_to', 'flank', 'engage', 'follow_group'].includes(s.type)) return false;
@@ -1680,7 +1668,6 @@ function runStep(sim, u, dt) {
     if (s.rejoin && sim.away === u.id) { sim.away = null; u.trail = []; u.heading = u.face; }
     nextStep(u);
   };
-  if (toRanks(sim, u, s)) { done(); return; }
   if (regroup(sim, u, s, dt)) return;
   if (intercept(sim, u, s, dt)) { if (passed(sim, u, s)) s.been = true; return; }
   if (s.been && !staysAt(u)) { sim.log.push({ t: sim.t, text: `${u.name} už na místě v boji byl, rozkaz je splněný` }); done(); return; }
@@ -1788,7 +1775,7 @@ function runStep(sim, u, dt) {
     case 'follow_group': {
       const g = followed(sim, s.who);
       if (!g || g.lead === u) { done(); return; }
-      const nx = u.queue[u.step + 1], more = nx && !cutBy(u, s) && (!endless(s) || nx.key !== undefined); // jde za nimi, dokud ho hráč nepřeskočí nebo se nesplní „Čekat…“; jen za vlastní formací stačí dojít
+      const nx = u.queue[u.step + 1], more = nx && !cutBy(u, s) && !endless(s); // jde za nimi, dokud ho hráč nepřeskočí nebo se nesplní „Čekat…“; jen za vlastní formací stačí dojít
       u.crouch = false; g.lead.followed = sim.t;
       u.status = label ?? `Jde za: ${s.who.unit ? g.lead.name : 'oddíl ' + SQUADS[s.who.squad]} (${s.gap} m)`;
       // když ti vpředu bojují poblíž, přidá se
@@ -1931,7 +1918,6 @@ function runStep(sim, u, dt) {
       // čelo formace jde proti tomu, kdo jeho lidi ohrožuje první
       const c = any && led(sim, u).some(m => !isRanged(m)) && sim.formation?.order[0] === u.id && sim.away !== u.id && sim.clash && !sim.clash.open && sim.byId[sim.clash.foe]; if (c && c.hp > 0) u.lockId = c.id;
       const tgt = sim.byId[u.lockId];
-      if (u.queue[u.step + 1]?.key !== undefined && (!s.target || s.target === 'nearest') && !foesOf(sim, u).some(f => dist(f, u) < 6 && canSee(sim, u, f))) { done(); return; }
       u.status = label ?? `Útočí na: ${tgt.name}`;
       if (!isRanged(u)) attack(sim, u, tgt, dt);
       else if (led(sim, u).some(m => !isRanged(m))) closeIn(sim, u, tgt, dt);
