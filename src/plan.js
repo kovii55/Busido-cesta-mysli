@@ -94,7 +94,7 @@ export function validatePlan(raw, world) {
   for (const id of (Array.isArray(raw?.release) ? raw.release : []).map(allyId).filter(id => ALLIES.includes(id))) { units[id] ??= { steps: [], reactions: [] }; if (!units[id].steps.some(s => s.type === 'detach_from_formation')) units[id].steps.unshift({ type: 'detach_from_formation' }); }
   for (const [k, p] of Object.entries(raw?.per ?? {})) per[k] = { formation: readFormation(p, {}), march: readMarch(p), tail: readTail(p) };
   return { summary: String(raw?.summary ?? ''), units, warnings, forms: forms.filter(f => f.order.length > 1), end, said: raw?.said, formation: Object.keys(per).length || forms.length ? null : readFormation(raw, units), march: readMarch(raw), solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
-    tail: readTail(raw), squads: Object.keys(squads).length ? squads : undefined, per: Object.keys(per).length ? per : undefined, scores: readScores(raw), raw: raw?.raw, suspects: readSuspects(raw, world) };
+    tail: readTail(raw), squads: Object.keys(squads).length ? squads : undefined, per: Object.keys(per).length ? per : undefined, scores: readScores(raw), raw: raw?.raw, cut: Array.isArray(raw?.cut) ? raw.cut.filter(x => typeof x === 'number' || typeof x === 'string') : undefined, suspects: readSuspects(raw, world) };
 }
 // Porosty, o kterých hráč řekl, že v nich někdo je
 function readSuspects(raw, world) {

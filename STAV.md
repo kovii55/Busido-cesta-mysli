@@ -307,6 +307,15 @@ Nalezené chyby: výpadek 8 s na stromu odepsal hráči všechny zbylé zápasy;
 Po zápase se na strom vrací sám, 12 s poté, co je na řadě další zápas (nejpozději za 45 s), a strom se otevře i z menu. V návrhu už není výběr „Proti hráči / Turnaj hráčů“, platí režim vybraný v menu (`penFits` v `menu.js`).
 Testy: `rozkazy`, `cup`, `party`, `kere`.
 
+## Verze 4.6
+**Rozkaz je jeden záznam** (`d.log` v `planner.js`): každé ťuknutí, tlačítko i napsaný text (`record` → `enact`). Kroky mají číslo rozkazu `n`, které jim zůstane i v boji, takže se pozná, kdo všechno ho dostal (`orders`). Mazání záznam vyjme a zbylé se zadají znovu (`rebuild`; písmena oddílů drží `pin`). Z textu je každý pokyn zvlášť, stejný pokyn pro víc lidí je společný (`number`).
+**Zpět:** bez označení (nebo se všemi) odebere poslední ze všech rozkazů, jinak poslední z rozkazů označených; vždycky všem, kdo ho dostali. „Čekat…“ je s příkazem před ním jedno (`rootOf`, `bundle`). Úpravy rozestupů se vrací zvlášť. Když v téhle pauze už nic není, bere rozkazy z dřívějška. Hned po „Zahodit“ nebo „Smazat změny“ vrátí, co se smazalo (`d.trash`). V pauze, kde hráč velí jen sobě, zruší jen to svoje a rozkaz celé formace nechá.
+**Zahodit dosavadní:** smaže všechny rozkazy označených (bez označení úplně všem) včetně „utvoří klín“ a „jde za…“, společné i ostatním. Hotová formace trvá dál, tu ruší „Rozpustit“.
+**Zrušené dřívější rozkazy** jdou do plánu jako `cut` a z front je vyjme `cutList` v `sim.js` (kdo je na vlastní pěst, vrátí se k formaci; co běží a nezrušilo se, pokračuje).
+**Oddíly se mění postupně:** kdo má ještě co dělat, přejde do oddílu až potom (krok `break_up` se `squad`). Kdo jde za oddílem, který teprve vznikne, jde za tím, kdo do něj přejde první. V „Rozkazech“ je vlevo „A → B → C“, vpravo „utvoří klín ▲ (3, 1.7 m), změna na oddíl B → formace jde na…“, ostatní mají na konci vždycky „jde s formací“ (`tale`). Rozkaz patří formaci, ne oddílu.
+Oprava: po návratu do rozehrané pauzy nefungovaly zkratky k oddílu v konceptu (`revive`).
+Testy: `zpet`, `rozkazy`.
+
 ## Známé meze
 Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): přes EMQX a HiveMQ. Dvě zařízení v různých sítích ještě ne.
 Jeřábí křídla o deseti lidech jsou 15 m napříč a otáčejí se kolem špičky, kde stojí čelo: obrat mezi balvany může trvat i přes půl minuty.

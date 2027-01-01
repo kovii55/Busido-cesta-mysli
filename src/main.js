@@ -29,7 +29,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '4.5', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
+const SEG = 5, VERSION = '4.6', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
 let duel = null; // spojení se soupeřem: { link, size, mine, theirs, peerT, until }
 
 // --- začátek bitvy ---
@@ -93,7 +93,7 @@ function goOn() {
   dropDuel(); menu.party.recall(); menu.party.drop(); cancelAI(); gen++;
   menu.hide(); saga.stop(); coach.stop(); document.body.classList.remove('scene', 'bout'); setBusy(false);
   lesson = false; bout = null; tale = T; review = null; keep = h;
-  ({ sim, phase, segment, kind, slot, shouts, paid, stash, quiz, waiting, lastPlan, cheated, forgo, drafts } = S); planning = null;
+  ({ sim, phase, segment, kind, slot, shouts, paid, stash, quiz, waiting, lastPlan, cheated, forgo, drafts } = S); planning = null; planner.revive(drafts.plan);
   arena(sim.byId[S.eyes] ? S.eyes : 'velitel'); $('sent').textContent = S.sent ?? ''; $('card').classList.remove('closed'); view.drawPlan(sim);
   setQuiz(phase === 'pause' && kind === 'question' && !forgo);
   if (sim.over) finish(); // zbývalo už jen vyhodnocení
@@ -191,7 +191,7 @@ function bindShared(c) {
   c.querySelectorAll('[data-w]').forEach(s => s.onchange = () => { setWeapon(sim, s.dataset.w, s.value); renderCard(); });
   c.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     planner.action(sim, drafts.plan, b.dataset.act);
-    if (b.dataset.act === 'reset') { drafts.said = []; drafts.tapped = false; } else if (b.dataset.act.startsWith('open:')) opened = true; else drafts.tapped = true;
+    if (b.dataset.act.startsWith('open:')) opened = true; else if (['reset', 'undo', 'fresh'].includes(b.dataset.act)) { drafts.tapped = !planner.isEmpty(drafts.plan); drafts.said = planner.saidIn(drafts.plan); } else drafts.tapped = true;
     if (planning) { mode = planning.quiet ? 'quiet' : 'map'; refreshPlan(); } else renderCard();
   });
   const secs = c.querySelector('#secs'), addSecs = c.querySelector('[data-secs]');
@@ -283,7 +283,7 @@ async function addText() {
   }
   if (r.local.skip && !r.byAI) { d.sel = d.cmd ? [d.cmd] : []; planner.action(sim, d, 'skip'); }
   // AI vrací celý upravený seznam; čeština bez AI navazuje na to, co už v plánu z téhle pauzy je
-  planner.mergePlan(sim, d, r.plan, { append: id => !r.byAI && (r.local.append || (!!d.units[id] && !/misto (toho|nich)/.test(norm(text)))) });
+  planner.mergePlan(sim, d, r.plan, { said: text, append: id => !r.byAI && (r.local.append || (!!d.units[id] && !/misto (toho|nich)/.test(norm(text)))) });
   lastPlan = { order: text, source: r.source, plan: r.plan, note: r.note, raw: r.raw };
   drafts.said.push(text); drafts.text = '';
   if (r.plan.scores?.logic) (drafts.logic ??= []).push(r.plan.scores.logic.value);

@@ -54,8 +54,8 @@ for (let seed = 1; seed <= N; seed++) {
   // přesun mezi oddíly nechá rozkazy a cizí formace
   d = P.newDraft(); P.toggle(sim, d, 'asano'); P.tap(sim, d, { point: { x: 0, z: 16 } }); P.tap(sim, d, { point: { x: 4, z: 17 } });
   const before = JSON.stringify(ALLIES.filter(id => id !== 'asano').map(id => d.units[id])); P.action(sim, d, 'move:new');
-  if (d.units.asano?.length !== 2 || JSON.stringify(ALLIES.filter(id => id !== 'asano').map(id => d.units[id])) !== before) bad('presun-smazal', d.units);
-  commit(sim, d); if (types(sim, 'asano') !== 'move_to,move_to' || forms(sim).length !== 3) bad('presun', types(sim, 'asano'), forms(sim)); go(sim, 2);
+  if (d.units.asano?.map(s => s.type).join() !== 'move_to,move_to,break_up' || JSON.stringify(ALLIES.filter(id => id !== 'asano').map(id => d.units[id])) !== before) bad('presun-smazal', d.units);
+  commit(sim, d); if (types(sim, 'asano') !== 'move_to,move_to,break_up' || forms(sim).length !== 3) bad('presun', types(sim, 'asano'), forms(sim)); go(sim, 2);
   // přidání k formaci a odchod z ní; její ostatní pokračují
   d = P.newDraft(); pickSel(sim, d, G[0]); P.tap(sim, d, { point: { x: 10, z: 15 } }); pickSel(sim, d, ['asano']); P.action(sim, d, 'move:' + sq(0)); commit(sim, d); go(sim, 60);
   if (!forms(sim).includes('velitel,hattori,takeda,asano')) bad('pridat', seed, forms(sim), types(sim, 'asano'), types(sim, 'velitel'));

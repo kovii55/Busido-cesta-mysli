@@ -1,6 +1,7 @@
 // Rozkazy ťukáním do mapy: sestaví stejný plán jako parser nebo AI, jen přesně a bez psaní.
 import { findPath } from './nav.js';
-import { seenByTeam, markNo, anon, formationIn, awayIn, busyAlone, spacingFrom, GAP_MIN, suspectsLeft, suspectLimit, WEAPONS, WAITS, SHOT, blockedBy, terrainBlocked } from './sim.js';
+import { rng } from './terrain.js';
+import { seenByTeam, markNo, anon, formationIn, awayIn, busyAlone, spacingFrom, GAP_MIN, suspectsLeft, suspectLimit, cutList, WEAPONS, WAITS, SHOT, blockedBy, terrainBlocked } from './sim.js';
 import { ALLIES, NAMES } from './plan.js';
 import { SHAPES, SQUADS, oval, numbers, without, crown } from './formations.js';
 
@@ -18,21 +19,23 @@ const usedSquads = (sim, d) => [...new Set(everyone(sim).map(id => squadOf(sim, 
 const seenSquads = (sim, d) => SQUADS.slice(0, Math.max(0, ...usedSquads(sim, d)) + 1).map((_, k) => k);
 
 // Rozpracovaný rozkaz. Každá formace má vlastní oddíl; d.squad je ten, se kterým hráč právě pracuje.
+// d.log = co hráč v téhle pauze zadal, rozkaz po rozkazu; z něj se koncept vždycky dá sestavit znovu. d.cut = čísla dřívějších rozkazů, které zrušil.
 export function newDraft(cmd = null, squad = 0) {
-  const d = { cmd, squad, units: {}, per: {}, assign: {}, reactions: {}, soft: [], raw: {}, follow: null, marks: [], spot: null, quiet: false, gap: 3, sel: cmd ? [cmd] : [], used: false, msg: '', past: [] };
+  return revive({ cmd, squad, units: {}, per: {}, assign: {}, reactions: {}, soft: [], raw: {}, follow: null, marks: [], spot: null, quiet: false, gap: 3, sel: cmd ? [cmd] : [], used: false, msg: '', log: [], cut: [], trash: null });
+}
+// po načtení rozehrané hry se zkratky k oddílu, se kterým se pracuje, musí doplnit znovu
+export function revive(d) {
   for (const key of ['formation', 'march', 'command', 'detached'])
-    Object.defineProperty(d, key, { get() { return this.per[this.squad]?.[key]; }, set(v) { part(this, this.squad)[key] = v; } });
+    Object.defineProperty(d, key, { configurable: true, get() { return this.per[this.squad]?.[key]; }, set(v) { part(this, this.squad)[key] = v; } });
   return d;
 }
 const part = (d, k) => d.per[k] ??= {};
-// kroky zpět: před každou změnou se uloží celý koncept
-const state = ({ units, per, assign, reactions, soft, raw, marks, squad }) => JSON.stringify({ units, per, assign, reactions, soft, raw, marks, squad });
-export function snap(d) { const now = state(d); if (d.past.at(-1) !== now) d.past.push(now); if (d.past.length > 40) d.past.shift(); }
 // tlačítka blíž a dál: u těsných rozestupů jemnější krok
 const gapStep = (v, up) => +Math.max(GAP_MIN, Math.min(4, v + (v < 1.7 || (!up && v <= 1.7) ? 0.2 : 0.5) * (up ? 1 : -1))).toFixed(1);
 // Celý zbývající seznam kroků z dřívějška včetně chůze ve formaci
-const remaining = (sim, id) => { const u = sim.byId[id]; return u.queue.slice(u.step).filter(s => !s.reaction).map(({ pick, attacking, ...s }) => s); };
-const listNow = (sim, d, id) => d.raw[id] ? d.units[id] : d.units[id] ? [] : remaining(sim, id);
+// (n: 0 = krok bez čísla rozkazu, třeba „jde ve formaci“, který přidala hra)
+const remaining = (sim, d, id) => { const u = sim.byId[id]; return cutList(sim, u, u.queue.slice(u.step), d.cut ?? []).filter(s => !s.reaction).map(({ pick, attacking, ...s }) => ({ ...s, n: s.n ?? 0 })); };
+const listNow = (sim, d, id) => d.raw[id] ? d.units[id] : d.units[id] ? [] : remaining(sim, d, id);
 // Formace oddílu, jaká bude po provedení všech naplánovaných kroků; null = žádná
 export function formationOf(sim, d, k = d.squad) {
   let best = null;
@@ -53,16 +56,16 @@ export const selFormation = (sim, d) => { const k = marked(sim, d); return k.len
 // Kam patří nová formace: rozšiřuje-li stávající, zůstane v jejím oddílu; jinak dostane vlastní
 function home(sim, d, order) {
   const used = [...new Set([d.squad, ...usedSquads(sim, d)])], inside = l => l.length && l.every(id => order.includes(id));
-  return used.find(k => inside(formationOf(sim, d, k)?.order ?? [])) ?? used.find(k => !formationOf(sim, d, k) && inside(inSquad(sim, d, k))) ?? freeSquad(sim, d);
+  return pin(k => inSquad(sim, d, k).every(id => order.includes(id)), () => used.find(k => inside(formationOf(sim, d, k)?.order ?? [])) ?? used.find(k => !formationOf(sim, d, k) && inside(inSquad(sim, d, k))) ?? freeSquad(sim, d));
 }
 function freeSquad(sim, d) {
   const taken = new Set(everyone(sim).flatMap(id => [sim.byId[id].squad, d.assign[id], ...listNow(sim, d, id).flatMap(s => [s.squad, s.of])]));
   return SQUADS.findIndex((_, k) => !taken.has(k));
 }
 // „+ nový oddíl“ je za posledním, který je u jmen vidět; do prázdného uprostřed jde přesunout jeho písmenem
-const newSquad = (sim, d) => { const k = seenSquads(sim, d).length; return k < SQUADS.length && !everyone(sim).some(id => listNow(sim, d, id).some(s => s.squad === k || s.of === k)) ? k : freeSquad(sim, d); };
+const newSquad = (sim, d) => pin(() => true, () => { const k = seenSquads(sim, d).length; return k < SQUADS.length && !everyone(sim).some(id => listNow(sim, d, id).some(s => s.squad === k || s.of === k)) ? k : freeSquad(sim, d); });
 // oddíl pro ty, kdo z formace odešli: k ostatním volným, jinak nový
-const looseSquad = (sim, d, not) => usedSquads(sim, d).find(k => k !== not && !formationOf(sim, d, k)) ?? freeSquad(sim, d);
+const looseSquad = (sim, d, not) => pin(k => k !== not && !formationOf(sim, d, k), () => usedSquads(sim, d).find(k => k !== not && !formationOf(sim, d, k)) ?? freeSquad(sim, d));
 
 // Bojovník přejde na úplný seznam: všechno, co má dělat, a za to se přidá společný krok
 // „stůj“ na konci nahradí další pokyn; jen za „Drž“ se „Čekat…“ přidává jako jeho konec
@@ -74,7 +77,7 @@ function fullList(sim, d, id, next) {
   if (!d.raw[id]) {
     const set = d.per[squadOf(sim, d, id)]?.formation, f = set && set !== 'none' ? set : null, n = f ? f.order.indexOf(id) : -1;
     const own = d.per[squadOf(sim, d, id)]?.command === id || d.soft.includes(id) ? d.units[id] : d.units[id]?.map(s => formationIn(sim, squadOf(sim, d, id))?.order[0] === id ? { ...s, own: true } : s);
-    d.units[id] = [...(own ?? (n > 0 ? [] : remaining(sim, id))), ...(n > 0 && d.units[id]?.at(-1)?.type !== 'formation_follow' ? [{ type: 'formation_follow', leader: f.order[0] }] : [])];
+    d.units[id] = [...(own ?? (n > 0 ? [] : remaining(sim, d, id))), ...(n > 0 && d.units[id]?.at(-1)?.type !== 'formation_follow' ? [{ type: 'formation_follow', leader: f.order[0] }] : [])];
     d.raw[id] = true;
     d.soft = d.soft.filter(x => x !== id);
   }
@@ -95,7 +98,7 @@ const linked = s => groupStep(s) || s.own || s.rejoin; // krok, který se nesmí
 function pending(sim, d, ids) {
   const all = new Set(ids);
   for (const id of ids) { const f = formOf(sim, d, id); if (f) all.add(f.order[0]); }
-  return [...all].some(id => d.raw[id] || remaining(sim, id).some(linked) || (d.units[id] ?? standing(sim, id, true)).some(s => !ENDLESS.includes(s.type)));
+  return [...all].some(id => d.raw[id] || remaining(sim, d, id).some(linked) || (d.units[id] ?? standing(sim, d, id, true)).some(s => !ENDLESS.includes(s.type)));
 }
 function dropKey(sim, d, key) { // společný krok zmizí všem, jinak by na sebe čekali
   for (const id of everyone(sim)) if (listNow(sim, d, id).some(s => s.key === key || s.exc === key)) { fullList(sim, d, id); d.units[id] = tidy(d.units[id].filter(s => s.key !== key && s.exc !== key)); settle(d, id); }
@@ -137,7 +140,7 @@ export function setFormation(sim, d, was, to) {
 function quit(sim, d, ids, stay) {
   for (const k of formed(sim, d)) {
     const f = formationOf(sim, d, k), order = f.order.filter(id => !ids.includes(id));
-    if (k !== stay && order.length < f.order.length && d.per[k]?.formation) d.per[k].formation = without(f, ids) ?? 'none';
+    if (k !== stay && order.length < f.order.length && d.per[k]?.formation) d.per[k].formation = without(f, ids, dice) ?? 'none';
   }
 }
 // ids = jen tihle odejdou (do oddílu „to“), jinak se formace oddílu rozpustí celá
@@ -150,7 +153,7 @@ function breakUp(sim, d, k, ids = null, to) {
     for (const id of ids) { d.assign[id] = to; d.units[id] ??= [{ type: 'hold_position' }]; (part(d, to).detached ??= []).push(id); }
     return false;
   }
-  const key = ++sim.seq, g = ids && without(f, ids);
+  const key = ++sim.seq, g = ids && without(f, ids, dice);
   if (g && ids.includes(lead)) { // odchází vedoucí: vede další
     for (const id of g.order) fullList(sim, d, id).push({ type: 'form_up', key, f: g, after: g, squad: k, of: k });
     fullList(sim, d, lead).push({ type: 'signal', key });
@@ -167,9 +170,10 @@ function moveTo(sim, d, ids, k) {
       slots: g.shape === 'custom' ? undefined : g.slots, shape: g.shape === 'custom' ? 'wedge' : g.shape }, k); d.msg = `${names} se ${come.length > 1 ? 'přidají' : 'přidá'} k formaci oddílu ${SQUADS[k]}${later ? ', až dodělají, co mají' : ''}.`; return; }
   const full = formed(sim, d).filter(q => whole(formationOf(sim, d, q), come)), left = come.filter(id => !full.includes(squadOf(sim, d, id)));
   for (const q of formed(sim, d)) { const out = left.filter(id => formOf(sim, d, id) && squadOf(sim, d, id) === q); if (out.length) breakUp(sim, d, q, out, k); }
-  for (const id of left) if (squadOf(sim, d, id) !== k) { if (listNow(sim, d, id).some(s => s.squad !== undefined)) fullList(sim, d, id).push({ type: 'break_up', key: ++sim.seq, squad: k }); else d.assign[id] = k; }
+  let later = false; // kdo má ještě něco dodělat, změní oddíl až potom, jako další věc v řadě
+  for (const id of left) if (squadOf(sim, d, id) !== k) { if ((d.units[id] ?? remaining(sim, d, id)).some(s => !lasting(s) && s.type !== 'formation_follow')) { atEnd(sim, d, id, { type: 'break_up', key: ++sim.seq, squad: k }); later = true; } else d.assign[id] = k; }
   d.squad = left.length ? k : d.squad;
-  d.msg = left.length ? `${left.map(id => NAMES[id]).join(', ')} → oddíl ${SQUADS[k]}. Rozkazy ${left.length > 1 ? 'jim' : 'mu'} zůstávají.` : 'Formace má vždy svůj vlastní oddíl.';
+  d.msg = left.length ? `${left.map(id => NAMES[id]).join(', ')} → oddíl ${SQUADS[k]}${later ? ' (další krok)' : ''}. Rozkazy zůstávají.` : 'Formace má vždy svůj vlastní oddíl.';
 }
 
 // --- vlastní úkoly členů formace: přijdou na řadu až po krocích, které formace dostala dřív; potom se vrátí ---
@@ -188,7 +192,7 @@ function waitApart(sim, d, f, step) {
   return true;
 }
 // právě je pryč sám za sebe a nic dalšího s formací už naplánované nemá
-const isOut = (sim, d, id) => { const u = sim.byId[id], exc = u.queue[u.step]?.exc, l = listNow(sim, d, id); return exc !== undefined && l.at(-1)?.type === 'formation_follow' && l.at(-2)?.exc === exc; };
+const isOut = (sim, d, id) => { const exc = remaining(sim, d, id)[0]?.exc, l = listNow(sim, d, id); return exc !== undefined && l.at(-1)?.type === 'formation_follow' && l.at(-2)?.exc === exc && (!!d.raw[id] || !d.per[squadOf(sim, d, id)]?.formation); };
 function errand(sim, d, f, tasks) { // tasks = { id: kroky }
   const lead = f.order[0];
   for (const id of Object.keys(tasks)) if (id !== lead && isOut(sim, d, id)) { // naváže na to, co už sám dělá
@@ -197,7 +201,7 @@ function errand(sim, d, f, tasks) { // tasks = { id: kroky }
   }
   const ids = Object.keys(tasks).filter(id => id !== lead);
   if (!ids.length) { if (tasks[lead]) trip(fullList(sim, d, lead, null), tasks[lead]); return; }
-  const old = (d.units[lead] ?? remaining(sim, lead)).findLast(s => !lasting(s));
+  const old = (d.units[lead] ?? remaining(sim, d, lead)).findLast(s => !lasting(s));
   const again = !tasks[lead] && old?.type === 'signal' && old.wait?.join() === ids.join() && ids.every(id => listNow(sim, d, id).at(-2)?.exc === old.key), key = again ? old.key : ++sim.seq;
   if (!again) {
     if (tasks[lead]) { const l = fullList(sim, d, lead, null), end = cutLasting(l); l.push({ type: 'signal', key }); trip(l, tasks[lead], ids.length === f.order.length - 1); l.push({ type: 'signal', key, wait: ids }, ...end); }
@@ -210,16 +214,17 @@ function errand(sim, d, f, tasks) { // tasks = { id: kroky }
   }
 }
 
+const clean = s => { if (s.n) return s; const { n, ...q } = s; return q; }; // jen kroky s číslem rozkazu
 export function buildPlan(d) {
   const parts = Object.entries(d.per), commands = parts.map(([, p]) => p.command), out = parts.flatMap(([, p]) => p.detached ?? []);
   const marchOf = p => p.march && Object.values(d.units).some(s => s.some(q => q.peace)) ? p.march : undefined;
-  const plan = { suspects: d.marks, raw: Object.fromEntries(Object.keys(d.raw).map(id => [id, tidy(d.units[id])])), reactions: d.reactions, units: Object.fromEntries(Object.entries(d.units).filter(([id]) => !d.raw[id]).map(([id, steps]) => [id, { steps, reactions: d.reactions[id] ?? [] }])),
+  const plan = { suspects: d.marks, cut: d.cut, raw: Object.fromEntries(Object.keys(d.raw).map(id => [id, tidy(d.units[id]).map(clean)])), reactions: d.reactions, units: Object.fromEntries(Object.entries(d.units).filter(([id]) => !d.raw[id]).map(([id, steps]) => [id, { steps: steps.map(clean), reactions: d.reactions[id] ?? [] }])),
     solo: Object.keys(d.units).filter(id => !d.raw[id] && !commands.includes(id) && !out.includes(id) && !d.soft.includes(id)) };
   if (Object.keys(d.assign).length) plan.squads = Object.fromEntries(Object.entries(d.assign).map(([id, k]) => [id, SQUADS[k]]));
   if (parts.length) plan.per = Object.fromEntries(parts.map(([k, p]) => [k, { formation: p.formation, march: marchOf(p) }]));
   return plan;
 }
-export const isEmpty = d => !d.marks.length && !Object.keys(d.units).length && !Object.keys(d.assign).length && Object.values(d.per).every(p => p.formation === undefined);
+export const isEmpty = d => !d.cut.length && !d.marks.length && !Object.keys(d.units).length && !Object.keys(d.assign).length && Object.values(d.per).every(p => p.formation === undefined);
 
 // Co bojovníkovi ještě zbývá z dřívějších rozkazů – na to nové pokyny navazují
 const INNER = ['pick', 'own', 'attacking', 'reaction', 'rejoin', 'exc', 'back', 'together', 'crew'];
@@ -227,10 +232,10 @@ const INNER = ['pick', 'own', 'attacking', 'reaction', 'rejoin', 'exc', 'back', 
 const isHead = (f, id) => f.order[0] === id || f.chief === id;
 const charge = s => s.type === 'engage' && (!s.target || s.target === 'nearest');
 const muteText = (d, ids) => d.cmd ? 'Jsi ve formaci: samotný Útok platí jen celé formaci. Chceš-li útočit sám, nejdřív se odděl.' : `${ids.map(id => NAMES[id]).join(', ')}: ve formaci samotný Útok nic neznamená. Dej ho celé formaci, nebo ${ids.length > 1 ? 'je' : 'ho'} nejdřív odděl.`;
-export function standing(sim, id, whole = false) {
-  const u = sim.byId[id], left = u.queue.slice(u.step), cut = left.findIndex(s => s.rejoin);
+export function standing(sim, d, id, whole = false) {
+  const u = sim.byId[id], left = cutList(sim, u, u.queue.slice(u.step), d.cut ?? []), cut = left.findIndex(s => s.rejoin);
   const mine = whole && cut >= 0 ? left.slice(cut + 1) : cut >= 0 ? left.slice(0, cut) : left;
-  return mine.filter(s => !['formation_follow', 'away', 'leave', 'signal'].includes(s.type) && !s.reaction).map(s => Object.fromEntries(Object.entries(s).filter(([k]) => !INNER.includes(k))));
+  return mine.filter(s => !['formation_follow', 'away', 'leave', 'signal'].includes(s.type) && !s.reaction).map(s => ({ ...Object.fromEntries(Object.entries(s).filter(([k]) => !INNER.includes(k))), n: s.n ?? 0 }));
 }
 
 // Přidá do konceptu plán z textu (od AI nebo z češtiny)
@@ -242,9 +247,8 @@ function mark(sim, d, id, only = false) {
   d.marks.push(id); d.msg = `Nahlášeno: v místě „${featureName(sim, id)}“ je nepřítel. Zbývá ${suspectsLeft(sim) - d.marks.length}.`;
 }
 const bare = s => !['formation_follow', 'detach_from_formation'].includes(s.type);
-export function mergePlan(sim, d, plan, { append = false } = {}) {
-  snap(d);
-  const add = id => typeof append === 'function' ? append(id) : append, sq = id => squadOf(sim, d, id), mute = new Set(); d.muted = '';
+function merge(sim, d, plan, adds) {
+  const add = id => !!adds[id], sq = id => squadOf(sim, d, id), mute = new Set(); d.muted = '';
   for (const id of plan.suspects ?? []) mark(sim, d, id, true);
   const forms = [...(plan.forms ?? [])], change = [], end = [], marches = [], tails = [];
   const read = (p, k) => {
@@ -267,7 +271,7 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
   }
   // co je v seznamu nového proti tomu, co už bojovník má
   const fresh = (id, steps) => {
-    const have = (d.units[id] ?? remaining(sim, id)).filter(s => !groupStep(s) && bare(s) && s.type !== 'away' && !s.rejoin).map(sign);
+    const have = (d.units[id] ?? remaining(sim, d, id)).filter(s => !groupStep(s) && bare(s) && s.type !== 'away' && !s.rejoin).map(sign);
     let k = 0; while (k < have.length && k < steps.length && sign(steps[k]) === have[k]) k++;
     return { k, all: k === have.length, rest: steps.slice(k), kept: have.slice(0, k) };
   };
@@ -279,8 +283,8 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
     d.units[id].push(...n.rest); return d.units[id];
   };
   const plainList = (id, steps) => {
-    if (d.raw[id] || remaining(sim, id).some(linked) && !d.units[id]) { into(id, steps); settle(d, id); return; }
-    const old = add(id) ? d.units[id] ?? standing(sim, id) : [];
+    if (d.raw[id] || remaining(sim, d, id).some(linked) && !d.units[id]) { into(id, steps); settle(d, id); return; }
+    const old = add(id) ? d.units[id] ?? standing(sim, d, id) : [];
     if (steps.length) dropStill(old, steps[0]);
     d.units[id] = [...old, ...steps].slice(-14);
     if (!plan.solo?.includes(id) && !d.soft.includes(id)) d.soft.push(id);
@@ -315,7 +319,7 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
     for (const id of order) {
       const mine = steps(id), n = add(id) ? { all: true, rest: mine } : mine.length ? fresh(id, mine) : { all: true, rest: [] }, l = fullList(sim, d, id);
       if (!n.all) { const kept = [...n.kept]; d.units[id] = l.filter(s => linked(s) || s.exc !== undefined || !bare(s) || (kept[0] === sign(s) && kept.shift())); }
-      d.units[id].push(...(id === order[0] ? [] : n.rest.filter(s => ['take_cover', 'wait_until'].includes(s.type))), { type: 'form_up', key, f: g, after: g, squad: k, of: k }, ...(id === order[0] ? n.rest : []));
+      d.units[id].push(...(id === order[0] ? [] : n.rest.filter(s => ['take_cover', 'wait_until'].includes(s.type))), { type: 'form_up', key, f: g, after: g, squad: k, of: k, ...(f.n ? { n: f.n } : {}) }, ...(id === order[0] ? n.rest : []));
     }
     d.squad = k;
   }
@@ -370,16 +374,16 @@ export function mergePlan(sim, d, plan, { append = false } = {}) {
 // kdo jde navíc za formací, má to jako poslední krok
 function behind(sim, d, ids, k, gap) {
   ids.forEach((id, i) => {
-    const f = formOf(sim, d, id), step = { type: 'follow_group', who: { squad: k }, gap, ...(i ? { side: (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.1 } : {}) }, l = d.units[id] ?? standing(sim, id);
+    const f = formOf(sim, d, id), step = { type: 'follow_group', who: { squad: k }, gap, ...(i ? { side: (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.1 } : {}) }, l = d.units[id] ?? standing(sim, d, id);
     const at = l.findLast(s => !ENDLESS.includes(s.type));
     if (at?.type === 'follow_group' && at.who.squad === k) { const i = l.lastIndexOf(at); if (d.raw[id] || linkedNow(sim, d, id)) { const q = fullList(sim, d, id); q[q.findLastIndex(s => s.type === 'follow_group')] = { ...at, gap }; } else (d.units[id] = l)[i] = { ...at, gap }; return; }
     if (f) errand(sim, d, f, { [id]: [step] }); else addTo(sim, d, id, [step]);
   });
 }
-const linkedNow = (sim, d, id) => d.raw[id] || (!d.units[id] && remaining(sim, id).some(linked));
+const linkedNow = (sim, d, id) => d.raw[id] || (!d.units[id] && remaining(sim, d, id).some(linked));
 function addTo(sim, d, id, steps, all = false) {
   if (linkedNow(sim, d, id)) { fullList(sim, d, id, steps[0]).push(...steps); return; }
-  const list = d.units[id] ??= standing(sim, id, all); // navazuje na to, co má bojovník rozdělané
+  const list = d.units[id] ??= standing(sim, d, id, all); // navazuje na to, co má bojovník rozdělané
   d.soft = d.soft.filter(x => x !== id);
   dropStill(list, steps[0]); // nový pokyn nahradí „stůj“
   list.push(...steps);
@@ -430,7 +434,7 @@ function give(sim, d, steps, label, each = false) {
   }
   const later = pending(sim, d, ids), full = each ? [] : formed(sim, d).filter(k => whole(formationOf(sim, d, k), ids)), heads = full.map(k => formationOf(sim, d, k).order[0]);
   const inFull = id => full.some(k => formationOf(sim, d, k).order.includes(id)), rest = ids.filter(id => !inFull(id));
-  const alone = ['engage', 'hold_position'].includes(steps[0]?.type) || (steps[0]?.type === 'wait_until' && rest.some(id => !formOf(sim, d, id) && ['engage', 'hold_position'].includes((d.units[id] ?? remaining(sim, id)).at(-1)?.type))); // útočí a brání každý sám za sebe, nejde za formací
+  const alone = ['engage', 'hold_position'].includes(steps[0]?.type) || (steps[0]?.type === 'wait_until' && rest.some(id => !formOf(sim, d, id) && ['engage', 'hold_position'].includes((d.units[id] ?? remaining(sim, d, id)).at(-1)?.type))); // útočí a brání každý sám za sebe, nejde za formací
   const tail = !alone && full.length === 1 && rest.length && rest.every(id => !formOf(sim, d, id)) && !each && steps[0].type !== 'follow_group' && !d.quiet;
   const goers = tail ? heads : [...heads, ...rest], tasks = {};
   const apart = steps[0]?.type === 'wait_until' ? heads.filter(id => waitApart(sim, d, formOf(sim, d, id), hush(steps)[0])) : [];
@@ -442,7 +446,7 @@ function give(sim, d, steps, label, each = false) {
     if (f) {
       part(d, squadOf(sim, d, id)).command = id;
       // rozdělané úkoly členů se nemažou, formace na ně počká
-      if (f.order.some(o => o !== id && !d.raw[o] && remaining(sim, o).some(s => s.type !== 'formation_follow'))) fullList(sim, d, id);
+      if (f.order.some(o => o !== id && !d.raw[o] && remaining(sim, d, o).some(s => s.type !== 'formation_follow'))) fullList(sim, d, id);
       for (const o of f.order) if (o !== id && !d.raw[o]) delete d.units[o];
       d.soft = d.soft.filter(o => !f.order.includes(o));
     }
@@ -480,11 +484,10 @@ function leadsBack(sim, d, who, ids, depth = 0) {
   if (depth > 9) return true;
   const front = who.unit ? [who.unit] : everyone(sim).filter(id => squadOf(sim, d, id) === who.squad);
   if (front.some(id => ids.includes(id))) return !who.squad && who.unit ? true : front.every(id => ids.includes(id)) || ids.includes(front[0]);
-  return front.some(id => (d.units[id] ?? remaining(sim, id)).some(s => s.type === 'follow_group' && leadsBack(sim, d, s.who, ids, depth + 1)));
+  return front.some(id => (d.units[id] ?? remaining(sim, d, id)).some(s => s.type === 'follow_group' && leadsBack(sim, d, s.who, ids, depth + 1)));
 }
 
-export function tap(sim, d, hit) {
-  snap(d);
+function press(sim, d, hit) {
   if (d.follow) { // vybírá se, za kým jít
     if (hit.unit) return followTarget(sim, d, { unit: hit.unit });
     if (hit.formation !== undefined && hit.formation !== false) return followTarget(sim, d, { squad: hit.squad ?? d.squad });
@@ -514,14 +517,7 @@ export function tap(sim, d, hit) {
   if (hit.point) give(sim, d, [{ type: 'move_to', point: hit.point }], 'přesun na vybrané místo');
 }
 
-export function action(sim, d, name) {
-  if (name === 'undo') {
-    while (d.past.length && d.past.at(-1) === state(d)) d.past.pop();
-    if (!d.past.length) { d.msg = 'Není co vracet.'; return; }
-    Object.assign(d, { reactions: {}, soft: [] }, JSON.parse(d.past.pop())); d.used = false; d.msg = 'Poslední změna vrácena.'; return;
-  }
-  if (name.startsWith('open:')) { panel = panel === name.slice(5) ? '' : name.slice(5); return; }
-  snap(d);
+function act(sim, d, name) {
   if (['follow', 'shoot'].includes(name)) d.quiet = false; // tohle se bez boje nedělá
   const hot = marked(sim, d), f = hot.length ? formationOf(sim, d, hot[0]) : null;
   if (hot.length) d.squad = hot[0];
@@ -540,7 +536,7 @@ export function action(sim, d, name) {
     if (!ids.length) { d.msg = 'Nikdo z označených za nikým nejde.'; return; }
     for (const id of ids) {
       if (linkedNow(sim, d, id)) { d.units[id] = fullList(sim, d, id).filter(s => s.type !== 'follow_group'); settle(d, id); }
-      else { const l = (d.units[id] ?? standing(sim, id, true)).filter(s => s.type !== 'follow_group'); d.units[id] = l.length ? l : [{ type: 'hold_position' }]; const own = formOf(sim, d, id); if (own) part(d, squadOf(sim, d, id)).command = id; d.soft = d.soft.filter(x => x !== id); }
+      else { const l = (d.units[id] ?? standing(sim, d, id, true)).filter(s => s.type !== 'follow_group'); d.units[id] = l.length ? l : [{ type: 'hold_position' }]; const own = formOf(sim, d, id); if (own) part(d, squadOf(sim, d, id)).command = id; d.soft = d.soft.filter(x => x !== id); }
     }
     d.msg = `Následování zrušeno: ${ids.map(id => NAMES[id]).join(', ')}. Ostatní pokyny platí.`; return;
   }
@@ -556,7 +552,7 @@ export function action(sim, d, name) {
   if (name === 'deselect') { d.sel = []; d.used = false; d.msg = 'Označení zrušeno. Dosavadní pokyny platí.'; return; }
   if (name === 'gapless' || name === 'gapmore') {
     d.gap = Math.max(2, Math.min(10, d.gap + (name === 'gapmore' ? 1 : -1)));
-    for (const id of chasers(sim, d)) behind(sim, d, [id], (d.units[id] ?? remaining(sim, id)).findLast(s => s.type === 'follow_group').who.squad, d.gap);
+    for (const id of chasers(sim, d)) behind(sim, d, [id], (d.units[id] ?? remaining(sim, d, id)).findLast(s => s.type === 'follow_group').who.squad, d.gap);
     d.msg = `Odstup za formací ${d.gap} m`;
     return;
   }
@@ -566,23 +562,15 @@ export function action(sim, d, name) {
     d.msg = d.quiet ? 'Bez boje: ťukni, kam mají dojít. Chceš-li pro tu cestu zvláštní formaci, vyber ji teď.' : 'Režim bez boje vypnut.';
     return;
   }
-  if (name === 'skip' || name === 'fresh') { // vynechá právě plněný pokyn, nebo zahodí všechny
+  if (name === 'skip') { // vynechá právě plněný pokyn
     let ids = d.sel.length ? [...d.sel] : living(sim, d);
     const f = ids.length ? formOf(sim, d, ids[0]) : null, all = whole(f, ids), lead = f?.order[0];
-    if (name === 'skip' && (all || (f && ids.every(id => f.order.includes(id) && id !== lead && !(d.units[id] ?? standing(sim, id)).some(s => s.type !== 'formation_follow'))))) ids = [lead, ...ids.filter(id => !f.order.includes(id))];
+    if ((all || (f && ids.every(id => f.order.includes(id) && id !== lead && !(d.units[id] ?? standing(sim, d, id)).some(s => s.type !== 'formation_follow'))))) ids = [lead, ...ids.filter(id => !f.order.includes(id))];
     const done = [];
     for (const id of ids) {
       if (id === lead) part(d, squadOf(sim, d, id)).command = id;
       if (linkedNow(sim, d, id)) {
-        const l = fullList(sim, d, id), walk = l[0]?.type === 'formation_follow' ? l[0] : null;
-        if (name === 'fresh') { // společný krok s někým dalším zůstane, jinak by se rozpadl i jemu
-          const shared = key => everyone(sim).some(o => !ids.includes(o) && listNow(sim, d, o).some(s => s.key === key));
-          for (const s of l.filter(s => ['form_up', 'break_up'].includes(s.type) && !shared(s.key))) dropKey(sim, d, s.key);
-          const keep = d.units[id].filter(s => ['form_up', 'break_up'].includes(s.type) || (s.type === 'signal' && shared(s.key))), head = formOf(sim, d, id)?.order[0], member = head && id !== head; // vedoucí jeho vlastní formace, ne té první označené
-          d.units[id] = [...(walk ? [walk] : []), ...keep, ...(member && keep.length && keep.at(-1).type !== 'form_up' ? [{ type: 'formation_follow', leader: head }] : [])];
-          if (!walk && !keep.length && member) d.units[id].push({ type: 'formation_follow', leader: head });
-          settle(d, id); done.push(NAMES[id]); continue;
-        }
+        const l = fullList(sim, d, id);
         const first = l.find(s => !['formation_follow', 'signal', 'away'].includes(s.type));
         if (!first) continue;
         if (first.type === 'leave') { done.push(`${NAMES[id]} (vlastní úkol)`); d.units[id] = tidy(l.filter(s => s.exc !== first.exc)); settle(d, id); continue; }
@@ -590,16 +578,15 @@ export function action(sim, d, name) {
         if (groupStep(first)) dropKey(sim, d, first.key); else { d.units[id] = l.filter(s => s !== first && !(first.type === 'hide_in_bush' && s === l[l.indexOf(first) + 1] && s.type === 'ambush_in_bush')); settle(d, id); }
         continue;
       }
-      const list = d.units[id] ?? standing(sim, id, id === lead);
+      const list = d.units[id] ?? standing(sim, d, id, id === lead);
       if (!list.length) continue;
-      const gone = name === 'skip' ? list.shift() : null;
-      if (gone?.type === 'hide_in_bush' && list[0]?.type === 'ambush_in_bush') list.shift();
-      if (name === 'fresh') list.length = 0;
-      done.push(`${NAMES[id]}${gone ? ` (${stepText(sim, gone)})` : ''}`);
+      const gone = list.shift();
+      if (gone.type === 'hide_in_bush' && list[0]?.type === 'ambush_in_bush') list.shift();
+      done.push(`${NAMES[id]} (${stepText(sim, gone)})`);
       d.units[id] = list.length ? list : [{ type: 'hold_position' }];
       d.soft = d.soft.filter(x => x !== id);
     }
-    d.msg = !done.length ? name === 'skip' ? 'Tady není co přeskočit.' : 'Tady není co zahodit.' : name === 'skip' ? `Přeskočeno: ${done.join(', ')}. Pokračuje se dalším pokynem.` : `Dosavadní pokyny zahozeny: ${done.join(', ')}. Ťukni, co mají udělat místo nich.`;
+    d.msg = !done.length ? 'Tady není co přeskočit.' : `Přeskočeno: ${done.join(', ')}. Pokračuje se dalším pokynem.`;
     d.used = false;
     return;
   }
@@ -642,7 +629,6 @@ export function action(sim, d, name) {
     }
     give(sim, d, id => [{ type: 'take_cover', feature: plan[id].id }], 'schovat za úkryty u nás', true);
   }
-  else if (name === 'reset') Object.assign(d, { units: {}, per: {}, assign: {}, reactions: {}, soft: [], raw: {}, follow: null, marks: [], spot: null, sel: d.cmd ? [d.cmd] : [], used: false, squad: 0, msg: 'Vše smazáno, platí dosavadní rozkazy.' });
   else if (SHAPES[name]) {
     const ids = d.sel.length >= 2 && (!d.used || !f || whole(f, d.sel)) ? d.sel : f?.order ?? d.sel;
     if (ids.length < 2) { d.msg = `Na tvar ${SHAPES[name].name} vyber aspoň dva bojovníky v pořadí, v jakém mají jít.`; return; }
@@ -668,18 +654,190 @@ export function action(sim, d, name) {
   }
 }
 
+// --- Rozkazy jako záznamy ---
+// Každé ťuknutí, tlačítko i napsaný text je jeden záznam v d.log a jeho kroky mají společné číslo n (drží i v boji).
+// „Zpět“ a „Zahodit“ záznam vyjmou a ostatní zadají znovu, takže rozkaz zmizí celý a všem, kdo ho dostali.
+const UI = ['sel', 'squad', 'quiet', 'gap', 'used', 'spot', 'follow', 'only', 'secs'];
+const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+const view = d => Object.fromEntries(UI.map(k => [k, copy(d[k])]));
+const SHOWN = s => !['signal', 'leave', 'away', 'formation_follow'].includes(s.type) && !s.rejoin;
+// všechno, co dělá rozkaz rozkazem (bez označení a podobně)
+const state = d => JSON.stringify([d.units, d.assign, d.raw, d.marks, Object.entries(d.per).map(([k, p]) => [k, p.formation, p.march, p.detached]).filter(x => x[1] || x[2] || x[3])]);
+
+// Písmena oddílů, která si záznam vybral poprvé, mu při opakování zůstanou; když to už nejde, „Jít za…“ se přepíše na nové
+let pins = null, pinAt = 0, moved = {}, dice = Math.random; // dice: při opakování padne stejně, kdo převezme vedení
+function pin(ok, make) {
+  if (!pins) return make();
+  const i = pinAt++, was = pins[i]; if (was !== undefined && ok(was)) return was;
+  const k = make(); if (was !== undefined && was !== k) moved[was] = k; return pins[i] = k;
+}
+function run(sim, d, e) { // zadá záznam do konceptu
+  pins = e.pins ??= []; pinAt = 0; dice = rng(sim.world.seed * 31 + e.n);
+  try {
+    if (e.act) act(sim, d, e.act);
+    else if (e.tap) press(sim, d, { ...e.tap, feature: e.tap.feature && sim.world.features.find(f => f.id === e.tap.feature) });
+    else if (e.plan) merge(sim, d, copy(e.plan), e.add);
+    else if (e.form) { const later = setFormation(sim, d, copy(e.form)); d.msg = later ? 'later' : ''; }
+  } finally { pins = null; dice = Math.random; }
+}
+// Zadá záznam a zjistí, koho se týká a co je zač. Vrací false, když se v rozkazech nic nezměnilo.
+function enact(sim, d, e) {
+  const was = state(d), old = Object.fromEntries(everyone(sim).map(id => [id, { k: squadOf(sim, d, id), list: JSON.stringify((d.units[id] ?? []).filter(SHOWN)), f: start(sim, d, id) }])), marks = d.marks.length;
+  run(sim, d, e); if (state(d) === was) return false;
+  const ids = {}, kinds = {}, add = (n, list) => { ids[n] ??= []; for (const id of list) if (!ids[n].includes(id)) ids[n].push(id); };
+  for (const id of everyone(sim)) for (const s of d.units[id] ?? []) s.n ??= e.n;
+  for (const id of everyone(sim)) for (const { s, f } of acts(sim, d, id)) if (s.n >= e.n) { add(s.n, f ? f.order : [id]); (kinds[s.n] ??= []).push(s.type); }
+  // co se stalo hned a v krocích není: nová nebo zrušená formace, přesun do oddílu
+  for (const id of everyone(sim)) { const f = start(sim, d, id), b = old[id].f; if (JSON.stringify(f) !== JSON.stringify(b) && !(f && b && f.shape === b.shape && f.spacing === b.spacing && f.order.every(x => b.order.includes(x)))) { const n = e.plan && f ? formsIn(e.plan).find(q => q.order.includes(id))?.n ?? e.n : e.n; add(n, [id]); (kinds[n] ??= []).push('form_up'); } else if (d.assign[id] !== undefined && squadOf(sim, d, id) !== old[id].k) { add(e.n, [id]); (kinds[e.n] ??= []).push('break_up'); } }
+  if (d.marks.length !== marks) { add(e.n, []); (kinds[e.n] ??= []).push('mark'); }
+  if (!Object.keys(ids).length) { const hit = everyone(sim).filter(id => JSON.stringify((d.units[id] ?? []).filter(SHOWN)) !== old[id].list); add(e.n, hit.length ? hit : e.ui.sel); } // přeskočení a podobně
+  e.parts = Object.keys(ids).map(Number).sort((a, b) => a - b).map(n => ({ n, ids: ids[n], wait: !!kinds[n]?.length && kinds[n].every(t => t === 'wait_until') }));
+  return true;
+}
+function record(sim, d, e) {
+  e = { n: ++sim.seq, ui: view(d), ...e }; if (e.plan) number(sim, d, e);
+  if (e.act === 'wider' || e.act === 'tighter') { const f = selFormation(sim, d); e.on = f && !d.quiet ? d.log.findLast(q => q.parts.some(p => p.ids.some(id => f.order.includes(id))) && (q.on !== undefined || q.form || SHAPES[q.act] || (q.plan && formsIn(q.plan).length)))?.n : undefined; }
+  if (e.act === 'gapless' || e.act === 'gapmore') e.on = d.log.findLast(q => (q.ui.follow && q.act === 'followok') || q.act === 'gapless' || q.act === 'gapmore')?.n;
+  if (e.on !== undefined) e.on = d.log.find(q => q.n === e.on)?.on ?? e.on; else if (/^(wider|tighter|gapless|gapmore)$/.test(e.act)) e.on = e.n; // úpravy patří k tomu, co upravují
+  if (d.quiet && SHAPES[e.act]) e.prep = true; // tvar jen na cestu patří k té cestě
+  if (enact(sim, d, e)) { d.log.push(e); d.trash = null; }
+}
+// Koncept znovu od začátku podle zbylých záznamů
+function rebuild(sim, d) {
+  const ui = view(d), msg = d.msg, log = d.log; moved = {};
+  Object.assign(d, { units: {}, per: {}, assign: {}, reactions: {}, soft: [], raw: {}, marks: [], log: [] });
+  for (const e of log) {
+    Object.assign(d, copy(e.ui)); d.sel = d.sel.filter(id => sim.byId[id].hp > 0); if (d.follow?.who?.squad !== undefined) d.follow.who.squad = moved[d.follow.who.squad] ?? d.follow.who.squad;
+    if (enact(sim, d, e)) d.log.push(e);
+  }
+  Object.assign(d, ui, { msg, follow: null, spot: null }); d.sel = d.sel.filter(id => sim.byId[id].hp > 0); if (d.sel.length) d.squad = squadOf(sim, d, d.sel.at(-1));
+}
+
+// --- napsaný rozkaz: každý pokyn z něj je samostatný, ať se dají vracet po jednom; stejný pokyn pro víc lidí je společný ---
+const formsIn = plan => [...(plan.forms ?? []), ...(plan.formation?.order ? [plan.formation] : []), ...Object.values(plan.per ?? {}).map(p => p.formation).filter(f => f?.order)];
+function number(sim, d, e) {
+  const plan = e.plan, seen = new Map();
+  for (const f of formsIn(plan)) f.n ??= ++sim.seq;
+  for (const [id, u] of Object.entries(plan.units)) {
+    const have = e.add[id] ? [] : (d.units[id] ?? remaining(sim, d, id)).filter(s => !groupStep(s) && bare(s) && s.type !== 'away' && !s.rejoin), count = {}; let same = true;
+    u.steps.forEach((s, i) => { // co už měl a v novém znění zůstalo, patří k původnímu rozkazu
+      const key = sign(s); if (same &&= have[i] && sign(have[i]) === key) { s.n = have[i].n ?? 0; return; }
+      if (s.type === 'ambush_in_bush' && u.steps[i - 1]?.type === 'hide_in_bush') { s.n = u.steps[i - 1].n; return; } // schovat se a číhat je jeden pokyn
+      const k = `${key}#${count[key] = (count[key] ?? 0) + 1}`; if (!seen.has(k)) seen.set(k, ++sim.seq); s.n = seen.get(k);
+    });
+  }
+}
+function stripped(e, gone) { // záznam bez zrušených částí; null = nic z něj nezbylo
+  if (!e.plan) return gone.has(e.n) ? null : e;
+  const own = new Set(e.parts.map(q => q.n)), out = n => gone.has(n) || (gone.has(e.n) && !own.has(n)), p = copy(e.plan), keep = f => !f?.order || !out(f.n); // co se v rozkazech neukázalo samo, patří k celému textu
+  for (const id of Object.keys(p.units)) { p.units[id].steps = p.units[id].steps.filter(s => !out(s.n)); if (!p.units[id].steps.length) delete p.units[id]; }
+  p.forms = p.forms?.filter(keep); if (!keep(p.formation)) p.formation = null; for (const k in p.per) if (!keep(p.per[k].formation)) delete p.per[k].formation;
+  if (gone.has(e.n)) { p.suspects = []; p.end = []; p.squads = p.tail = p.march = undefined; if (p.formation && !p.formation.order) p.formation = null; for (const k in p.per) if (p.per[k].formation && !p.per[k].formation.order) delete p.per[k].formation; }
+  const any = Object.keys(p.units).length || p.forms?.length || p.formation || p.end?.length || p.squads || p.tail || p.march || p.suspects?.length || Object.values(p.per ?? {}).some(x => x.formation || x.march || x.tail?.ids.length);
+  return any ? { ...e, plan: p } : null;
+}
+
+// --- které rozkazy teď v „Rozkazech“ jsou ---
+// Formace, ve které bojovník je, než začne plnit naplánované kroky
+function start(sim, d, id) {
+  const u = sim.byId[id], set = d.per[d.assign[id] ?? u.squad ?? 0]?.formation, f = set === undefined ? d.assign[id] === undefined ? formationIn(sim, u.squad ?? 0) : null : set === 'none' ? null : set;
+  return f?.order.includes(id) ? f : null;
+}
+// Kroky bojovníka po řadě; f = formace, kterou při něm vede (rozkaz patří celé formaci), in = formace, ve které je
+function acts(sim, d, id) {
+  let f = start(sim, d, id); const head = () => f?.order[0] === id, full = listNow(sim, d, id);
+  if (!d.raw[id] && d.units[id]) return d.units[id].map(s => ({ s, in: f, f: head() && d.per[squadOf(sim, d, id)]?.command === id ? f : null, alone: !!f && !(head() && d.per[squadOf(sim, d, id)]?.command === id) }));
+  return tidy(full).map(s => {
+    const team = head() && !s.own && !s.rejoin && !groupStep(s) ? f : null, was = f;
+    if (s.after !== undefined) f = s.after?.order.includes(id) ? s.after : null; else if (s.type === 'break_up' && s.of !== undefined) f = null;
+    return { s, f: team, in: groupStep(s) ? f : was, alone: !!s.own };
+  });
+}
+// { n, ids, wait, on, prep, old } od nejstaršího; old = z dřívější pauzy
+export function orders(sim, d) {
+  const out = new Map(), base = { units: {}, per: {}, assign: {}, raw: {}, cut: d.cut };
+  for (const id of everyone(sim)) for (const { s, f } of acts(sim, base, id)) if (s.n && SHOWN(s)) {
+    const o = out.get(s.n) ?? { n: s.n, ids: [], wait: true, old: true, own: true }; out.set(s.n, o);
+    o.wait &&= s.type === 'wait_until'; if (f || groupStep(s) || s.exc !== undefined) o.own = false; // own: nemá společné kroky, jde zrušit i jen jednomu
+    for (const x of f ? f.order : [id]) if (sim.byId[x].hp > 0 && !o.ids.includes(x)) o.ids.push(x);
+  }
+  return [...[...out.values()].sort((a, b) => a.n - b.n), ...d.log.flatMap(e => e.parts.map(p => ({ ...p, on: e.on, prep: e.prep })))];
+}
+// Rozkaz i se vším, co k němu patří: „Čekat…“ hned za ním, úpravy rozestupů a tvar na cestu
+function bundle(list, o) {
+  const before = (q, id) => list.findLast(x => x.n < q.n && !x.wait && x.on === undefined && !x.prep && x.ids.includes(id)), out = new Set([o]);
+  for (const q of list) if (q !== o && ((q.n > o.n && q.wait && q.ids.some(id => before(q, id) === o)) || (q.on !== undefined && q.on === (o.on ?? o.n)))) out.add(q);
+  for (let i = list.indexOf(o) - 1; !o.wait && i >= 0; i--) if (list[i].prep && list[i].ids.some(id => o.ids.includes(id))) out.add(list[i]); else if (list[i].ids.some(id => o.ids.includes(id))) break;
+  return out;
+}
+// „Čekat…“ je s příkazem před ním jedno: vrací se ten příkaz, a s ním i čekání
+function rootOf(list, o, ids) {
+  if (!o.wait) return o;
+  return ids.filter(id => o.ids.includes(id)).map(id => list.findLast(x => x.n < o.n && !x.wait && x.on === undefined && !x.prep && x.ids.includes(id))).filter(Boolean).sort((a, b) => b.n - a.n)[0] ?? o;
+}
+// zpráva pro hráče, co zmizelo
+function nameIt(sim, d, list) {
+  const text = [], who = [];
+  for (const o of [...list].sort((a, b) => a.n - b.n)) {
+    for (const id of o.ids) if (!who.includes(id)) who.push(id);
+    const step = o.ids.flatMap(id => acts(sim, d, id)).filter(a => a.s.n === o.n && SHOWN(a.s)).map(a => stepText(sim, a.s)), e = d.log.find(q => q.n === o.n), f = !step.length && o.ids.length && start(sim, d, o.ids[0]);
+    text.push(...(step.length ? new Set(step) : f ? [makes(f)] : e?.act === 'skip' ? ['přeskočení pokynu'] : o.ids.length ? ['změna oddílu'] : ['nahlášený nepřítel']));
+  }
+  const all = everyone(sim); const what = [...new Set(text)].join(' → '); return !who.length ? `Odebráno: ${what}.` : `Odebráno (${who.length === all.length && all.length > 1 ? 'všichni' : who.map(id => NAMES[id]).join(', ')}): ${what}.`;
+}
+// Vyjme rozkazy; ty z dřívějška se zruší až potvrzením (d.cut)
+function remove(sim, d, list, only = null) {
+  const gone = new Set(list.map(o => o.n));
+  for (const o of list) if (o.old) d.cut.push(only ? `${only}:${o.n}` : o.n);
+  d.log = d.log.map(e => stripped(e, gone)).filter(Boolean); rebuild(sim, d); d.used = false;
+  const rest = d.log.filter(e => !e.parts.some(p => gone.has(p.n))); if (rest.length < d.log.length) { d.log = rest; rebuild(sim, d); } // zbylo-li z něj přesto něco, zmizí celý záznam
+}
+const keepTrash = d => ({ log: copy(d.log), cut: [...d.cut] });
+// V pauze, kde hráč velí jen sobě, zruší jen to svoje: společný rozkaz ostatním zůstane, rozkaz celé formace taky
+const mineOnly = (d, list) => d.cmd ? list.filter(o => !o.old || o.own) : list;
+const notMine = (sim, d) => d.cmd && orders(sim, d).some(o => o.ids.includes(d.cmd)) ? 'Velíš teď jen sobě. Rozkaz celé formace tím nezrušíš.' : '';
+function undo(sim, d) {
+  if (d.trash) { const t = d.trash; d.log = t.log; d.cut = t.cut; d.trash = null; rebuild(sim, d); d.used = false; d.msg = 'Smazané rozkazy jsou zpátky.'; return; } // hned po smazání vrátí všechno, co smazal
+  const list = mineOnly(d, orders(sim, d)), live = everyone(sim), some = d.sel.filter(id => live.includes(id)), part = some.length && (d.cmd || some.length < live.length), last = list.findLast(o => !part || o.ids.some(id => some.includes(id)));
+  if (!last) { d.msg = notMine(sim, d) || (part ? 'Označení už žádný rozkaz nemají.' : 'Není co vracet.'); return; }
+  const all = bundle(list, rootOf(list, last, part ? some : last.ids)), name = nameIt(sim, d, all); remove(sim, d, [...all], d.cmd); d.msg = name;
+}
+function discard(sim, d) {
+  const all = everyone(sim), ids = d.sel.filter(id => all.includes(id)), who = ids.length ? ids : all, list = mineOnly(d, orders(sim, d)), gone = new Set(), trash = keepTrash(d);
+  for (const o of list) if (o.ids.some(id => who.includes(id))) for (const q of bundle(list, o)) gone.add(q);
+  const loose = who.filter(id => remaining(sim, d, id).some(s => !s.n && SHOWN(s) && !(s.type === 'hold_position' && !s.guard))); // kroky bez čísla (dala je hra, ne hráč)
+  if (!gone.size && !loose.length) { d.msg = notMine(sim, d) || 'Tady není co zahodit.'; return; }
+  d.cut.push(...loose); const others = [...new Set([...gone].flatMap(o => o.ids))].filter(id => !who.includes(id)); remove(sim, d, [...gone], d.cmd); d.trash = trash;
+  d.msg = [who.length === all.length && all.length > 1 ? 'Všechny rozkazy smazány.' : `Rozkazy smazány: ${who.map(id => NAMES[id]).join(', ')}.`, others.length ? `Společné rozkazy zmizely i: ${others.map(id => NAMES[id]).join(', ')}.` : '', 'Ťukni, co mají udělat teď.'].filter(Boolean).join(' ');
+}
+
+export const saidIn = d => d.log.map(e => e.said).filter(Boolean); // napsané rozkazy, ze kterých v konceptu něco zbylo
+export function mergePlan(sim, d, plan, { append = false, said } = {}) { record(sim, d, { said, plan: copy(plan), add: Object.fromEntries(everyone(sim).map(id => [id, typeof append === 'function' ? append(id) : append])) }); }
+export function tap(sim, d, hit) { const { unit, enemy, feature, point, formation, squad } = hit; record(sim, d, { tap: { unit, enemy, feature: feature?.id, point, formation, squad } }); }
+// Okno formace: vrací, jestli vznikne až později
+export function makeFormation(sim, d, f) { record(sim, d, { form: f }); const later = d.msg === 'later'; d.msg = ''; return later; }
+export function action(sim, d, name) {
+  if (name === 'undo') return undo(sim, d);
+  if (name === 'fresh') return discard(sim, d);
+  if (name === 'reset') { const trash = d.log.length || d.cut.length ? keepTrash(d) : null; Object.assign(d, { log: [], cut: [], sel: d.cmd ? [d.cmd] : [] }); rebuild(sim, d); Object.assign(d, { trash, used: false, squad: d.cmd ? d.squad : 0, msg: 'Vše smazáno, platí dosavadní rozkazy.' }); return; }
+  if (name.startsWith('open:')) { panel = panel === name.slice(5) ? '' : name.slice(5); return; }
+  record(sim, d, { act: name });
+}
+
 // kdo z označených (u celé formace její vedoucí) má v seznamu následování
 function chasers(sim, d) {
   const full = formed(sim, d).map(k => formationOf(sim, d, k)).filter(f => whole(f, d.sel));
-  return d.sel.filter(id => !full.some(f => f.order.includes(id) && f.order[0] !== id) && (d.units[id] ?? remaining(sim, id)).some(s => s.type === 'follow_group'));
+  return d.sel.filter(id => !full.some(f => f.order.includes(id) && f.order[0] !== id) && (d.units[id] ?? remaining(sim, d, id)).some(s => s.type === 'follow_group'));
 }
 
 export const seconds = t => { const n = Math.round(parseFloat(String(t).replace(',', '.')) * 10) / 10; return n >= 0.1 && n <= 300 ? n : null; };
 export const secText = n => `${String(n).replace('.', ',')} s`;
 const featureName = (sim, id) => sim.world.features.find(f => f.id === id)?.name ?? 'místo';
+const FORMS = { ...SHAPE, line: SHAPE.line.replace('řada', 'řadu'), custom: SHAPE.custom.replace('vlastní', 'vlastní tvar') }; // koho, co
+const makes = f => `utvoří ${FORMS[f.shape]} (${f.order.length}, ${f.spacing} m)`;
 function stepText(sim, s) {
   if (s.type === 'formation_follow') return 'jde s formací';
-  if (s.type === 'form_up') return `utvoří ${SHAPE[s.f.shape]} (${s.f.order.length}, ${s.f.spacing} m)`;
+  if (s.type === 'form_up') return makes(s.f);
   if (s.type === 'break_up') return s.of === undefined ? `do oddílu ${SQUADS[s.squad]}` : s.squad !== undefined ? 'oddělí se' : 'rozpustí formaci';
   if (s.type === 'fire_at') return s.feature ? `vystřelí do: ${featureName(sim, s.feature)}` : 'vystřelí do nejbližšího porostu';
   if (s.type === 'follow_group') return s.who.unit ? `jde za: ${NAMES[s.who.unit]} (${s.gap} m)` : `jde za oddílem ${SQUADS[s.who.squad]} (${s.gap} m)`;
@@ -704,38 +862,45 @@ export function describeAll(sim, d) {
 }
 const HIDDEN = ['signal', 'leave', 'away'];
 
-// Co má bojovník udělat. Rozkaz celé formace je napsaný jen u toho v čele („formace A jde na…“), ostatní jdou s ní.
-function told(sim, d, id, k, f) {
-  const full = listNow(sim, d, id), p = d.per[k] ?? {}, n = f ? f.order.indexOf(id) : -1, all = (q, text) => `formace ${SQUADS[q]} ${text}`, list = l => l.map(s => stepText(sim, s)).join(' → ');
-  if (d.raw[id] || full.some(linked)) { // formace vzniká nebo se mění až cestou: u každého kroku je jasné, jestli ho dělá sám, nebo s celou formací
-    const from = d.assign[id] ?? sim.byId[id].squad ?? 0, set = d.per[from]?.formation, was = set === undefined ? formationIn(sim, from) : set === 'none' ? null : set; let lead = was?.order[0] === id ? from : null, last = null;
-    const out = tidy(full).filter(s => !HIDDEN.includes(s.type)).map(s => {
-      const group = s.type === 'form_up' || s.type === 'break_up', own = group || s.own || s.rejoin || s.type === 'formation_follow', q = own ? null : lead, text = s.rejoin ? 'zpět k formaci' : (s.own ? 'sám: ' : '') + stepText(sim, s), named = q !== null && q !== last ? all(q, text) : text;
-      last = q; if (group) lead = s.after?.order[0] === id ? s.of : null; return named;
-    });
-    return `${out.join(' → ') || 'drží'}${d.raw[id] ? '' : ' (platí dál)'}`;
+// Co má bojovník udělat a jakými oddíly při tom projde: { path: [0, 1, 2], text }.
+// Rozkaz celé formace je napsaný jen u toho v čele („formace jde na…“), ostatní „jde s formací“. Změna oddílu je součást rozkazu, který ji způsobí.
+function tale(sim, d, id) {
+  const u = sim.byId[id], path = [u.squad ?? 0], out = [], old = formationIn(sim, path[0]), had = old?.order.includes(id) ? old : null, f0 = start(sim, d, id), to = d.assign[id] ?? path[0];
+  const shift = k => { if (k === undefined || k === path.at(-1)) return ''; path.push(k); return `změna na oddíl ${SQUADS[k]}`; }, say = (...l) => out.push(l.filter(Boolean).join(', '));
+  const walk = f => `jde s formací (${SHAPE[f.shape]}, ${f.spacing} m)`, moved = k => { if (shift(k)) out.push(`přejde do oddílu ${SQUADS[k]}`); };
+  // co platí hned: nová formace, odchod z ní, přesun
+  if (f0 && !(had && had.shape === f0.shape && had.spacing === f0.spacing && f0.order.every(x => had.order.includes(x)))) say(makes(f0), shift(to));
+  else if (had && !f0) say(to === path[0] && d.per[to]?.formation === 'none' ? 'rozpustí formaci' : 'oddělí se', shift(to));
+  else moved(to);
+  const fresh = !!d.units[id], march = d.per[squadOf(sim, d, id)]?.march, list = acts(sim, d, id).filter(a => !HIDDEN.includes(a.s.type) && a.s.who?.unit !== id && !(a.s.type === 'hold_position' && !a.s.n && !a.s.guard && !a.s.until)); let now = f0, lead = false;
+  for (const { s, f, in: inside, alone } of list) {
+    if (s.type === 'form_up') { say(stepText(sim, s), shift(s.squad)); now = inside; lead = false; continue; }
+    if (s.type === 'break_up') { if (s.of === undefined) moved(s.squad); else say(s.squad !== undefined ? 'oddělí se' : 'rozpustí formaci', shift(s.squad)); now = inside; lead = false; continue; }
+    if (s.type === 'formation_follow') { if (now && !/^jde s formací/.test(out.at(-1) ?? '')) out.push(walk(now)); continue; }
+    if (s.rejoin) { out.push('zpět k formaci'); lead = false; continue; }
+    out.push(`${f && !lead ? 'formace ' : alone && now?.order[0] === id ? 'sám: ' : ''}${stepText(sim, s)}`); lead = !!f;
   }
-  if (p.march?.order.includes(id) && d.units[id]) return `${list(d.units[id])} (${SHAPE[p.march.shape]} jen na cestu)`;
-  if (n > 0 && !d.units[id]) return `${f.order[0] !== p.command && d.units[f.order[0]] ? 'zůstává s formací' : 'jde s formací'} (${SHAPE[f.shape]}, ${f.spacing} m)`;
-  const rest = d.units[id] ? [] : standing(sim, id), alone = d.units[id] && (n > 0 || (n === 0 && p.command !== id)); // z formace si jen odskočí a vrátí se
-  const text = d.units[id] ? list(d.units[id]) + (alone ? ' → zpět do formace' : '') : rest.length ? `${list(rest)} (platí dál)` : `beze změny (${anon(sim, sim.byId[id].status)})`;
-  return n === 0 && !alone ? all(k, text) : text;
+  if (now && now.order[0] !== id) { if (!/^jde s formací/.test(out.at(-1) ?? '')) out.push(walk(now)); } // ostatní ve formaci: nakonec jdou vždycky s ní
+  else if (now && !d.raw[id] && d.units[id] && list.some(a => a.alone)) out.push('zpět k formaci');
+  const same = !fresh && f0 === had && path.length === 1, orders = list.some(a => a.s.type !== 'formation_follow');
+  if (!out.length) out.push(`${now ? 'formace ' : ''}${d.cut.length || !u.queue.length || /^Čeká na rozkaz|^Drží pozici/.test(u.status) ? 'nemá rozkaz' : `beze změny (${anon(sim, u.status)})`}`);
+  return { path, text: `${out.join(' → ')}${same && orders ? ' (platí dál)' : ''}${march?.order.includes(id) && fresh && list.some(a => a.s.peace) ? ` (${SHAPE[march.shape]} jen na cestu)` : ''}` };
 }
-// Jeden řádek za každého bojovníka oddílu: { id, name, text }
+// Jeden řádek za každého bojovníka oddílu: { id, name, path, text }
 function orderRows(sim, d, k) {
   const f = formationOf(sim, d, k), march = d.per[k]?.march;
   return (d.cmd === null || d.cmd === undefined ? groupIds(sim, d, k) : [d.cmd]).map(id => {
     const n = f ? f.order.indexOf(id) : -1, no = n >= 0 ? numbers(f).indexOf(id) : d.units[id] && march ? march.order.indexOf(id) : -1;
-    return { id, name: `${no >= 0 ? `${no + 1}. ` : ''}${NAMES[id]}${n === 0 ? ', v čele' : ''}`, text: told(sim, d, id, k, f) };
+    return { id, name: `${no >= 0 ? `${no + 1}. ` : ''}${NAMES[id]}${n === 0 ? ', v čele' : ''}`, ...tale(sim, d, id) };
   });
 }
 export const describe = (sim, d, k = d.squad) => orderRows(sim, d, k).map(r => `${r.name}: ${r.text}`);
 // Písmeno oddílu, u formace i její tvar
 const tagOf = (sim, d, k) => { const g = formationOf(sim, d, k); return `${SQUADS[k]}${g ? ` ${SHAPES[g.shape].icon}` : ''}`; };
-// Část „Rozkazy“, stejná v „Psát“ i v „Klikat na mapě“: každý bojovník, vlevo jeho oddíl, vpravo co má dělat
+// Část „Rozkazy“, stejná v „Psát“ i v „Klikat na mapě“: každý bojovník, vlevo oddíly, kterými projde (A → B), vpravo co má dělat
 export function ordersHtml(sim, d) {
-  const team = { ...d, cmd: null }, rows = usedSquads(sim, d).flatMap(k => orderRows(sim, team, k).map(r => `<li><b class="sq">${tagOf(sim, d, k)}</b><span><b>${r.name}:</b> ${r.text}</span></li>`));
-  return `<div class="orders"><b class="small">📜 Rozkazy</b><ul class="small">${rows.join('')}${d.marks.length ? `<li>❗ Nepřítel nahlášen: ${d.marks.map(id => featureName(sim, id)).join(', ')}</li>` : ''}</ul></div>`;
+  const team = { ...d, cmd: null }, rows = usedSquads(sim, d).flatMap(k => orderRows(sim, team, k).map(r => `<li><b class="sq">${r.path.map(q => SQUADS[q]).join(' → ')}</b><span><b>${r.name}:</b> ${r.text}</span></li>`));
+  return `<div class="orders"><b class="small">📜 Rozkazy</b><ul class="small">${rows.join('')}${d.marks.length ? `<li class="all">❗ Nepřítel nahlášen: ${d.marks.map(id => featureName(sim, id)).join(', ')}</li>` : ''}</ul></div>`;
 }
 
 // Dostřel označených střelců při „Vystřelit do porostu“: kruh leží kolem místa, odkud budou střílet (konec jejich naplánované cesty)
@@ -766,7 +931,7 @@ function shotWarnings(sim, list, f) {
 export function routes(sim, d, briefing) {
   return everyone(sim).map(id => {
     const f = formationOf(sim, d, squadOf(sim, d, id)), u = sim.byId[id], planned = !!d.units[id];
-    const steps = d.units[id] ?? (f && f.order.indexOf(id) > 0 ? [] : standing(sim, id));
+    const steps = d.units[id] ?? (f && f.order.indexOf(id) > 0 ? [] : standing(sim, d, id));
     const pts = [{ x: u.x, z: u.z }], stops = [];
     for (const s of steps) {
       let p = s.point;
@@ -786,7 +951,7 @@ export function routes(sim, d, briefing) {
 let panel = ''; // který díl karty je rozbalený (pamatuje se mezi pauzami)
 export function cardHtml(sim, d, first) {
   const hot = marked(sim, d), f = hot.length ? formationOf(sim, d, hot[0]) : null, used = usedSquads(sim, d), chase = chasers(sim, d);
-  if (chase.length) d.gap = (d.units[chase[0]] ?? remaining(sim, chase[0])).findLast(s => s.type === 'follow_group').gap;
+  if (chase.length) d.gap = (d.units[chase[0]] ?? remaining(sim, d, chase[0])).findLast(s => s.type === 'follow_group').gap;
   const chip = id => {
     const i = d.sel.indexOf(id);
     return `<button data-pick="${id}" class="u-${id}${i >= 0 ? ' on' : ''}">${i >= 0 && d.sel.length > 1 ? `<b>${i + 1}.</b> ` : ''}${NAMES[id]}</button>`;

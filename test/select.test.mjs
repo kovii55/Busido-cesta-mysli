@@ -27,7 +27,7 @@ for (const size of [3, 5, 10]) for (let seed = 1; seed <= 20; seed++) {
   if (d.units[a].length !== 3) bad('tři kroky', JSON.stringify(d.units[a]));
   P.action(s1, d, 'skip'); if (d.units[a].length !== 2 || d.units[a][0].point.x < 4) bad('přeskočit', JSON.stringify(d.units[a]));
   P.action(s1, d, 'undo'); if (d.units[a].length !== 3) bad('zpět');
-  P.action(s1, d, 'fresh'); if (d.units[a].some(s => s.type !== 'hold_position')) bad('zahodit', JSON.stringify(d.units[a]));
+  P.action(s1, d, 'fresh'); if (d.units[a]?.length || !P.isEmpty(d)) bad('zahodit', JSON.stringify(d.units[a]));
   P.tap(s1, d, { point: { x: 2, z: 9 } }); applyPlan(s1, validatePlan(P.buildPlan(d), w)); for (let i = 0; i < 160; i++) { s1.over = null; step(s1); }
   if (Math.hypot(s1.byId[a].x - 2, s1.byId[a].z - 9) > 3 && !/Bojuje|Brání/.test(s1.byId[a].status)) bad('po zahození jde', size, seed, s1.byId[a].status);
   P.action(s1, d, 'reset'); if (Object.keys(d.units).length) bad('smazat');

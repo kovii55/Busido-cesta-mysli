@@ -10,7 +10,7 @@ const S = await import('../src/profile.js');
 const fail = {}, bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] < 3 && x.length) console.log(k, ...x); };
 const say = (sim, d, t, append = false) => { const l = parseOrder(t, sim, d.cmd); const p = validatePlan(l, sim.world); if (l.solo.length) p.solo = l.solo; P.mergePlan(sim, d, p, { append }); return l; };
 const commit = (sim, d) => applyPlan(sim, validatePlan(P.buildPlan(d), sim.world));
-const shape = sim => JSON.stringify([sim.units.filter(u => u.team === 'ally').map(u => u.queue.map(({ slot, label, pick, ...s }) => s)), formationIn(sim, 0) && { ...formationIn(sim, 0), slots: undefined }]);
+const shape = sim => JSON.stringify([sim.units.filter(u => u.team === 'ally').map(u => u.queue.map(({ slot, label, pick, n, ...s }) => s)), formationIn(sim, 0) && { ...formationIn(sim, 0), slots: undefined }]);
 const go = (sim, sec) => { for (let t = 0; t < sec; t += 0.05) { sim.units.forEach((u, i) => { if (u.team === 'enemy') { u.x = -19 + i % 10; u.z = -19; u.cooldown = 1e9; u.lurk = false; } }); step(sim); } };
 
 const orders = ['Všichni se schovejte za balvany na naší straně, a až nepřátelský střelec vystřelí, společně zaútočte ve formaci — ten s kopím první a ostatní dva hned za ním.',

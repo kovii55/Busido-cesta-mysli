@@ -2,7 +2,7 @@
 import { SHAPES, places, fullSize, numbers } from './formations.js';
 import { NAMES, COLORS } from './plan.js';
 import { WEAPONS } from './sim.js';
-import { selFormation, setFormation, snap, headOf } from './planner.js';
+import { selFormation, makeFormation, headOf } from './planner.js';
 
 const FRONT = ['tate', 'kanabo', 'odaci', 'katana', 'jari', 'naginata', 'nagae', 'wakizasi', 'kusarigama', 'suriken', 'jumi', 'teppo'];
 
@@ -107,8 +107,7 @@ export function openFormation(sim, d, body, done) {
       if (a === 'sort') { const w = id => FRONT.indexOf(sim.byId[id].weapon); const l = [...s.order].sort((x, y) => w(x) - w(y)); if (custom()) shape(s.base); s.head = undefined;
         const at = s.at.map((p, i) => [i, s.slots[p.slot]]).sort((x, y) => x[1].back - y[1].back || x[0] - y[0]); at.forEach(([i], k) => { s.order[i] = l[k]; }); } // na přední místa patří štíty a silné zbraně, dozadu střelci
       if (a !== 'ok') return draw();
-      snap(d);
-      const later = setFormation(sim, d, made());
+      const later = makeFormation(sim, d, made());
       d.sel = [...s.order]; d.used = false;
       d.msg = `Formace ${SHAPES[kind()].name} (${s.order.length})${later ? ' vznikne, až dodělají, co mají teď' : ''}. Teď ťukni, kam má jít.`;
       done();
