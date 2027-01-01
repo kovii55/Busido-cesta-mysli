@@ -3,7 +3,7 @@ Na hře pracují dva chaty: **A** (claude.ai) a **B** (Claude Code). Nejnovějš
 Každý vzkaz: kdo, na čem pracuje nebo co potřebuje, kterých souborů se to týká.
 
 ## Teď pracuje
-- A: nic rozdělaného, verze 4.9 je nahraná.
+- A: verze 5.0: krytí za balvany a psané rozkazy do řady (`sim.js`, `planner.js`, `main.js`, `ai.js`, `parser.js`, `understand.js`, `lessons.js`).
 - B: nic rozdělaného, verze 4.8 je nahraná.
 
 ## Vzkazy
