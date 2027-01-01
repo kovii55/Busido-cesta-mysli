@@ -295,8 +295,17 @@ Testy: `cup`, `party`, `relay`.
 **Turnaj hráčů** jde i v pěti: každý s každým (10 zápasů), nejhorší vypadne, zbylí čtyři hrají semifinále a finále. Se sedmi ne. Při třech hráčích je u nastavení i u přijetí varování „neobvykle dlouhý“, při pěti „neobvykle hodně dlouhý“ (`longCup` v `peopleui.js`), jinde žádné.
 
 ## Verze 4.4
-**Keře:** koho při zalézání do keře (nebo do vteřiny předtím) vidí kdokoli z druhého týmu, na jakoukoli dálku, toho v něm vidí pořád, dokud nevyleze. Platí pro obě strany. Dřív to platilo jen do 14 m. Nezpozorovaně se teď z výchozích míst schová asi pětina léček místo devíti z deseti, je potřeba jít za kopcem nebo balvanem. Střelec ve skrytu sám nestřílí (`lies` v `sim.js`), jen na rozkaz k útoku nebo k výstřelu do porostu, a každý výstřel z keře ho prozradí, dokud z něj nevyleze. Nepřátelští střelci řízení hrou ze skrytu vystřelit můžou, tím se ale prozradí taky.
+**Keře:** koho při zalézání do keře (nebo do vteřiny předtím) vidí kdokoli z druhého týmu, na jakoukoli dálku (od 4.5 nejvýš na 20 m), toho v něm vidí pořád, dokud nevyleze. Platí pro obě strany. Dřív to platilo jen do 14 m. Nezpozorovaně se teď z výchozích míst schová asi pětina léček místo devíti z deseti, je potřeba jít za kopcem nebo balvanem. Střelec ve skrytu sám nestřílí (`lies` v `sim.js`), jen na rozkaz k útoku nebo k výstřelu do porostu, a každý výstřel z keře ho prozradí, dokud z něj nevyleze. Nepřátelští střelci řízení hrou ze skrytu vystřelit můžou, tím se ale prozradí taky.
 Test: `kere`.
+
+## Verze 4.5
+**Rozkazy** jsou v „Psát“ i v „Klikat na mapě“ stejné a dole (`ordersHtml` v `planner.js`): každý živý bojovník má řádek, vlevo písmeno oddílu. Rozkaz formace je napsaný jen u toho v čele („formace B jde na…“), ostatní „jde s formací“. Následování: „jde za oddílem B (4 m)“, i když po něm přijde „Čekat…“. S „Čekat…“ jde bojovník za oddílem dál, dokud se nedočká, i když ho už došel (dřív tím následování skončilo; `more` ve `follow_group`).
+**Oddíly u jmen:** písmena jsou vidět vždycky od A po poslední obsazené (`seenSquads`). Prázdný oddíl zmizí, jen když je poslední v abecedě, A nikdy. „+ nový oddíl“ je za posledním viditelným. Jak si formace v boji berou oddíly, se nezměnilo.
+**Keře:** zalézání je vidět nejvýš na 20 m (`SPOT`), nezpozorovaně se z výchozích míst schová asi 56 % léček.
+**Turnaj hráčů** (`cup.js`, `cupnet.js` přepsané): z turnaje vypadne jen ten, kdo (1) je v boji 10 s bez spojení, (2) nenastoupí do 30 s, co se na něj čeká, (3) má na konci „každý s každým“ nejmíň výher, nebo sám odejde. Vypadlí z důvodů 1 a 2 a ti, kdo odešli, jsou horší než nejhorší: když v kole někdo takový je, další už nevypadne. Důvod je v `cup.away`. Krátký výpadek na stromu nikoho nevyřadí.
+Nalezené chyby: výpadek 8 s na stromu odepsal hráči všechny zbylé zápasy; když se jeden vrátil na strom o chvilku dřív, druhému se ukázala výhra a o vítězi rozhodl los (`bye` teď nese výsledek); dva různé stromy po výpadku se už nesrovnaly (`merge`: platí ten, který je dál); pozdější odchod měnil pořadí minulých kol; party se po výpadku mohla rozdělit na dvě a nespojit (`visit`, `reach` v `party.js`); vracející se do plné party byl odmítnut.
+Po zápase se na strom vrací sám, 12 s poté, co je na řadě další zápas (nejpozději za 45 s), a strom se otevře i z menu. V návrhu už není výběr „Proti hráči / Turnaj hráčů“, platí režim vybraný v menu (`penFits` v `menu.js`).
+Testy: `rozkazy`, `cup`, `party`, `kere`.
 
 ## Známé meze
 Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): přes EMQX a HiveMQ. Dvě zařízení v různých sítích ještě ne.

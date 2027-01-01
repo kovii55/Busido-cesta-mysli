@@ -187,13 +187,13 @@ const alive = (sim, team) => sim.units.filter(u => u.hp > 0 && (!team || u.team 
 const foesOf = (sim, u) => alive(sim, u.team === 'ally' ? 'enemy' : 'ally');
 const bushAt = (sim, u) => sim.world.features.find(f => f.type === 'bush' && dist(f, u) < f.radius);
 
-const NOTICE = 14, CLOSE = 2.5;
+const NOTICE = 14, CLOSE = 2.5, SPOT = 20; // SPOT: na kolik metrů je vidět, že někdo zalézá do keře
 const noticedBy = (sim, u) => foesOf(sim, u).some(f => dist(f, u) <= NOTICE && !blockedBy(sim, f, u) && !terrainBlocked(sim, f, u));
 
-const watched = (sim, u) => foesOf(sim, u).some(f => !blockedBy(sim, f, u) && !terrainBlocked(sim, f, u));
+const watched = (sim, u) => foesOf(sim, u).some(f => dist(f, u) <= SPOT && !blockedBy(sim, f, u) && !terrainBlocked(sim, f, u));
 
 // Kdo vleze do keře nepozorován, zůstane skrytý, dokud nepřítel nepřijde blízko nebo on sám nevystřelí.
-// Koho při tom kdokoli z nepřátel vidí (na jakoukoli dálku), toho v tom keři vidí pořád.
+// Koho při tom kdokoli z nepřátel vidí (nejvýš na 20 metrů), toho v tom keři vidí pořád.
 function updateStealth(sim, initial = false) {
   for (const u of sim.units) {
     const den = bushAt(sim, u), inside = !!den; if (u.team === 'enemy' && den) u.den = den.id;
@@ -1697,6 +1697,7 @@ function runStep(sim, u, dt) {
     case 'follow_group': {
       const g = followed(sim, s.who);
       if (!g || g.lead === u) { done(); return; }
+      const more = u.queue[u.step + 1] && !cutBy(u, s); // dojde-li, pokračuje dalším pokynem; s „Čekat…“ jde za nimi dál, dokud se nedočká
       u.crouch = false; g.lead.followed = sim.t;
       u.status = label ?? `Jde za: ${s.who.unit ? g.lead.name : 'oddíl ' + SQUADS[s.who.squad]} (${s.gap} m)`;
       // když ti vpředu bojují poblíž, přidá se
@@ -1710,17 +1711,17 @@ function runStep(sim, u, dt) {
       u.waiting = d < 0.8;
       // oddíl vpředu stojí a po něm někdo střílí: schová se za nejbližší balvan, dokud zase nevyrazí
       const nest = denOf(sim, g.lead); // ti vpředu se schovali: schová se tam taky
-      if (nest?.type === 'boulder') { u.bush = null; u.duck = true; updateCover(sim, u, nest); u.status = `V krytu, jde za: ${g.lead.name}`; u.waiting = !!u.hide && dist(u, u.hide) < 0.5; keepCover(sim, u, dt); strikeInReach(sim, u); if (u.waiting && u.queue[u.step + 1] && idle(g.lead) && u.stepT > 1) done(); return; }
+      if (nest?.type === 'boulder') { u.bush = null; u.duck = true; updateCover(sim, u, nest); u.status = `V krytu, jde za: ${g.lead.name}`; u.waiting = !!u.hide && dist(u, u.hide) < 0.5; keepCover(sim, u, dt); strikeInReach(sim, u); if (u.waiting && more && idle(g.lead) && u.stepT > 1) done(); return; }
       if (nest) {
         u.status = `V keři, jde za: ${g.lead.name}`; nestle(sim, u, nest, dt);
-        strikeInReach(sim, u); if (u.waiting && u.queue[u.step + 1] && idle(g.lead) && u.stepT > 1) done(); return;
+        strikeInReach(sim, u); if (u.waiting && more && idle(g.lead) && u.stepT > 1) done(); return;
       }
       if (u.duck) { u.duck = false; u.hide = null; u.bush = null; u.nestAt = null; u.nestT = null; }
       const halt = !g.lead.path.length && (u.hide || (d < 2 && sim.t - (u.peltT ?? -9) < 3)), stone = halt && (u.hide ? sim.world.features.find(f => f.id === u.hide.id) : sim.world.features.filter(f => f.type === 'boulder' && dist(f, u) < 6).sort((a, b) => dist(a, u) - dist(b, u))[0]);
       if (stone) { updateCover(sim, u, stone); u.status = `V krytu, jde za: ${g.lead.name}`; keepCover(sim, u, dt); strikeInReach(sim, u); return; }
       u.hide = null;
       if (d > 0.6) { walkTo(sim, u, p); move(sim, u, dt, d > 2.5 ? 1.2 : 0.95); }
-      else { u.path = []; u.goal = null; u.face = g.lead.face; if (u.queue[u.step + 1] && idle(g.lead) && u.stepT > 1) { done(); return; } }
+      else { u.path = []; u.goal = null; u.face = g.lead.face; if (more && idle(g.lead) && u.stepT > 1) { done(); return; } }
       strikeInReach(sim, u);
       return;
     }

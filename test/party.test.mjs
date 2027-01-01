@@ -4,11 +4,12 @@ const fail = {}, bad = (k, ...x) => { fail[k] = (fail[k] ?? 0) + 1; if (fail[k] 
 let clock = 1e6, later = []; const flush = () => { let n = 0; while (later.length && n++ < 60000) later.shift()(); if (later.length) bad('nekonečná smyčka'); };
 globalThis.setTimeout = fn => { later.push(fn); return 0; };
 // svět = zařízení, seznamovací server a kdo je zrovna bez internetu nebo se s kým nespojí
-const rooms = {}, off = new Set(), walls = new Set(), links = []; const wall = (a, b) => walls.has(a + b) || walls.has(b + a);
+// kód drží ten, kdo ho má nejdéle a je připojený; když vypadne, platí další v pořadí (jako v relay.js)
+const stack = {}, rooms = new Proxy({}, { get: (_, k) => stack[k]?.find(r => !off.has(r.who)) ?? stack[k]?.[0], set: (_, k, r) => (stack[k] = [r], true), deleteProperty: (_, k) => delete stack[k] }), off = new Set(), walls = new Set(), links = []; const wall = (a, b) => walls.has(a + b) || walls.has(b + a);
 let codes = 0; const code6 = () => { const n = codes++, L = 'ABCDEFGHJK'; return 'AB' + [1000, 100, 10, 1].map(k => L[Math.floor(n / k) % 10]).join(''); };
 function netOf(who) {
   return { newCode: code6,
-    openRoom({ code, say, guest, fail, again, many }) { if (rooms[code] && !off.has(rooms[code].who)) { later.push(() => fail(null)); return { stop() {}, renew() {} }; } const r = rooms[code] = { who, guest, again, many }; later.push(say); return { stop() { if (rooms[code] === r) delete rooms[code]; }, renew() {} }; },
+    openRoom({ code, say, guest, fail, again, many }) { const held = (stack[code] ??= []).filter(x => x.who !== who); if (held.some(x => !off.has(x.who))) { later.push(() => fail(null)); return { stop() {}, renew() {} }; } const r = { who, guest, again, many }; stack[code].push(r); later.push(say); return { stop() { stack[code] = stack[code].filter(x => x !== r); }, renew() {} }; },
     meet({ mode, code, size, ready, fail, meta }) { let over = false; later.push(() => { if (over) return; const key = mode === 'join' ? code : 'lobby' + size, r = rooms[key];
       if (off.has(who) || (r && off.has(r.who)) || (r && r.who !== who && wall(who, r.who))) return fail('nejde to'); if (!r) { if (mode === 'random') { rooms[key] = { who, once: true, guest: l => { delete rooms[key]; ready(l); }, again: () => false }; return; } return fail('nenašel'); }
       const mk = (host, me, you) => { const l = { host, me, you, open: true, on() {}, gone() {}, send(m) { const o = l.peer; const x = JSON.stringify(m); if (l.open) later.push(() => { if (o.open && !off.has(me) && !off.has(you)) o.on(JSON.parse(x)); }); }, close() { if (!l.open) return; l.open = false; const o = l.peer; later.push(() => { if (o.open) { o.open = false; o.gone(); } }); }, cut() { l.open = false; l.peer.open = false; l.gone(); l.peer.gone(); } }; return l; };
@@ -71,7 +72,7 @@ function cupGame(n, { quit = null, leave = null, lost = null, late = false } = {
     if (k === 30 && quit !== null) { const o = l[quit], g = o.games.at(-1); if (o.inBattle) { g.ch.send({ k: 'bye' }); g.ch.close(); o.inBattle = false; } o.p.quitCup(); flush(); }
     if (k === 20 && late) { watcher = player('Pozdní'); watcher.p.join(code); live.push(watcher); flush(); }
     for (const o of busy) { const g = o.games.at(-1), foe = live.find(x => x.p.state?.id === g.ch.foe && x.inBattle && x.games.at(-1).seed === g.seed); const at = done.get(g) ?? done.set(g, k).get(g); if (k - at < 6) continue;
-      const win = foe ? (g.seed % 2 === 0) === g.ch.host : true; if (!foe && k - at < 24) continue; g.c.cup.done(win, win ? 0.6 : 0, win ? 0 : 0.6); g.ch.close(); o.inBattle = false; flush(); }
+      const win = foe ? (g.seed % 2 === 0) === g.ch.host : true; if (!foe && k - at < 24) continue; g.c.cup.done(win, win ? 0.6 : 0, win ? 0 : 0.6, !foe); g.ch.close(); o.inBattle = false; flush(); }
     if (live.every(o => o.p.cup.state?.cup.won !== null && o.p.cup.state)) break;
   }
   const cups = live.map(o => o.p.cup.state?.cup); if (k >= 900) return bad('turnaj nedohrán', n, { quit, leave, lost }, live.map(o => [o.name, o.inBattle, o.p.cup.note(), o.p.state?.state, o.p.cup.state?.cup.rounds.length].join(' ')));
@@ -82,6 +83,35 @@ function cupGame(n, { quit = null, leave = null, lost = null, late = false } = {
 for (const n of [2, 3, 3, 3, 4, 5, 6, 7, 8]) cupGame(n);
 for (const n of [3, 4, 5, 6]) for (const i of [0, 1, 2]) { cupGame(n, { leave: i }); cupGame(n, { lost: i }); cupGame(n, { quit: i }); }
 cupGame(6, { late: true }); cupGame(4, { late: true, leave: 0 });
+// --- „každý s každým“: kdo vypadne a kdy ---
+// plays: každý zápas dohrají oba; what(o, k) může hráče na chvíli odpojit, poslat pryč od stromu a podobně
+function league(n, { step = () => {}, len = 6, lag = () => 0, max = 1500, say = () => null } = {}) {
+  const [l] = party(n); l[1].p.take('cup'); l[1].p.set({ size: 3 }); l[1].p.propose(); flush(); for (const o of l) if (o !== l[1]) { o.p.answer(true); flush(); } const done = new Map(), pairs = []; let k = 0;
+  for (; k < max; k++) { tick(0.5, l.filter(o => !o.asleep)); step(l, k);
+    for (const o of l) { if (!o.inBattle || o.asleep) continue; const g = o.games.at(-1), at = done.get(g) ?? done.set(g, k).get(g); const foe = l.find(x => x !== o && x.games.some(y => y.seed === g.seed)), on = foe && !off.has(foe.name) && !foe.asleep; if (on || off.has(o.name)) g.cut = 0; else g.cut = (g.cut ?? 0) + 1;
+      const end = (win, x) => { if (!x) pairs.push([o.name, foe?.name].sort().join('+')); const [a, b, c] = say(o, g, win) ?? [win, win ? 0.6 : 0, win ? 0 : 0.6]; g.c.cup.done(a, b, c, x); g.ch.close(); o.inBattle = false; flush(); };
+      if (g.cut >= 20) end(true, true); else if (foe && k - at >= len + lag(o)) end((g.seed % 2 === 0) === g.ch.host, false); }
+    if (l.every(o => off.has(o.name) || o.asleep || (o.p.cup.state && o.p.cup.state.cup.won !== null))) break; }
+  const cups = l.filter(o => !off.has(o.name) && !o.asleep).map(o => o.p.cup.state?.cup), c = cups[0], t = o => c.teams.findIndex(x => x.n === o.name || x.id === o.p.state?.id), out = { l, k, c, cups, t, pairs: new Set(pairs) };
+  if (k >= max) bad('liga nedohrána', n, l.map(o => [o.name, o.inBattle, o.p.cup.note()].join(' '))); if (new Set(cups.map(x => JSON.stringify([x.won, x.rounds, x.away]))).size !== 1) bad('liga: různé stromy'); return out;
+}
+const over = o => { for (const x of o.l) { x.asleep = false; off.delete(x.name); x.p.leave(); } flush(); };
+for (const n of [3, 5]) { // všechno v pořádku: hraje opravdu každý s každým a vypadne jediný
+  const g = league(n, { lag: o => o.name.charCodeAt(1) % 3 * 4 }), R = g.c.rounds[0]; if (R.m.some(m => m.w === null || m.d) || R.m.length !== n * (n - 1) / 2 || Object.keys(g.c.away).length) bad('nehrál každý s každým', n, R.m); if (g.c.rounds[1].in.length !== n - 1) bad('do dalšího kola', n); if (g.pairs.size < R.m.length) bad('chybí dvojice', n, g.pairs.size); over(g); }
+for (const sec of [5, 9, 12, 16, 22]) for (const how of ['off', 'asleep']) { // krátký výpadek na stromu (zhasnutý mobil, jiná aplikace) nikoho nevyřadí
+  let from = null, who = null; const g = league(3, { step(l, k) { if (from === null && k > 12) { who = l.find(o => !o.inBattle); if (who && l.filter(o => o.inBattle).length === 2) { from = k; if (how === 'off') { off.add(who.name); drop(who.name); flush(); } else who.asleep = true; } } if (from !== null && k === from + sec * 2) { off.delete(who.name); who.asleep = false; } } });
+  if (!who) bad('nebylo koho odpojit'); if (Object.keys(g.c.away).length) bad('krátký výpadek vyřadil', sec, how, g.c.away); if (g.c.rounds[0].m.some(m => m.d)) bad('zápas bez boje po krátkém výpadku', sec, how); over(g); }
+{ // kdo nenastoupí do 30 sekund, prohrál a vypadl; ostatní se mezi sebou dohrají
+  let gone = null, at = null; const g = league(5, { step(l, k) { if (gone === null && k > 20) { gone = l.find(o => !o.inBattle); if (gone) { gone.tree = false; at = k; } } } }); const t = g.t(gone);
+  if (g.c.away[t] !== 2) bad('nenastoupil a nevypadl', g.c.away); const R = g.c.rounds[0]; if (R.m.some(m => m.a !== t && m.b !== t && m.d)) bad('ostatní nedohráli'); if (R.m.some(m => m.d && m.w === t)) bad('vyhrál, kdo nenastoupil'); if (g.c.rounds[1].in.includes(t) || g.c.rounds[1].in.length !== 4) bad('postup po odpadnutí', g.c.rounds[1].in); over(g); }
+{ // 10 sekund bez spojení v boji: druhý vyhrál, odpojený je z turnaje pryč
+  let who = null; const g = league(5, { len: 60, step(l, k) { if (!who && k === 30) { who = l.find(o => o.inBattle); off.add(who.name); drop(who.name); flush(); } } }), t = g.t(who); if (g.c.away[t] !== 1 && g.c.away[t] !== 2) bad('odpojený v boji nevypadl', g.c.away); if (g.c.rounds[0].m.some(m => m.w === t && m.d) || g.c.rounds[1].in.includes(t)) bad('odpojený postoupil'); over(g); }
+{ // oba hlásí výhru: rozhodne, komu zbylo víc; nikdo kvůli tomu z turnaje nevypadne
+  const g = league(3, { say: (o, x, win) => [true, win ? 0.7 : 0.1, win ? 0.1 : 0.7] }); if (Object.keys(g.c.away).length || g.c.rounds[0].m.some(m => Math.max(...m.l) !== 0.7 || (m.l[0] > m.l[1]) !== (m.w === m.a))) bad('spor o výhru', g.c.rounds[0].m); over(g); }
+{ // kdo turnaj vzdá, uvolní místo nejhoršího: ze tří zbydou dva do finále
+  const g = league(3, { step(l, k) { if (k === 14) l[0].p.quitCup(); } }); if (g.c.away[g.t(g.l[0])] !== 3 || g.c.rounds[1].in.length !== 2) bad('vzdal', g.c.away, g.c.rounds[1]?.in); over(g); }
+{ // všichni kromě jednoho odejdou: turnaj vyhrál on
+  const [l] = party(3); l[1].p.take('cup'); l[1].p.propose(); flush(); l[0].p.answer(true); l[2].p.answer(true); flush(); l[0].p.leave(); l[1].p.leave(); flush(); tick(3, [l[2]]); const c = l[2].p.cup.state?.cup; if (!c || c.won === null || c.teams[c.won].id !== l[2].p.state.id) bad('zbyl sám a nevyhrál', c?.won, c?.away); l[2].p.leave(); flush(); }
 { // turnaj hrají jen ti, kdo mají dohráno: z šesti dva ne, čtyři ano; z pěti jeden ne
   for (const [n, out] of [[6, [2, 5]], [5, [0]]]) { const [l] = party(n), lead = l[1], play = l.filter((_, i) => !out.includes(i)); for (const i of out) l[i].held = true; tick(1, l);
     if (lead.p.ready !== 4 || !lead.p.canCup() || out.some(i => l[i].p.canCup() || l[i].p.canTake())) bad('počet dohraných', n, lead.p.ready); lead.p.take('cup'); lead.p.propose(); flush();

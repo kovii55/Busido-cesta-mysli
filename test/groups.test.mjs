@@ -24,7 +24,7 @@ for (let seed = 1; seed <= N; seed++) for (const fresh of [true, false]) for (co
   if (!fresh) { commit(sim, d); go(sim, 1); d = P.newDraft(); }
   pickSel(sim, d, [who]); P.action(sim, d, 'shoot'); P.tap(sim, d, { feature: bush });
   pickSel(sim, d, ['velitel', 'hattori', 'takeda']); P.tap(sim, d, { point: B });
-  const text = P.describe(sim, d); if (!/→ (sám: )?výstřel do/.test(text.join())) bad('popis', text);
+  const text = P.describe(sim, d); if (!/→ (sám: )?vystřelí do/.test(text.join())) bad('popis', text);
   commit(sim, d);
   let shotAt = null, reached = false, split = false;
   go(sim, 110, () => { reached ||= far(sim.byId.velitel, A) < 2.6; if (!shotAt && sim.shots.length + sim.projectiles.length) { shotAt = sim.t; if (!reached) bad('strilel-driv', seed, fresh, who); if (far(sim.byId.takeda, B) < 5) bad('strilel-pozde', seed); } split ||= sim.formation?.order.length !== 3; });

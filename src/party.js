@@ -42,6 +42,7 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
     if (!P?.men.includes(m)) return; P.men = P.men.filter(q => q !== m); sort(); P.dials[m.id]?.stop?.(); delete P.dials[m.id]; for (const l of m.links) l.close();
     const g = P.game?.foe === m.id ? P.game : null; if (g) P.game = null;
     if (P.pen?.by === m.id) P.pen = null; if (P.offer && !P.offer.mine && P.offer.by === m.id) P.offer = null; if (P.agreed?.by === m.id) P.agreed = null; refuse(m.id);
+    if (!text.startsWith('odešel')) P.split = now() + 180000; // nejspíš výpadek: chvíli se po něm ještě budeme dívat
     const t = `Hráč ${m.name} ${text}`; g?.gone(); if (!P) return; if (!P.quick) line(t);
     if (P.quick) return end(t);
     if (P.men.length) return keeper(), tell('odesel');
@@ -58,7 +59,7 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
   function back() { if (!P) return; P.state = 'back'; P.tries = 0; P.seek = { t: 0, until: now() + 180000 }; tell(); }
   function seek() {
     const k = P?.seek; if (!k || search || P.men.length || !['back', 'wait'].includes(P.state)) return;
-    if (now() > k.until) { P.seek = null; if (P.state === 'back') end('Spojení s party vypadlo.'); return; }
+    if (now() > k.until + (P.state === 'wait' ? 420000 : 0)) { P.seek = null; if (P.state === 'back') end('Spojení s party vypadlo.'); return; }
     if (globalThis.navigator?.onLine === false || now() - k.t < (P.state === 'back' ? 2500 : 12000)) return; k.t = now(); enter();
   }
 
@@ -69,14 +70,14 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
       if (P !== mine) return; const g = guard(m, now()), q = who && man(who);
       if (g === 'cut') { link.close(); if (q) { q.links = q.links.filter(l => l !== link); if (!linked(q)) remove(q, 'byl odpojen, jeho hra posílala nesmyslná data.'); } return; }
       if (g !== 'ok') return;
-      if (m.k === 'full') { link.close(); return P.men.length ? undefined : end('Party je plná.'); }
+      if (m.k === 'full') { link.close(); return P.men.length || P.seek ? undefined : end('Party je plná.'); }
       if (m.k === 'hi') { if (who && m.i !== who) return; const id = greet(m, link); if (id) who = id; return; }
       if (!q) return;
       if (m.k === 'via') { if (m.to === P.id) { if (m.fr !== who && isId(m.fr)) take(m.fr, m.m); } else if (m.fr === who) { const t = man(m.to); if (linked(t)) t.links.findLast(l => l.open).send(m); } return; }
       take(who, m);
     };
     link.gone = () => { const q = who && P === mine && man(who); if (!q) { if (P === mine && !P.men.length && P.state === 'hello') lostHello(); return; } q.links = q.links.filter(l => l !== link); if (!linked(q)) { q.lost ??= now(); if (P.game?.foe !== q.id) mend(q); } };
-    link.send(hi());
+    if (!link.quiet) link.send(hi());
   }
   function lostHello() { if (P.quick) end('Spojení se přerušilo.'); else if (P.door) { P.state = 'wait'; tell(); } else if (!P.seek) back(); }
   function take(id, m) { // zpráva od člena, ať přišla přímo nebo přes někoho
@@ -85,9 +86,9 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
   }
   function greet(m, link) {
     if (m.v !== version) { const t = 'Nemáte stejnou verzi hry. Obnovte všichni stránku.'; link?.close(); if (P.quick || !P.door) return void end(t); note = t; P.state = P.men.length ? 'on' : 'wait'; return void tell(); }
-    if (m.i === P.id) { link?.close(); if (P.seek && P.door && !P.men.length) { P.seek = null; P.state = 'wait'; tell(); } return; } // na kódu jsem našel sám sebe
+    if (m.i === P.id) { link?.close(); if (P.state === 'back' && P.door && !P.men.length) { P.state = 'wait'; tell(); } return; } // na kódu jsem našel sám sebe
     if (!isId(m.i)) return void link?.close();
-    let q = man(m.i); const first = !q, atDoor = link?.door;
+    let q = man(m.i); const first = !q, atDoor = link?.door || link?.visit; // pro koho si dojdu sám, toho vítám, jako by přišel za mnou
     if (first) {
       if (P.men.length >= (P.quick ? 1 : MAX - 1)) { link?.send({ k: 'full' }); return void link?.close(); }
       if (!link && !Number.isInteger(m.o)) return;
@@ -102,8 +103,9 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
     if (P.quick && link) P.o = link.host ? 0 : 1;
     sort();
     if (fresh) link.send(hi()); else if (first) post(q.id, hi()); // první pozdrav se mohl ztratit, než se kanál otevřel na obou stranách
-    if (atDoor) link.send({ k: 'crew', r: P.token, o: q.o, m: P.men.filter(x => x !== q).map(x => [x.id, x.o]), i: P.id, h: P.o }); // nový dostane seznam ostatních a sám se s nimi spojí
+    if (atDoor && (fresh || m.o !== q.o)) link.send({ k: 'crew', r: P.token, o: q.o, m: P.men.filter(x => x !== q).map(x => [x.id, x.o]), i: P.id, h: P.o }); // nový dostane seznam ostatních a sám se s nimi spojí
     if (P.seek && !atDoor) { P.seek = null; P.door?.stop(); P.door = null; } // kód mezitím převzal někdo jiný
+    if (link?.visit) q.door = true;
     if (first) {
       P.state = 'on'; note = ''; P.tries = 0;
       if (!P.quick) line(`Hráč ${q.name} je v party.`); else if (link.host) start(q, P.cond);
@@ -112,10 +114,11 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
     return q.id;
   }
   function crew(q, m) { // seznam členů od toho, u koho jsem se přihlásil
-    if (typeof m.r !== 'string' || !Array.isArray(m.m)) return; P.token = m.r; if (Number.isInteger(m.o)) P.o = m.o; if (Number.isInteger(m.h)) q.o = m.h; sort(); nest();
-    for (const x of m.m.slice(0, MAX)) { const [id, o] = Array.isArray(x) ? x : []; if (!isId(id) || id === P.id || man(id)) continue; q.links.findLast(l => l.open)?.send({ k: 'via', to: id, fr: P.id, m: hi() }); dial(id); }
+    if (typeof m.r !== 'string' || !Array.isArray(m.m)) return; if (!q.links.some(l => l.visit)) { P.token = m.r; if (Number.isInteger(m.o)) P.o = m.o; if (Number.isInteger(m.h)) q.o = m.h; sort(); cast(hi()); } nest();
+    for (const x of m.m.slice(0, MAX)) reach(q, Array.isArray(x) ? x[0] : null);
     keeper(); tell();
   }
+  const reach = (q, id) => { if (!isId(id) || id === P.id || man(id) || P.men.length >= MAX - 1) return; q.links.findLast(l => l.open)?.send({ k: 'via', to: id, fr: P.id, m: hi() }); dial(id); }; // spojit se s někým, koho vidí q
   // každý má vlastní zadní vrátka, na kterých ho ostatní členové najdou; cizí bez klíče party neprojde
   function nest() {
     if (P.nest) return; const mine = P;
@@ -134,8 +137,13 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
     if (!P || P.quick || P.door || P.opening || !P.code || ['joining', 'hello'].includes(P.state) || P.men.some(m => m.o < P.o || m.door)) return; if (now() - (P.doorT ?? -9e9) < 5000) return;
     const mine = P; mine.opening = true; mine.doorT = now();
     const room = net.openRoom({ code: mine.code, many: true, say: () => { mine.opening = false; if (P !== mine) return room.stop(); mine.door = room; if (['opening', 'back'].includes(mine.state)) { mine.state = mine.men.length ? 'on' : 'wait'; } mine.made?.(mine.code); mine.made = null; tell(); },
-      guest: l => { if (P !== mine) return l.close(); if (mine.men.length >= MAX - 1) { l.send({ k: 'full' }); return l.close(); } l.door = true; if (!mine.men.length) mine.state = 'hello'; attach(l); tell(); },
-      fail: t => { mine.opening = false; if (P !== mine || mine.men.length) return; if (mine.state !== 'opening') return; if (t === null && ++mine.tries < 4) { mine.code = net.newCode(); mine.doorT = null; return keeper(); } end(t ?? 'Party se nepovedlo založit, zkus to znovu.'); } });
+      guest: l => { if (P !== mine) return l.close(); l.door = true; l.quiet = mine.men.length >= MAX - 1; /* plno: pozdravím, až když to je některý z nás */ if (!mine.men.length) mine.state = 'hello'; attach(l); tell(); },
+      fail: t => { mine.opening = false; if (P !== mine) return; if (mine.state !== 'opening') return t === null ? visit() : undefined; if (mine.men.length) return; if (t === null && ++mine.tries < 4) { mine.code = net.newCode(); mine.doorT = null; return keeper(); } end(t ?? 'Party se nepovedlo založit, zkus to znovu.'); } });
+  }
+  // Náš kód drží někdo, koho nevidíme: nejspíš kamarád, kterému na chvíli vypadl internet a sedí tam sám. Dojdeme si pro něj.
+  function visit() {
+    const mine = P; if (search || mine.quick) return;
+    search = net.meet({ mode: 'join', code: mine.code, say() {}, fail() { search = null; }, ready: l => { search = null; if (P !== mine) return l.close(); l.visit = true; attach(l); } });
   }
   function enter() { // připojit se na kód
     const mine = P;
@@ -157,8 +165,8 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
   function read(q, m) {
     const k = m.k;
     if (k === 'crew') return crew(q, m);
-    if (k === 'leave') return remove(q, 'odešel z party.');
-    if (k === 'tep') { const h = m.w === 2, b = m.w === 1 || h, d = m.d === 1; q.near = Array.isArray(m.c) ? m.c.filter(isId).slice(0, MAX) : []; if (b !== q.busy || h !== q.held || d !== q.door) { q.busy = b; q.held = h; q.door = d; tell(); } return; }
+    if (k === 'leave') { cup.left(q.id); return remove(q, 'odešel z party.'); }
+    if (k === 'tep') { const h = m.w === 2, b = m.w === 1 || h, d = m.d === 1; q.near = Array.isArray(m.c) ? m.c.filter(isId).slice(0, MAX) : []; if (!P.quick && Number.isInteger(m.o) && m.o !== q.o) { q.o = m.o; sort(); tell(); } if (b !== q.busy || h !== q.held || d !== q.door) { q.busy = b; q.held = h; q.door = d; tell(); } return; }
     if (k === 'msg') { const x = tidyText(m.x); if (!x || P.quick) return; P.chat.push({ from: q.name, x }); P.chat = P.chat.slice(-60); P.unread++; return tell('chat'); }
     if (k === 'cup' || k === 'cupr' || k === 'cupg' || k === 'cupx') return P.quick ? undefined : cup.read(q, m);
     if (k === 'start') { // jen na podmínky, na kterých jsme se dohodli
@@ -227,7 +235,11 @@ export function createParty({ version, me, busy, held = () => false, begin, chan
         if (!linked(q)) { if (t - q.heard > GRACE && t - (q.lost ?? q.heard) > GRACE) { remove(q, 'ztratil spojení.'); if (!P) return; continue; } if (beat % 4 === 0) mend(q, true); }
         else if (t - q.heard > SILENT) { remove(q, 'se odmlčel.'); if (!P) return; continue; }
       }
-      const pulse = { k: 'tep', w: state(), d: P.door ? 1 : 0, c: P.men.filter(linked).map(q => q.id) }; for (const q of P.men) if (linked(q) || beat % 3 === 0) post(q.id, pulse);
+      const pulse = { k: 'tep', w: state(), o: P.o, d: P.door ? 1 : 0, c: P.men.filter(linked).map(q => q.id) }; for (const q of P.men) if (linked(q) || beat % 3 === 0) post(q.id, pulse);
+      if (!P.quick && beat % 8 === 0) for (const q of [...P.men]) for (const id of q.near) reach(q, id); // party se po výpadku mohla rozdělit: koho vidí ostatní, toho najdu taky
+      if (P.door && P.men.some(m => m.door && (m.o < P.o || (m.o === P.o && m.id < P.id)))) { P.door.stop(); P.door = null; } // po spojení dvou půlek stačí jedny dveře
+      if (P.door && P.men.length && P.split > t && t - (P.visitT ?? 0) > 10000) { P.visitT = t; visit(); }
+      if (P.state === 'hello' && !P.men.length) { P.hung ??= t; if (t - P.hung > 15000) { P.hung = null; lostHello(); } } else P.hung = null; // pozdrav se ztratil
       if (P.state !== 'back') keeper(); seek(); if (P) cup.tick();
     },
   };

@@ -8,7 +8,7 @@ const NAME = { 3: 'Šarvátka 3 na 3', 5: 'Střet 5 na 5', 10: 'Velká bitva 10 
 export const describe = c => c.q === 'cup' ? `Turnaj hráčů, bitvy ${c.size ? NAME[c.size].split(' ').slice(-3).join(' ') : 'náhodně velké'}, ${c.even ? 'souměrné' : 'různorodé'} mapy` : `${NAME[c.size]}, ${c.even ? 'souměrná' : 'různorodá'} mapa, ${TIMES[c.time]} tempo (${c.time} s na rozkaz), ${c.rated ? 'hodnocená' : 'přátelská'}`;
 const SHOUTS = { 3: 3, 5: 4, 10: 5 };
 // Všechno, na čem se dva hráči domlouvají, přehledně pod sebou
-const cupRows = (c, n) => [['Hra', `🏆 Turnaj hráčů, hraje vás ${n}`], ['Bitvy', c.size ? NAME[c.size] : '🎲 Každá náhodně velká'], ['Mapy', c.even ? '⚖️ Souměrné: obě strany mají stejný terén' : '🏞 Různorodé: každá strana má jiný terén a jiný počet úkrytů'], ['Vyřazování', 'kdo prohraje, vypadne; při lichém počtu hraje každý s každým a vypadne nejhorší'], ['Čas na rozkaz', '90 s v každé pauze, na první rozkaz 3 minuty'], ['Hodnocení', 'jen Logika od AI, body cti se nemění'], ['Výpadek přes 10 s', 'kdo ho způsobí nebo odejde, prohrává zápas']];
+const cupRows = (c, n) => [['Hra', `🏆 Turnaj hráčů, hraje vás ${n}`], ['Bitvy', c.size ? NAME[c.size] : '🎲 Každá náhodně velká'], ['Mapy', c.even ? '⚖️ Souměrné: obě strany mají stejný terén' : '🏞 Různorodé: každá strana má jiný terén a jiný počet úkrytů'], ['Vyřazování', 'kdo prohraje, vypadne; při lichém počtu hraje každý s každým a vypadne nejhorší'], ['Čas na rozkaz', '90 s v každé pauze, na první rozkaz 3 minuty'], ['Hodnocení', 'jen Logika od AI, body cti se nemění'], ['Z turnaje vypadne', 'i ten, kdo je v boji déle než 10 s bez spojení, nenastoupí k zápasu do 30 s, nebo odejde']];
 export const details = (c, n = 2) => `<table class="terms">${(c.q === 'cup' ? cupRows(c, n) : [['Bitva', NAME[c.size]], ['Mapa', c.even ? '⚖️ Souměrná: obě strany mají stejný terén' : '🏞 Různorodá: každá strana má jiný terén a jiný počet úkrytů'], ['Čas na rozkaz', `${c.time} s v každé pauze (${TIMES[c.time]}), na první rozkaz 3 minuty`], ['Rozkazy týmu', `první a pak nejvýš ${SHOUTS[c.size]}× za bitvu`], ['Hodnocení', c.rated ? '🏆 S body cti a Logikou, kterou hodnotí AI' : '🤝 Přátelská: žádné body, žádné hodnocení'], ['Výpadek přes 10 s', c.rated ? 'kdo ho způsobí nebo odejde, prohrává' : 'bitva prostě skončí']]).map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
 const STATE = { menu: '🟢 v menu', bitva: '⚔️ v bitvě', party: '👥 v party', pryc: '⚪ není ve hře' };
 
@@ -30,7 +30,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
     const h = p.chat.map(m => m.sys ? `<p class="sys">${esc(m.sys)}</p>` : `<p class="${m.me ? 'mine' : ''}"><b>${m.me ? 'Ty' : `<span data-raw>${esc(m.from)}</span>`}:</b> <span data-raw>${esc(m.x)}</span></p>`).join('') || '<p class="sys">Napiš něco do chatu.</p>';
     if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.scrollTop = 1e6;
   }
-  const by = id => esc(party.man(id)?.name ?? 'Hráč'), PICK = [['duel', '⚔️ Proti hráči'], ['cup', '🏆 Turnaj hráčů']];
+  const by = id => esc(party.man(id)?.name ?? 'Hráč');
   const longCup = n => n === 3 ? '<p class="small">⚠️ Turnaj s tímto počtem hráčů může být neobvykle dlouhý.</p>' : n === 5 ? '<p class="small">⚠️ Turnaj s tímto počtem hráčů může být neobvykle hodně dlouhý.</p>' : '';
   const cupWhy = () => `Turnaj hráčů může hrát 3 až 6 hráčů, nebo 8. Počítají se jen ti, kdo mají dohranou svou hru. Teď jich je: ${party.ready}.`;
   function terms() { // domluva na bitvě nebo turnaji
@@ -43,10 +43,10 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
     if (mine()) return `<p>Máš nedohranou svou hru. S party můžeš hrát, až ji dohraješ.</p><button class="shout" data-go="home">⌂ Zpět k nedohrané hře</button>${tree}`;
     const wait = held.length ? `<p class="small">Svou hru ještě dohrává: ${names(held)}.</p>` : '';
     if (p.pen?.by === p.id) {
-      const c = p.pen.cond, cup = c.q === 'cup', free = party.ready - 1, ok = party.canCup(), base = `<div class="chips">${PICK.map(([v, n]) => `<button data-set="q:${v}" class="${c.q === v ? 'on' : ''}" ${v === 'cup' && !ok && !cup ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
-      if (cup) return `${base}${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10'], [0, '🎲 Náhodně']], c.size)}${chips('even', [[1, '⚖️ Souměrné mapy'], ['', '🏞 Různorodé mapy']], c.even ? 1 : '')}
+      const c = p.pen.cond, cup = c.q === 'cup', free = party.ready - 1, ok = party.canCup(); // proti hráči, nebo turnaj: to už je vybrané režimem v menu
+      if (cup) return `<p><b>🏆 Turnaj hráčů</b></p>${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10'], [0, '🎲 Náhodně']], c.size)}${chips('even', [[1, '⚖️ Souměrné mapy'], ['', '🏞 Různorodé mapy']], c.even ? 1 : '')}
         <p class="small">${ok ? `Hraje vás ${party.ready} a všichni musí souhlasit. Strom a počet kol se zařídí podle počtu hráčů. Body cti se v turnaji nemění.` : `<b>${cupWhy()}</b>`}</p>${ok && party.ready === 3 ? '<p class="small">Nejdřív hraje každý s každým, nejhorší vypadne a zbylí dva hrají finále.</p>' : ok && party.ready === 5 ? '<p class="small">Nejdřív hraje každý s každým, nejhorší vypadne a zbylí čtyři hrají semifinále.</p>' : ''}${ok ? longCup(party.ready) : ''}${wait}<button class="seal" data-pp="propose" ${ok ? '' : 'disabled'}>Navrhnout turnaj</button><button class="shout" data-pp="drop">Nechat výběr na ostatních</button>`;
-      return `${base}${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10']], c.size)}${chips('even', [[1, '⚖️ Souměrná mapa'], ['', '🏞 Různorodá mapa']], c.even ? 1 : '')}${chips('time', Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), c.time)}${chips('rated', RATED, c.rated ? 1 : '')}
+      return `<p><b>🤝 Bitva proti hráči</b></p>${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10']], c.size)}${chips('even', [[1, '⚖️ Souměrná mapa'], ['', '🏞 Různorodá mapa']], c.even ? 1 : '')}${chips('time', Object.entries(TIMES).map(([v, t]) => [v, `⏳ ${t} (${v} s)`]), c.time)}${chips('rated', RATED, c.rated ? 1 : '')}
       <p class="small">${c.even ? 'Obě strany mají stejný terén.' : 'Každá strana má jiný terén a jiný počet úkrytů.'} Čas platí na rozkaz v každé pauze. ${c.rated ? 'Hodnocená bitva mění body cti a AI hodnotí Logiku.' : 'Přátelská bitva se nikam nezapočítá.'}</p>${free > 1 ? '<p class="small">Hraje s tebou ten, kdo návrh přijme první.</p>' : ''}${wait}<button class="seal" data-pp="propose" ${free > 0 ? '' : 'disabled'}>Navrhnout bitvu</button><button class="shout" data-pp="drop">Nechat výběr na ${all > 2 ? 'ostatních' : 'druhém'}</button>`;
     }
     if (p.pen && !party.canTake()) return `<p>${by(p.pen.by)} vybírá: ${describe(p.pen.cond)}…</p>${tree}`;
@@ -115,7 +115,7 @@ export function createPeople({ party, social, cloud, store, open, show, redraw, 
       add: () => { const i = box.querySelector('#tag'); run(async () => { const t = await social.add(i.value); const n = root()?.querySelector('#tag'); if (n) n.value = ''; return t; }); },
     };
     on('[data-pp]', b => acts[b.dataset.pp]());
-    on('[data-set]', b => { const i = b.dataset.set.indexOf(':'), k = b.dataset.set.slice(0, i), v = b.dataset.set.slice(i + 1); if (k[0] === 'q') { quick = k === 'qsize' ? { ...quick, size: +v } : k === 'qrated' ? { ...quick, rated: !!v } : { ...quick, even: !!v }; refresh(); } else party.set({ [k]: ['even', 'rated'].includes(k) ? !!v : k === 'q' ? v : +v }); });
+    on('[data-set]', b => { const i = b.dataset.set.indexOf(':'), k = b.dataset.set.slice(0, i), v = b.dataset.set.slice(i + 1); if (k[0] === 'q') { quick = k === 'qsize' ? { ...quick, size: +v } : k === 'qrated' ? { ...quick, rated: !!v } : { ...quick, even: !!v }; refresh(); } else party.set({ [k]: ['even', 'rated'].includes(k) ? !!v : +v }); });
     on('[data-friend]', b => run(() => social.add(b.dataset.friend)));
     on('[data-ftab]', b => { tab = b.dataset.ftab; say = ''; refresh(); });
     on('[data-yes]', b => run(() => social.accept(b.dataset.yes)));

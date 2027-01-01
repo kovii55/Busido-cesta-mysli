@@ -33,7 +33,7 @@ for (let seed = 1; seed <= 40; seed++) {
   // další pauza navazuje na minulý rozkaz a čekání jde přeskočit
   sim = makeSim(makeWorld(seed)); d = P.newDraft();
   P.toggle(sim, d, 'takeda'); P.action(sim, d, 'wait:enemy_fires'); P.action(sim, d, 'attack'); commit(sim, d); go(sim, 2);
-  d = P.newDraft(); if (!P.describe(sim, d).some(t => t.includes('čeká na výstřel nepřítele → útok'))) bad('popis', P.describe(sim, d));
+  d = P.newDraft(); if (!P.describe(sim, d).some(t => t.includes('čeká na výstřel nepřítele → útočí'))) bad('popis', P.describe(sim, d));
   P.toggle(sim, d, 'takeda'); P.action(sim, d, 'skip'); commit(sim, d);
   if (sim.byId.takeda.queue.map(s => s.type).join() !== 'engage') bad('preskocit', sim.byId.takeda.queue);
   sim = makeSim(makeWorld(seed)); d = P.newDraft(); P.toggle(sim, d, 'takeda'); P.tap(sim, d, { point: { x: 15, z: 14 } }); commit(sim, d); go(sim, 0.5);

@@ -4,11 +4,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const KEY = 'busido.turnaj', BW = 80, GAP = 8, BH = 30, LV = 62, CELL = 22;
 const cut = (t, n = 10) => t.length > n ? t.slice(0, n - 1) + '…' : t;
 export const SIZE = { 3: '3 na 3', 5: '5 na 5', 10: '10 na 10', 0: '🎲 náhodně' };
+const WHY = { 1: 'v boji déle než 10 sekund bez spojení', 2: 'nenastoupil k zápasu do 30 sekund', 3: 'odešel' };
 export const teamsText = n => `${n} ${n < 5 ? 'týmy' : 'týmů'}`;
 
 // Strom roste zdola nahoru: dole všechny týmy, nahoře vítěz. fresh = právě odhalený zápas { r, i }
 export function drawTree(cup, { me = null, fresh = null, focus = null } = {}) {
-  const counts = C.plan(cup.teams.length), n = counts.length, panel = k => 20 + k * CELL, hOf = r => counts[r] % 2 && counts[r] > 1 ? panel(counts[r]) + 44 + BH : LV;
+  const real = cup.rounds.map(R => R.in.length), counts = cup.won !== null ? [...real, 1] : [...real, ...C.plan(real.at(-1)).slice(1)], n = counts.length, panel = k => 20 + k * CELL, hOf = r => counts[r] % 2 && counts[r] > 1 ? panel(counts[r]) + 44 + BH : LV;
   const wide = Math.max(...counts.map((k, r) => k % 2 && k > 1 && r < n ? 96 + k * CELL + 40 : 0), 0), W = Math.max(counts[0] * (BW + GAP) + GAP, wide + 16, 300);
   const xs = [Array.from({ length: counts[0] }, (_, i) => (W - counts[0] * (BW + GAP) + GAP) / 2 + i * (BW + GAP) + BW / 2)];
   for (let r = 1; r < n; r++) { const p = xs[r - 1], k = counts[r]; xs.push(counts[r - 1] % 2 ? Array.from({ length: k }, (_, i) => { const lo = p[0] + (p.at(-1) - p[0]) * 0.5 / p.length, hi = p.at(-1) - (p.at(-1) - p[0]) * 0.5 / p.length; return k === 1 ? (lo + hi) / 2 : lo + (hi - lo) * i / (k - 1); }) : Array.from({ length: k }, (_, i) => (p[2 * i] + p[2 * i + 1]) / 2)); }
@@ -16,11 +17,11 @@ export function drawTree(cup, { me = null, fresh = null, focus = null } = {}) {
   let lines = '', gold = '', boxes = '', extra = '', at = null;
   const same = (m, r, i) => m && m.r === r && m.i === i;
   for (let r = 0; r < n; r++) {
-    const R = cup.rounds[r], last = r === n - 1, list = last ? (cup.won === null ? [null] : [cup.won]) : R?.in ?? Array(counts[r]).fill(null), next = R && C.through(cup, r), gone = R && C.lastOf(cup, r);
+    const R = cup.rounds[r], last = r === n - 1, list = last ? (cup.won === null ? [null] : [cup.won]) : R?.in ?? Array(counts[r]).fill(null), next = R && C.through(cup, r), gone = R ? C.fell(cup, r) : [], off = t => t !== null && cup.away[t] !== undefined;
     // kdo je v kole už jistý, i když ještě není dohrané: vítězové dvojic se do dalšího řádku píšou hned
     const early = !last && !R && r > 0 && cup.rounds[r - 1]?.t === 'ko' ? cup.rounds[r - 1].m.map(m => m.w) : null;
     (early ?? list).forEach((t, i) => {
-      const x = xs[r][i], k = t === null ? null : cup.teams[t], m = R?.m.findIndex(q => q.a === t || q.b === t), M = R?.t === 'ko' ? R.m[m] : null, lost = (M && M.w !== null && M.w !== t) || (gone !== null && gone === t && R?.t === 'rr'), won = last ? t !== null : M?.w === t || (next?.includes(t) && R.t === 'rr');
+      const x = xs[r][i], k = t === null ? null : cup.teams[t], m = R?.m.findIndex(q => q.a === t || q.b === t), M = R?.t === 'ko' ? R.m[m] : null, lost = (M && M.w !== null && M.w !== t) || (t !== null && (gone.includes(t) || (off(t) && !last && r === cup.rounds.length - 1))), won = last ? t !== null : M?.w === t || (next?.includes(t) && R.t === 'rr');
       boxes += `<g class="tm${k ? '' : ' empty'}${t !== null && t === me ? ' me' : ''}${lost ? ' lost' : ''}${won ? ' won' : ''}${last && t !== null ? ' champ' : ''}"><rect x="${x - BW / 2}" y="${ys[r] - BH / 2}" width="${BW}" height="${BH}" rx="7"/><text x="${x}" y="${ys[r] + 4.5}">${k ? esc(cut(k.n)) : '?'}</text></g>`;
       if (last && t !== null) extra += `<text class="crown" x="${x}" y="${ys[r] - BH / 2 - 3}">🏆</text>`;
     });
@@ -30,15 +31,15 @@ export function drawTree(cup, { me = null, fresh = null, focus = null } = {}) {
       const k = counts[r], w = 96 + k * CELL + 40, x0 = (xs[r][0] + xs[r].at(-1)) / 2 - w / 2, h = panel(k), y0 = up + 22, table = R ? Object.fromEntries(C.standings(cup, r).map(s => [s.team, s])) : null;
       for (const x of xs[r]) { const e = Math.max(x0 + 8, Math.min(x0 + w - 8, x)); lines += `<path d="M${x} ${top}V${(top + y0 + h) / 2}H${e}V${y0 + h}"/>`; }
       xs[r + 1].forEach((x, i) => { const e = Math.max(x0 + 8, Math.min(x0 + w - 8, x)), d = `M${e} ${y0}V${(y0 + up) / 2}H${x}V${up}`; lines += `<path d="${d}"/>`; if (next?.[i] !== undefined) gold += `<path d="${d}"/>`; });
-      extra += `<g class="rr"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="8"/><text class="cap" x="${x0 + 8}" y="${y0 + 14}">Každý s každým</text><text class="cap r" x="${x0 + w - 8}" y="${y0 + 14}">výhry</text>`;
+      extra += `<g class="rr"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="8"/><text class="cap" x="${x0 + 8}" y="${y0 + 14}">Každý s každým</text><text class="cap r" x="${x0 + w - 8}" y="${y0 + 14}">výhry</text>${Array.from({ length: k }, (_, j) => `<text class="cap mid" x="${x0 + 96 + j * CELL + (CELL - 3) / 2}" y="${y0 + 14}">${j + 1}</text>`).join('')}`;
       (R?.in ?? Array(k).fill(null)).forEach((t, i) => {
-        const yy = y0 + 20 + i * CELL + CELL / 2; extra += `<text class="nm${t !== null && t === me ? ' me' : ''}${t !== null && t === gone ? ' lost' : ''}" x="${x0 + 8}" y="${yy + 4}">${t === null ? '?' : esc(cut(cup.teams[t].n, 11))}</text>`;
+        const yy = y0 + 20 + i * CELL + CELL / 2; extra += `<text class="nm${t !== null && t === me ? ' me' : ''}${t !== null && (gone.includes(t) || off(t)) ? ' lost' : ''}" x="${x0 + 8}" y="${yy + 4}">${i + 1}. ${t === null ? '?' : esc(cut(cup.teams[t].n, 9))}</text>`;
         for (let j = 0; j < k; j++) {
           const cx = x0 + 96 + j * CELL, o = R?.in[j], mi = R && t !== o ? R.m.findIndex(q => (q.a === t && q.b === o) || (q.a === o && q.b === t)) : -1, q = R?.m[mi], hot = mi >= 0 && (same(fresh, r, mi) || same(focus, r, mi));
           if (hot && !at) at = { x: x0 + w / 2, y: y0 + h / 2 };
           extra += `<rect class="cell${i === j ? ' self' : ''}${hot ? ' hot' : ''}${q?.w === t && t !== undefined && q ? ' win' : q && q.w !== null ? ' loss' : ''}" x="${cx}" y="${yy - CELL / 2 + 1.5}" width="${CELL - 3}" height="${CELL - 3}" rx="3"/>${q && q.w !== null ? `<text class="mark${hot ? ' pop' : ''}" x="${cx + (CELL - 3) / 2}" y="${yy + 4}">${q.w === t ? '✓' : '✗'}</text>` : ''}`;
         }
-        extra += `<text class="nm r" x="${x0 + w - 12}" y="${yy + 4}">${table && t !== null ? table[t].wins : ''}${t !== null && t === gone ? ' ✗' : ''}</text>`;
+        extra += `<text class="nm r" x="${x0 + w - 12}" y="${yy + 4}">${table && t !== null ? table[t].wins : ''}${t !== null && (gone.includes(t) || off(t)) ? ' ✗' : ''}</text>`;
       });
       extra += '</g>';
     } else for (let i = 0; i < counts[r] / 2; i++) {
@@ -83,8 +84,9 @@ export function createCup({ store, open, show, home, fight, party }) {
     else if (S.kind === 'bots') t = 'Hrají ostatní týmy…';
     else t = S.cut ? 'Spojení s party skončilo, další výsledky už se neukážou.' : S.note ?? '';
     const out = me === null ? null : C.outOf(cup, me);
-    if (out !== null) { const R = cup.rounds[out], m = R.t === 'ko' && R.m.find(q => q.a === me || q.b === me); t = `Vypadl jsi: ${C.roundName(cup, out)}${m ? `, dál postoupil ${S.kind === 'bots' ? 'tým ' : ''}${esc(cup.teams[m.w].n)}` : ''}.${t && S.kind !== 'bots' ? ` ${t}` : ''}`; }
-    return `<p class="small">${cup.size ? SIZE[cup.size] : 'Náhodná velikost bitev'} · ${cup.even ? 'souměrné' : 'různorodé'} mapy · <b>${name}</b></p><p class="now">${t}</p>`;
+    if (out !== null) { const R = cup.rounds[out], m = R.t === 'ko' && R.m.find(q => q.a === me || q.b === me); t = `Vypadl jsi: ${WHY[cup.away[me]] ?? C.roundName(cup, out)}${m && !cup.away[me] ? `, dál postoupil ${S.kind === 'bots' ? 'tým ' : ''}${esc(cup.teams[m.w].n)}` : ''}.${t && S.kind !== 'bots' ? ` ${t}` : ''}`; }
+    const now = cup.rounds.at(-1), away = Object.keys(cup.away).map(Number).filter(k => k !== me && now.in.includes(k)), rule = cup.won === null && now.t === 'rr' ? '<p class="small">Vypadne, kdo bude mít nejmíň výher. Při shodě rozhodne, komu v zápasech zbylo víc životů.</p>' : '';
+    return `<p class="small">${cup.size ? SIZE[cup.size] : 'Náhodná velikost bitev'} · ${cup.even ? 'souměrné' : 'různorodé'} mapy · <b>${name}</b></p><p class="now">${t}</p>${rule}${away.map(k => `<p class="small">${esc(cup.teams[k].n)} vypadl z turnaje: ${WHY[cup.away[k]]}.</p>`).join('')}`;
   };
   function buttons() {
     const { cup, me } = S, done = over();

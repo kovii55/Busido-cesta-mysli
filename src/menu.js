@@ -48,20 +48,23 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
   function contest(what) {
     const q = party.cup.state; if (what === 'turnaj-zacal' && api.open && party.cup.plays()) return watch();
     if (what === 'turnaj-konec' && cup.kind === 'players') return cup.lost();
+    if (api.open && screen !== 'strom' && party.cup.plays() && party.cup.call()) return watch(); // je na řadě: strom se otevře sám, ať nezmešká zápas
     if (q && cup.kind === 'players') cup.update(q.cup, party.cup.note(), party.cup.call());
   }
   // V party nabízí HRÁT společnou bitvu, po jejím konci zase to, co bylo vybrané předtím
   let solo = null;
+  const myPen = () => { const s = party.state; return s?.pen && s.pen.by === s.id ? s.pen.cond : null; };
+  const penFits = () => { const q = pick === 'cupnet' ? 'cup' : 'duel', c = myPen(); if (c && TEAM.includes(pick) && c.q !== q) party.set({ q }); }; // rozepsaný návrh se řídí vybraným režimem
   let shape = '';
   function turn(what) {
     if (what === 'prisel' && inParty() && !TEAM.includes(pick)) { solo = pick; pick = 'duel'; } else if (what === 'konec' && solo !== null) { if (TEAM.includes(pick)) pick = solo; solo = null; }
-    if (pick === 'cupnet' && !cupOk()) pick = 'duel'; // turnaj hráčů jde vybrat, jen když by šel i hrát
+    if (pick === 'cupnet' && !cupOk() && myPen()?.q !== 'cup') pick = 'duel'; // turnaj hráčů jde vybrat, jen když by šel i hrát
     if (inParty() && !held() && !games.playing && ['mini', 'story', 'turnaj'].includes(screen)) return api.show('home'); // v party se hraje jen spolu
     const now = [pick, inParty(), cupOk(), !!held()].join(); if (now !== shape) { shape = now; if (['home', 'modes'].includes(screen)) draw(); }
   }
   const go = box => box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { note = ''; account.leave(); people.leave(); api.show(b.dataset.go); });
   const people = createPeople({ party, social, cloud, store, view, open: () => screen, pick: () => held() ? playing() : pick, show: s => api.show(s), redraw: go, watch, mine: () => !!held() });
-  setInterval(() => { party.tick(); if (screen === 'strom') contest(); }, 500); setInterval(() => people.refresh(), 5000);
+  setInterval(() => { party.tick(); if (screen === 'strom' || (api.open && party.cup.call())) contest(); }, 500); setInterval(() => people.refresh(), 5000);
   addEventListener('pagehide', () => { closing?.(); party.leave(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   const api = {
     cloud, party, cup,
@@ -200,7 +203,7 @@ export function createMenu({ root, view, start, startStory, showSettings, scene,
     on('[data-mini]', b => games.start(b.dataset.mini));
     on('[data-on]', () => api.goOn()); on('[data-play]', () => pick === 'tutorial' ? startLesson() : pick === 'cup' ? api.show('turnaj') : pick === 'cupnet' ? api.show('duel') : ['duel', 'story'].includes(pick) ? api.show(pick) : start(pick)); on('[data-story]', startStory);
     on('[data-restart]', () => { if (!sure) { sure = true; return draw(); } sure = false; story.save(null); draw(); });
-    on('[data-size]', b => { const v = b.dataset.size; pick = +v || v; store.savePick(pick); api.show('home'); });
+    on('[data-size]', b => { const v = b.dataset.size; pick = +v || v; store.savePick(pick); penFits(); api.show('home'); });
     on('[data-reset]', () => { if (!sure) { sure = true; return draw(); } sure = false; store.resetImprovement(); draw(); });
     on('[data-buy]', b => { // první ťuknutí ukáže na postavě, jak to vypadá, druhé koupí
       const k = b.dataset.buy, price = store.priceOf(store.PARTS[tab].of[k][2]);
