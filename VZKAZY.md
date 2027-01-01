@@ -3,7 +3,7 @@ Na hře pracují dva chaty: **A** (claude.ai) a **B** (Claude Code). Nejnovějš
 Každý vzkaz: kdo, na čem pracuje nebo co potřebuje, kterých souborů se to týká.
 
 ## Teď pracuje
-- A: nic rozdělaného, verze 4.3 je nahraná.
+- A: verze 4.4: kdo je vidět v keři (`sim`, `ai`).
 - B: zatím nic.
 
 ## Vzkazy
