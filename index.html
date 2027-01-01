@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-5mg1ASu6IE+rdq1nZzJZOlaWKpZemL/quDLu2dNGCLA=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-ydN/CViqPz6hRl7uFkcDLANm0n4o3lL8A4/6Fe2B2JM=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -5456,11 +5456,14 @@ var remaining = (sim2, d, id) => {
 };
 var listNow = (sim2, d, id) => d.raw[id] ? d.units[id] : d.units[id] ? [] : remaining(sim2, d, id);
 function formationOf(sim2, d, k = d.squad) {
-  let best = null;
-  for (const id of everyone(sim2)) for (const s of listNow(sim2, d, id)) if (s.after !== void 0 && s.of === k && (!best || s.key > best.key)) best = s;
-  const set = d.per[k]?.formation, f = best ? best.after : set === void 0 ? formationIn(sim2, k) : set === "none" ? null : set;
-  const order = f?.order.filter((id) => sim2.byId[id].hp > 0 && squadOf(sim2, d, id) === k) ?? [];
-  return order.length < 2 ? null : order.length === f.order.length ? f : { ...f, order };
+  const live = everyone(sim2), lists = Object.fromEntries(live.map((id) => [id, listNow(sim2, d, id)])), leaves = (s) => s.type === "form_up" || s.type === "break_up" && s.squad !== void 0;
+  let last2 = null;
+  for (const id of live) for (const s of lists[id]) if (s.after !== void 0 && s.of === k && (s.type !== "break_up" || s.squad === void 0) && (!last2 || s.key > last2.key)) last2 = s;
+  const set = d.per[k]?.formation, f = last2 ? last2.after : set === void 0 ? formationIn(sim2, k) : set === "none" ? null : set;
+  if (!f) return null;
+  const out = f.order.filter((id) => live.includes(id) && (squadOf(sim2, d, id) !== k || last2?.type === "form_up" && !lists[id].some((s) => s.key === last2.key) || lists[id].some((s) => leaves(s) && (!last2 || s.key > last2.key)))), g = out.length ? without(f, out, () => 0) : f;
+  const order = g?.order.filter((id) => live.includes(id)) ?? [];
+  return order.length < 2 ? null : order.length === g.order.length ? g : { ...g, order };
 }
 var formed = (sim2, d) => usedSquads(sim2, d).filter((k) => formationOf(sim2, d, k));
 var formOf = (sim2, d, id) => {

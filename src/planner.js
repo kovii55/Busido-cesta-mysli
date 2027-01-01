@@ -38,11 +38,13 @@ const remaining = (sim, d, id) => { const u = sim.byId[id]; return cutList(sim, 
 const listNow = (sim, d, id) => d.raw[id] ? d.units[id] : d.units[id] ? [] : remaining(sim, d, id);
 // Formace oddílu, jaká bude po provedení všech naplánovaných kroků; null = žádná
 export function formationOf(sim, d, k = d.squad) {
-  let best = null;
-  for (const id of everyone(sim)) for (const s of listNow(sim, d, id)) if (s.after !== undefined && s.of === k && (!best || s.key > best.key)) best = s;
-  const set = d.per[k]?.formation, f = best ? best.after : set === undefined ? formationIn(sim, k) : set === 'none' ? null : set;
-  const order = f?.order.filter(id => sim.byId[id].hp > 0 && squadOf(sim, d, id) === k) ?? [];
-  return order.length < 2 ? null : order.length === f.order.length ? f : { ...f, order };
+  const live = everyone(sim), lists = Object.fromEntries(live.map(id => [id, listNow(sim, d, id)])), leaves = s => s.type === 'form_up' || (s.type === 'break_up' && s.squad !== undefined);
+  let last = null; for (const id of live) for (const s of lists[id]) if (s.after !== undefined && s.of === k && (s.type !== 'break_up' || s.squad === undefined) && (!last || s.key > last.key)) last = s; // poslední vznik, změna nebo rozpuštění
+  const set = d.per[k]?.formation, f = last ? last.after : set === undefined ? formationIn(sim, k) : set === 'none' ? null : set; if (!f) return null;
+  // kdo z ní potom odejde (i kdyby se do oddílu vrátil) nebo se k ní už nepřidá, do ní nepatří
+  const out = f.order.filter(id => live.includes(id) && (squadOf(sim, d, id) !== k || (last?.type === 'form_up' && !lists[id].some(s => s.key === last.key)) || lists[id].some(s => leaves(s) && (!last || s.key > last.key)))), g = out.length ? without(f, out, () => 0) : f;
+  const order = g?.order.filter(id => live.includes(id)) ?? [];
+  return order.length < 2 ? null : order.length === g.order.length ? g : { ...g, order };
 }
 const formed = (sim, d) => usedSquads(sim, d).filter(k => formationOf(sim, d, k));
 // oddíl s formací, do které bojovník patří
