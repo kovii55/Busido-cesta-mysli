@@ -1,10 +1,19 @@
 // Obrazovka turnaje: nastavení proti botům, strom, postupné odhalování výsledků, pohár
 import * as C from './cup.js';
+import { REST } from './cupnet.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEY = 'busido.turnaj', BW = 80, GAP = 8, BH = 30, LV = 62, CELL = 22;
 const cut = (t, n = 10) => t.length > n ? t.slice(0, n - 1) + '…' : t;
 export const SIZE = { 3: '3 na 3', 5: '5 na 5', 10: '10 na 10', 0: '🎲 náhodně' };
 const WHY = { 1: 'v boji déle než 10 sekund bez spojení', 2: 'nenastoupil k zápasu do 30 sekund', 3: 'odešel' };
+// Jedna věc k nastavení = jedna sekce s nadpisem
+export const section = (title, body, hint = '') => `<section class="sec"><h3>${title}</h3>${body}${hint ? `<p class="small">${hint}</p>` : ''}</section>`;
+export const SEC = { size: '⚔️ Kolik proti kolika', map: '🗺 Mapa', maps: '🗺 Mapy', time: '⏳ Čas na rozkaz', rated: '🏅 Hodnocení', how: '📖 Jak se turnaj hraje' };
+// Popis kola „každý s každým“, dokud se v něm má ještě něco hrát (nebo teprve přijde)
+export function aboutRound(cup) {
+  if (cup.won !== null) return ''; const now = cup.rounds.at(-1), open = now.t === 'rr', later = C.plan(now.in.length).slice(1).some(n => n % 2 && n > 1); if (!open && !later) return '';
+  return `<section class="sec rule"><h3>🔄 Kolo „každý s každým“</h3><p class="small">${open ? `Odehráno ${now.m.filter(m => m.w !== null).length} z ${now.m.length} zápasů.` : 'Přijde na řadu později, až vás zbude lichý počet.'}</p><ul class="small"><li>Každý si zahraje jednou proti každému.</li><li>Kdo má na konci nejmíň výher, vypadne. Ostatní postupují. Při shodě rozhodne, komu v zápasech zbylo víc životů.</li><li>Když někdo vypadne dřív (v boji je 10 s bez spojení, nenastoupí do 30 s, nebo odejde), kolo hned končí a ostatní postupují.</li></ul></section>`;
+}
 export const teamsText = n => `${n} ${n < 5 ? 'týmy' : 'týmů'}`;
 
 // Strom roste zdola nahoru: dole všechny týmy, nahoře vítěz. fresh = právě odhalený zápas { r, i }
@@ -69,10 +78,10 @@ export function createCup({ store, open, show, home, fight, party }) {
   function setupHtml() {
     const old = saved();
     if (old) return `<p><b>Máš rozehraný turnaj</b></p><p class="small">${teamsText(old.cup.teams.length)}, ${C.roundName(old.cup, old.cup.rounds.length - 1)}.</p><button class="seal" data-cup="resume">Pokračovat v turnaji</button><button class="shout" data-cup="forget">${sure === 'forget' ? 'Opravdu opustit? Nic neztratíš' : 'Opustit ho a začít nový'}</button>`;
-    return `<h3>Velikost bitev</h3>${chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10'], [0, '🎲 Náhodně']], set.size)}
-      <h3>Mapy</h3>${chips('even', [[1, '⚖️ Souměrné'], ['', '🏞 Různorodé']], set.even ? 1 : '')}
-      <h3>Kolik kol musíš vyhrát</h3>${chips('wins', C.ROUNDS.map(k => [k, `${k} (${teamsText(2 ** k)})`]), set.wins)}
-      <p class="small">Kdo prohraje, vypadne. Bitvy jsou domluvené, takže na průzkum bojiště je jen chvilka a hlášení bude málo. Paměťové otázky v turnaji nejsou, po bitvě se hodnotí jen Logika a body cti se v turnaji nezískávají ani neztrácejí.</p>
+    return `${section(SEC.size, chips('size', [[3, '3 na 3'], [5, '5 na 5'], [10, '10 na 10'], [0, '🎲 Náhodně']], set.size))}
+      ${section(SEC.maps, chips('even', [[1, '⚖️ Souměrné'], ['', '🏞 Různorodé']], set.even ? 1 : ''), set.even ? 'Obě strany mají stejný terén.' : 'Každá strana má jiný terén a jiný počet úkrytů.')}
+      ${section('🏆 Kolik kol musíš vyhrát', chips('wins', C.ROUNDS.map(k => [k, `${k} (${teamsText(2 ** k)})`]), set.wins))}
+      <section class="sec"><h3>${SEC.how}</h3><p class="small">Kdo prohraje, vypadne. Bitvy jsou domluvené, takže na průzkum bojiště je jen chvilka a hlášení bude málo. Paměťové otázky v turnaji nejsou, po bitvě se hodnotí jen Logika a body cti se v turnaji nezískávají ani neztrácejí.</p></section>
       <button class="seal" data-cup="start">Potvrdit a začít turnaj</button>`;
   }
   const status = () => {
@@ -80,14 +89,16 @@ export function createCup({ store, open, show, home, fight, party }) {
     let t = '';
     if (cup.won !== null) t = cup.won === me ? '🏆 Vyhrál jsi celý turnaj!' : `Turnaj vyhrál ${S.kind === 'bots' ? 'tým ' : ''}${esc(cup.teams[cup.won].n)}.`;
     else if (S.kind === 'bots' && over()) t = '';
-    else if (S.call) t = `<b>Teď hraješ ty:</b> proti ${S.kind === 'bots' ? 'týmu' : 'hráči'} ${esc(cup.teams[S.call.foe].n)}, ${S.call.s} na ${S.call.s}${S.kind === 'bots' ? '' : '. Zápas začne, jakmile budete oba připravení.'}`;
+    else if (S.call) t = `<b>Teď hraješ ty:</b> proti ${S.kind === 'bots' ? 'týmu' : 'hráči'} ${esc(cup.teams[S.call.foe].n)}, ${S.call.s} na ${S.call.s}${S.kind === 'bots' ? `. <span id="cupWait">${waits()}</span>` : `. <span>${esc(S.note ?? '')}</span>`}`;
     else if (S.kind === 'bots') t = 'Hrají ostatní týmy…';
     else t = S.cut ? 'Spojení s party skončilo, další výsledky už se neukážou.' : S.note ?? '';
     const out = me === null ? null : C.outOf(cup, me);
     if (out !== null) { const R = cup.rounds[out], m = R.t === 'ko' && R.m.find(q => q.a === me || q.b === me); t = `Vypadl jsi: ${WHY[cup.away[me]] ?? C.roundName(cup, out)}${m && !cup.away[me] ? `, dál postoupil ${S.kind === 'bots' ? 'tým ' : ''}${esc(cup.teams[m.w].n)}` : ''}.${t && S.kind !== 'bots' ? ` ${t}` : ''}`; }
-    const now = cup.rounds.at(-1), away = Object.keys(cup.away).map(Number).filter(k => k !== me && now.in.includes(k)), rule = cup.won === null && now.t === 'rr' ? '<p class="small">Vypadne, kdo bude mít nejmíň výher. Při shodě rozhodne, komu v zápasech zbylo víc životů.</p>' : '';
-    return `<p class="small">${cup.size ? SIZE[cup.size] : 'Náhodná velikost bitev'} · ${cup.even ? 'souměrné' : 'různorodé'} mapy · <b>${name}</b></p><p class="now">${t}</p>${rule}${away.map(k => `<p class="small">${esc(cup.teams[k].n)} vypadl z turnaje: ${WHY[cup.away[k]]}.</p>`).join('')}`;
+    const now = cup.rounds.at(-1), prev = cup.rounds.at(-2), away = Object.keys(cup.away).map(Number).filter(k => k !== me && now.in.includes(k)), cutShort = prev?.x?.length && prev.m.some(m => m.w === null) ? `<p class="small">Kolo „každý s každým“ skončilo dřív, ostatní postupují.</p>` : '', lost = [...(cutShort ? prev.x.filter(k => k !== me) : []), ...away];
+    return `<p class="small">${cup.size ? SIZE[cup.size] : 'Náhodná velikost bitev'} · ${cup.even ? 'souměrné' : 'různorodé'} mapy · <b>${name}</b></p><p class="now">${t}</p>${cutShort}${lost.map(k => `<p class="small">${esc(cup.teams[k].n)} vypadl z turnaje: ${WHY[cup.away[k]]}.</p>`).join('')}${aboutRound(cup)}`;
   };
+  const waits = () => `Začne za ${Math.max(0, Math.ceil(((S.goAt ?? Date.now()) - Date.now()) / 1000))} s.`;
+  setInterval(() => { const el = S?.call && S.kind === 'bots' && document.getElementById('cupWait'); if (el) el.textContent = waits(); }, 500);
   function buttons() {
     const { cup, me } = S, done = over();
     if (S.kind === 'bots') return `${S.call ? '<button class="seal" data-cup="go">⚔️ Do boje</button>' : !done ? `<button class="shout" data-cup="fast">${quick ? '▶ Normální rychlost' : '⏩ Rychleji'}</button>` : ''}${done ? `<button class="seal" data-cup="quit" data-now="1">${cup.won === me ? 'Odejít do menu' : 'Odejít z turnaje'}</button>` : `<button class="shout" data-cup="quit">${sure === 'quit' ? 'Opravdu opustit? Nic neztratíš' : 'Opustit turnaj'}</button>`}`;
@@ -109,7 +120,7 @@ export function createCup({ store, open, show, home, fight, party }) {
     const { cup, me } = S; S.fresh = null; S.call = null;
     if (cup.won !== null || over()) { save(); if (cup.won === me && !S.pop) later(() => { if (open() === 'strom' && S) { S.pop = true; localStorage.removeItem(KEY); draw(); } }, 900); else localStorage.removeItem(KEY); return draw(); }
     const m = C.nextMatch(cup);
-    if (m.a === me || m.b === me) { S.call = C.matchOf(cup, me); draw(); return later(go, quick ? 1500 : 3200); }
+    if (m.a === me || m.b === me) { S.call = C.matchOf(cup, me); const ms = Math.max(quick ? 1500 : 3200, REST - Date.now() + S.since); S.goAt = Date.now() + ms; draw(); return later(go, ms); } // na stromu je hráč aspoň 10 sekund
     C.playBots(cup, m.r, m.i); S.fresh = { r: m.r, i: m.i }; save(); draw(); later(advance, quick ? 260 : 900);
   }
   function go() {
@@ -117,7 +128,7 @@ export function createCup({ store, open, show, home, fight, party }) {
     fight({ kind: 'bots', size: m.s, even: cup.even, seed: C.seedOf(cup, m.r, m.i), foe: cup.teams[m.foe].n, title: `Turnaj: ${C.roundName(cup, m.r)}`, done: (win, mine, his) => { if (!S || S.cup !== cup) return; C.record(cup, m.r, m.i, win ? me : m.foe, m.a === me ? [mine, his] : [his, mine]); S.fresh = { r: m.r, i: m.i }; save(); }, leave: () => { S = null; save(); } });
   }
   function begin(o, kind) { S = { ...o, kind, fresh: null, call: null, pop: false }; save(); view(); }
-  function view() { sure = ''; show('strom'); draw(true); if (S?.kind === 'bots') later(advance, S.fresh ? 1500 : 1300); }
+  function view() { sure = ''; if (S) S.since = Date.now(); show('strom'); draw(true); if (S?.kind === 'bots') later(advance, S.fresh ? 1500 : 1300); }
 
   const acts = {
     start: () => { const { cup, me } = C.botCup({ ...set, name: store.profile().name || 'Tvůj tým' }); begin({ cup, me }, 'bots'); },

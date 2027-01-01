@@ -20,6 +20,7 @@ export function botCup({ size, even, wins, name = '', seed = Math.floor(Math.ran
 
 // Sudý počet: vyřazovací dvojice. Lichý: každý s každým. Z něj vypadne nejhorší; když z turnaje mezitím vypadl někdo jinak
 // (away: 1 = v boji dlouho bez spojení, 2 = nenastoupil k zápasu, 3 = odešel), je horší než všichni ostatní a vypadne místo nejhoršího.
+// Tím je o kole rozhodnuto: skončí hned (x = kdo vypadl) a nedohrané zápasy se už nehrají.
 function openRound(cup, list) {
   if (list.length < 2) { cup.won = list[0] ?? null; return; }
   const r = cup.rounds.length, q = luck(cup, r, 77), m = [], one = (a, b, step = 0) => m.push({ a, b, w: null, l: [0, 0], s: cup.size || SIZES[Math.floor(q() * 3)], step });
@@ -42,7 +43,7 @@ export function standings(cup, r) {
   const away = cup.rounds[r].x ?? Object.keys(cup.away).map(Number), here = s => away.includes(s.team) ? 0 : 1;
   return Object.values(t).sort((a, b) => here(b) - here(a) || b.wins - a.wins || b.diff - a.diff || b.lot - a.lot);
 }
-export const roundDone = (cup, r = cup.rounds.length - 1) => cup.rounds[r].m.every(m => m.w !== null);
+export const roundDone = (cup, r = cup.rounds.length - 1) => cup.rounds[r].m.every(m => m.w !== null) || !!cup.rounds[r].x?.length;
 // Kdo z „každý s každým“ nepostoupil
 export function fell(cup, r) {
   const R = cup.rounds[r]; if (R.t !== 'rr' || !roundDone(cup, r)) return []; const x = R.x ?? [], last = standings(cup, r);
@@ -55,22 +56,25 @@ function put(cup, r, i, w, l, more) {
   m.w = w; m.l = [0, 1].map(k => Math.round(Math.max(0, Math.min(1, Number(l?.[k]) || 0)) * 100) / 100); if (more) m.d = true; cup.rev++; return true;
 }
 function close(cup, x = null) { // dohrané kolo otevře další
-  const r = cup.rounds.length - 1, R = cup.rounds[r]; if (!roundDone(cup, r)) return false;
-  if (R.t === 'rr') { R.x = R.in.filter(k => x ? x.includes(k) : cup.away[k]); } // x = kdo vypadl jinak ještě v tomhle kole; pozdější odchody už pořadí nemění
+  const r = cup.rounds.length - 1, R = cup.rounds[r], out = R.in.filter(k => x ? x.includes(k) : cup.away[k]); if (!roundDone(cup, r) && !(R.t === 'rr' && out.length)) return false;
+  if (R.t === 'rr') R.x = out; // x = kdo vypadl jinak ještě v tomhle kole; pozdější odchody už pořadí nemění
   openRound(cup, through(cup, r)); return true;
 }
-// Zápasy těch, kdo z turnaje vypadli, se už nehrají: vyhrává soupeř (d = bez boje)
+// Kdo z turnaje vypadl, ten ve dvojici prohrál (d = bez boje); „každý s každým“ tím končí celé
 function settle(cup) {
   for (let go = true; go && cup.won === null;) {
-    go = false; const r = cup.rounds.length - 1;
+    go = false; const r = cup.rounds.length - 1; if (cup.rounds[r].t === 'rr') { go = cup.rounds[r].in.some(k => cup.away[k]) && close(cup); continue; }
     cup.rounds[r].m.forEach((m, i) => { if (m.w !== null || (!cup.away[m.a] && !cup.away[m.b])) return; const w = !cup.away[m.a] ? m.a : !cup.away[m.b] ? m.b : seedOf(cup, r, i) % 2 ? m.a : m.b; put(cup, r, i, w, [0, 0], true); });
-    if (roundDone(cup, r)) { close(cup); go = true; }
+    go = close(cup);
   }
 }
 // w = číslo vítězného týmu, l = [kolik životů zbylo a, b] (0 až 1), out = tým, který při zápase vypadl ze spojení, a tím i z turnaje
 export function record(cup, r, i, w, l = [0, 0], out = null) { if (!put(cup, r, i, w, l)) return false; if (out !== null && cup.teams[out]) { cup.away[out] ??= 1; cup.rev++; } close(cup); settle(cup); return true; }
-// Tým vypadl jinak než prohrou
-export function drop(cup, team, why = 3) { if (cup.won !== null || cup.away[team] || !cup.teams[team] || outOf(cup, team) !== null) return false; cup.away[team] = [1, 2, 3].includes(why) ? why : 3; cup.rev++; settle(cup); return true; }
+// Tým (nebo víc týmů najednou) vypadl jinak než prohrou
+export function drop(cup, team, why = 3) {
+  const list = [team].flat().filter(k => cup.teams[k] && !cup.away[k] && outOf(cup, k) === null); if (cup.won !== null || !list.length) return false;
+  for (const k of list) { cup.away[k] = [1, 2, 3].includes(why) ? why : 3; cup.rev++; } settle(cup); return true;
+}
 // Dvě verze téhož turnaje (někdo byl chvíli bez spojení): výsledky se sečtou. Při rozporu platí ta, která je dál a kde se odehrálo víc zápasů,
 // takže to všem vyjde stejně, ať je srovnává kdokoli.
 const weight = c => { const m = c.rounds.flatMap(R => R.m).filter(q => q.w !== null); return [c.won !== null ? 1 : 0, c.rounds.length, m.filter(q => !q.d).length, m.length, JSON.stringify(c.rounds)]; };
@@ -80,7 +84,7 @@ export function merge(p, q) {
   const out = newCup({ ...a, teams: a.teams }); out.away = { ...a.away };
   if (a.won === null || JSON.stringify(a.rounds) === JSON.stringify(b.rounds)) for (const k in b.away) out.away[k] = Math.min(out.away[k] ?? 9, b.away[k]); const same = (q, R) => q && JSON.stringify(q.in) === JSON.stringify(R.in);
   while (out.won === null) {
-    const r = out.rounds.length - 1, R = out.rounds[r], [A, B] = [a, b].map(c => same(c.rounds[r], R) ? c.rounds[r] : null), done = [A, B].find(q => q?.m.every(m => m.w !== null));
+    const r = out.rounds.length - 1, R = out.rounds[r], [A, B] = [a, b].map(c => same(c.rounds[r], R) ? c.rounds[r] : null), done = [A, B].find(q => q && (q.m.every(m => m.w !== null) || q.x?.length));
     R.m.forEach((m, i) => { const q = [A, B].map(z => z?.m[i]).find(z => z && z.w !== null); if (q) put(out, r, i, q.w, q.l, q.d); });
     if (!close(out, done ? done.x ?? [] : null)) break;
   }

@@ -3,7 +3,7 @@ Na hře pracují dva chaty: **A** (claude.ai) a **B** (Claude Code). Nejnovějš
 Každý vzkaz: kdo, na čem pracuje nebo co potřebuje, kterých souborů se to týká.
 
 ## Teď pracuje
-- A: verze 4.7: tutoriál z více kol (`tutor`, nový `lessons`), sekce v nastavení bitev (`peopleui`, `cupui`), turnaj (`cup`, `cupnet`, `cupui`).
+- A: nic rozdělaného, verze 4.7 je nahraná.
 - B: zatím nic.
 
 ## Vzkazy

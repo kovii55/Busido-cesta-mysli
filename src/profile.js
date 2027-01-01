@@ -3,7 +3,7 @@ import * as mini from './mini.js';
 import { saved } from './saves.js';
 // Uložený postup hráče: vzhled Velitele, výsledky bitev, hodnost, odznaky, grafy a záloha. API klíč sem nepatří.
 // nápady z hlášení mají od verze 3.3 nový klíč: ve starém byly pomíchané i věty z příběhu
-const K = { look: 'busido.velitel', battles: 'busido.bitvy', reset: 'busido.zlepseni.od', mode: 'busido.rezim', pick: 'busido.volba', old: 'busido.pamet', ideas: 'busido.napady2', story: 'busido.pribeh' };
+const K = { look: 'busido.velitel', battles: 'busido.bitvy', reset: 'busido.zlepseni.od', mode: 'busido.rezim', pick: 'busido.volba', old: 'busido.pamet', ideas: 'busido.napady2', story: 'busido.pribeh', lessons: 'busido.tutorial' };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (k !== K.ideas && k !== K.mode && k !== K.pick) saved(); };
 export const dayOf = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
@@ -151,12 +151,16 @@ export const saveIdeas = (l, tale = false) => write(K.ideas, { pribeh: ideas(tru
 export function resetAll() { for (const k of [...Object.values(K), 'busido.minihry']) try { localStorage.removeItem(k); } catch {} saved(); }
 export const isFresh = () => !battles().length && !read(K.look, null) && !read(K.story, null) && !Object.values(mini.load().rounds).some(Boolean);
 
+// splněná kola tutoriálu: { jméno kola: 1 }
+export const lessons = () => { const v = read(K.lessons, null); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+export const passLesson = id => { if (!lessons()[id]) { write(K.lessons, { ...lessons(), [id]: 1 }); saved(); } };
+
 // --- záloha ---
 // Pro účet: stejný obsah jako záloha, jen bez času vytvoření, aby šly dva postupy porovnat
 export const packed = () => { const j = JSON.parse(exportData()); delete j.vytvoreno; return JSON.stringify(j); };
 export function unpack(text) { const j = JSON.parse(text); if (!Array.isArray(j?.bitvy)) throw new Error('Postup v účtu je poškozený.'); const mode = lastMode(); resetAll(); importData(text); saveMode(mode); }
 export function brief(text) { try { const j = JSON.parse(text), l = j.bitvy, r = rank(l); return `${r.name}, ${r.points} bodů cti, bitev ${l.length}${l.length ? `, naposledy ${+l.at(-1).d.slice(8)}. ${+l.at(-1).d.slice(5, 7)}.` : ''}${j.minihry?.mon ? `, ${j.minihry.mon} mon` : ''}`; } catch { return 'poškozený postup'; } }
-export const exportData = () => JSON.stringify({ hra: 'BUŠIDÓ: Cesta mysli', verze: 1, vytvoreno: new Date().toISOString(), velitel: read(K.look, null), bitvy: battles(), zlepseniOd: read(K.reset, 0), rezim: lastMode(), pribeh: read(K.story, null), minihry: mini.load() }, null, 1);
+export const exportData = () => JSON.stringify({ hra: 'BUŠIDÓ: Cesta mysli', verze: 1, vytvoreno: new Date().toISOString(), velitel: read(K.look, null), bitvy: battles(), zlepseniOd: read(K.reset, 0), rezim: lastMode(), pribeh: read(K.story, null), minihry: mini.load(), ...(Object.keys(lessons()).length ? { tutorial: lessons() } : {}) }, null, 1);
 export function importData(text) {
   let j;
   try { j = JSON.parse(text); } catch { throw new Error('Soubor není platná záloha (JSON).'); }
@@ -167,6 +171,7 @@ export function importData(text) {
   write(K.reset, Math.max(0, Math.min(list.length, Number(j.zlepseniOd) || 0)));
   if (j.velitel && typeof j.velitel === 'object') { const p = { ...DEFAULT }; for (const k in DEFAULT) if (typeof j.velitel[k] === 'string') p[k] = j.velitel[k].slice(0, 24); write(K.look, p); }
   if (j.minihry) mini.save(mini.clean(j.minihry));
+  if (j.tutorial && typeof j.tutorial === 'object') write(K.lessons, Object.fromEntries(Object.keys(j.tutorial).filter(k => /^[a-z]{1,12}$/.test(k)).slice(0, 40).map(k => [k, 1])));
   const tale = clean(j.pribeh); if (tale) write(K.story, tale);
   return list.length;
 }

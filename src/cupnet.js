@@ -2,13 +2,14 @@
 // takže turnaj doběhne, i když odejde kdokoli. Kdo je chvíli bez spojení, o nic nepřijde, dokud na něj nečeká jeho zápas.
 import * as C from './cup.js';
 
-// oddech na stromu před dalším zápasem; jak dlouho se čeká na hráče, který nejde hrát; kdy se zápas, ve kterém nikdo není, bere jako opuštěný; kdy se vzdá pokus spojit dva přítomné
-export const REST = 4000, WAIT = 30000; const LOST = 30000, STUCK = 90000, HERE = 4500, NAP = 4000, QUIET = 7000, GIVEUP = 180000;
+// jak dlouho je hráč před každým zápasem nejméně na stromu; jak dlouho se čeká na hráče, který nejde hrát; kdy se zápas, ve kterém nikdo není, bere jako opuštěný; kdy se vzdá pokus spojit dva přítomné
+export const REST = 10000, WAIT = 30000; const LOST = 30000, STUCK = 90000, HERE = 4500, NAP = 4000, QUIET = 7000, GIVEUP = 180000;
 export function createCupNet({ now, newCode, id, o, men, man, name, cast, post, free, watching, tell, begin, cutOff = () => false }) {
   let Q = null; // { cup, mine, quit, claims, gone, here, due, wait, live, went, beat }
   const key = m => `${m.r}.${m.i}`, chief = () => men().every(q => q.o > o() || (q.o === o() && q.id > id())), teamOf = pid => Q.cup.teams.findIndex(t => t.id === pid);
-  const take = cup => { Q = { cup, mine: null, quit: false, claims: {}, gone: {}, here: {}, due: {}, wait: {}, live: {}, went: {}, fight: null, beat: now() }; const k = teamOf(id()); if (k >= 0) Q.mine = k; };
+  const take = cup => { Q = { cup, mine: null, quit: false, claims: {}, gone: {}, here: {}, due: {}, wait: {}, live: {}, went: {}, set: {}, fight: null, on: null, beat: now() }; const k = teamOf(id()); if (k >= 0) Q.mine = k; };
   const share = () => cast({ k: 'cup', c: Q.cup });
+  const set = (K, t) => here(K, t) && !!Q.set[K]?.[t]; // je na stromu dost dlouho, může se začít
   const here = (K, t) => now() - (Q.here[K]?.[t] ?? -9e9) < HERE;
   // Jsem odříznutý od ostatních? Potom o nikom nerozhoduju, čeká se, až se spojení vrátí.
   const alone = () => { const off = cutFrom(); if (!off) Q.lonely = null; else Q.lonely ??= now(); return off && now() - Q.lonely < GIVEUP; };
@@ -27,7 +28,7 @@ export function createCupNet({ now, newCode, id, o, men, man, name, cast, post, 
   function decide() { // jen ten, kdo potvrzuje výsledky
     if (cutOff() || Q.cup.won !== null) return; const t = now(); let moved = false;
     for (let go = true; go && Q.cup.won === null;) {
-      go = false; Q.cup.teams.forEach((k, i) => { if (Q.gone[k.id] && C.drop(Q.cup, i, 3)) go = true; });
+      go = C.drop(Q.cup, Q.cup.teams.map((k, i) => Q.gone[k.id] ? i : -1).filter(i => i >= 0), 3);
       for (const m of go ? [] : C.openMatches(Q.cup)) {
         const K = key(m), res = verdict(m);
         if (res) { if (C.record(Q.cup, m.r, m.i, res.w, res.l, res.out)) { go = true; break; } continue; }
@@ -36,7 +37,7 @@ export function createCupNet({ now, newCode, id, o, men, man, name, cast, post, 
         const since = Math.max(live ? live + LOST - WAIT : 0, Q.wait[K] ?? (Q.due[K] ?? t) + WAIT / 2); // čeká se od chvíle, kdy nastoupil první z nich
         if (t - since < WAIT) continue;
         if (A && B) { if (t - since > STUCK) { C.record(Q.cup, m.r, m.i, C.seedOf(Q.cup, m.r, m.i) % 2 ? m.a : m.b, [0, 0]); go = true; break; } continue; } // oba tu jsou, ale nejde je spojit
-        if (!A) C.drop(Q.cup, m.a, 2); if (!B) C.drop(Q.cup, m.b, 2); go = true; break;
+        C.drop(Q.cup, [...(A ? [] : [m.a]), ...(B ? [] : [m.b])], 2); go = true; break;
       }
       moved ||= go;
     }
@@ -46,7 +47,7 @@ export function createCupNet({ now, newCode, id, o, men, man, name, cast, post, 
   function marks() { for (const m of C.openMatches(Q.cup)) { const q = C.matchOf(Q.cup, m.a); if (q?.ready && q.i === m.i) Q.due[key(m)] ??= now(); } }
   // Hra spala (zhasnutý mobil) nebo byla odříznutá: za tu dobu nikomu nic neběželo
   function rebase() { const t = now(); for (const k in Q.due) Q.due[k] = t; for (const k in Q.live) Q.live[k] = t; Q.wait = {}; }
-  const present = (K, t) => { (Q.here[K] ??= {})[t] = now(); Q.wait[K] ??= now(); };
+  const present = (K, t, go) => { (Q.here[K] ??= {})[t] = now(); (Q.set[K] ??= {})[t] = go; Q.wait[K] ??= now(); };
   function claim(m, w, l, x) { const q = (Q.claims[key(m)] ??= {})[Q.mine] ??= { w, l, t: now(), ...(x ? { x: 1 } : {}) }; Q.fight = null; cast({ k: 'cupr', c: Q.cup.id, m: key(m), w: q.w, l: q.l, ...(q.x ? { x: 1 } : {}) }); if (chief()) decide(); tell('turnaj'); }
   const mineNow = () => !Q || Q.mine === null || Q.quit || Q.cup.won !== null ? null : C.matchOf(Q.cup, Q.mine);
   function adopt(c) { // cizí verze stromu: výsledky se sečtou
@@ -80,36 +81,38 @@ export function createCupNet({ now, newCode, id, o, men, man, name, cast, post, 
       const [r, i] = String(m.m).split('.').map(Number), M = Q.cup.rounds[r]?.m[i], K = key({ r, i }); if (!M || (M.a !== t && M.b !== t)) return;
       if (m.k === 'cupg') {
         if (m.b) { Q.live[K] = now(); return; } // „bojujeme“
-        present(K, t); if (Q.fight?.K === K && now() - Q.fight.t < 15000 && now() - (Q.fight.say ?? 0) > 400) { Q.fight.say = now(); post(q.id, { k: 'cupg', c: Q.cup.id, m: K }); } return; // já už jsem v bitvě, on to ještě neví
+        present(K, t, !m.z); if (Q.fight?.K === K && now() - Q.fight.t < 15000 && now() - (Q.fight.say ?? 0) > 400) { Q.fight.say = now(); post(q.id, { k: 'cupg', c: Q.cup.id, m: K }); } return; // já už jsem v bitvě, on to ještě neví
       }
       if (m.w !== M.a && m.w !== M.b) return; (Q.claims[K] ??= {})[t] ??= { w: m.w, l: Array.isArray(m.l) ? m.l.slice(0, 2) : [0, 0], t: now(), ...(m.x ? { x: 1 } : {}) }; if (chief()) decide();
     },
     // co je teď pod stromem napsané a jestli je na řadě hráčův zápas
     call() { const m = mineNow(); return m?.ready && !Q.claims[key(m)]?.[Q.mine] ? m : null; },
+    // Zápas, který zrovna hraju, už o ničem nerozhoduje: kolo skončilo, protože z něj někdo vypadl
+    void(K) { if (!Q || Q.mine === null) return ''; const r = +K.split('.')[0], R = Q.cup.rounds[r]; if (!R || (Q.cup.won === null && r === Q.cup.rounds.length - 1) || Q.claims[K]?.[Q.mine] || R.m[+K.split('.')[1]]?.w !== null) return ''; return (R.x ?? []).filter(k => k !== Q.mine).map(k => Q.cup.teams[k].n).join(', '); },
     // jak dlouho (ms) už je na řadě můj další zápas; null = zatím žádný
     due() { const m = api.call(); return m && !Q.went[key(m)] && Q.due[key(m)] !== undefined ? now() - Q.due[key(m)] : null; },
     note() {
       if (!Q || Q.cup.won !== null) return ''; const m = mineNow(); if (!m) return C.outOf(Q.cup, Q.mine ?? -1) === null && Q.mine !== null ? 'Čeká se na ostatní zápasy…' : 'Sleduješ, jak se hraje dál.';
       const K = key(m); if (Q.claims[K]?.[Q.mine]) return 'Čeká se na potvrzení výsledku…'; if (alone()) return 'Spojení s ostatními vypadlo, zkouším ho obnovit…';
-      const foe = Q.cup.teams[m.foe].n, left = Math.ceil((WAIT - now() + (Q.wait[K] ?? now())) / 1000); return !m.ready ? `Čeká se, až ${foe} dohraje svůj zápas.` : here(K, m.foe) ? `Připravuje se zápas proti hráči ${foe}…` : `Čeká se na hráče ${foe}, zbývá mu ${Math.max(0, left)} s.`;
+      const foe = Q.cup.teams[m.foe].n, left = Math.ceil((WAIT - now() + (Q.wait[K] ?? now())) / 1000), rest = Math.ceil((REST - now() + (Q.on ?? now())) / 1000); return !m.ready ? `Čeká se, až ${foe} dohraje svůj zápas.` : rest > 0 ? `Oddech na stromu. Zápas proti hráči ${foe} může začít za ${rest} s.` : here(K, m.foe) ? set(K, m.foe) ? `Připravuje se zápas proti hráči ${foe}…` : `${foe} se právě vrátil na strom, zápas začne za chvilku.` : `Čeká se na hráče ${foe}, zbývá mu ${Math.max(0, left)} s.`;
     },
     tick() {
-      if (!Q) return; const t = now(); if (t - Q.beat > NAP || alone() || cutOff()) rebase(); Q.beat = t;
+      if (!Q) return; const t = now(); if (t - Q.beat > NAP || alone() || cutOff()) rebase(); Q.beat = t; if (watching() && free()) Q.on ??= t; else Q.on = null;
       if (Q.cup.won === null) { marks(); if (chief()) decide(); } if (!Q) return;
       if (chief() && t - (Q.cast ?? 0) > 3000) { Q.cast = t; share(); }
       const m = mineNow(); if (!m) return; const K = key(m), done = Q.claims[K]?.[Q.mine];
       if (done) { if (t - (Q.again ?? 0) > 2000) { Q.again = t; cast({ k: 'cupr', c: Q.cup.id, m: K, w: done.w, l: done.l, ...(done.x ? { x: 1 } : {}) }); } return; }
       if (!free()) { if (Q.fight?.K === K) { Q.live[K] = t; if (t - (Q.said ?? 0) > 2500) { Q.said = t; cast({ k: 'cupg', c: Q.cup.id, m: K, b: 1 }); } } return; }
       if (Q.fight?.K === K && t - Q.fight.t > 3000) { Q.fight = null; delete Q.went[K]; } // bitva skončila bez výsledku, může začít znovu
-      if (!m.ready || !watching() || t - (Q.due[K] ?? t) < REST) return;
-      const foe = Q.cup.teams[m.foe], q = man(foe.id); present(K, Q.mine); cast({ k: 'cupg', c: Q.cup.id, m: K });
-      if (q && here(K, m.foe)) start(m, q);
+      if (!m.ready || Q.on === null) return;
+      const foe = Q.cup.teams[m.foe], q = man(foe.id), go = t - Q.on >= REST; present(K, Q.mine, go); cast({ k: 'cupg', c: Q.cup.id, m: K, ...(go ? {} : { z: 1 }) }); // z = jsem tu, ale ještě si odpočívám
+      if (go && q && set(K, m.foe)) start(m, q);
     },
   };
   return api;
   function start(m, q) {
     const cup = Q.cup, K = key(m); if (Q.went[K]) return; Q.went[K] = true; Q.fight = { K, t: now() }; Q.live[K] = now(); const cid = cup.id;
-    begin(q, { size: m.s, even: cup.even, time: 90, rated: true, cup: { kind: 'players', title: `Turnaj: ${C.roundName(cup, m.r)}`, foe: cup.teams[m.foe].n, due: () => api.due(),
+    begin(q, { size: m.s, even: cup.even, time: 90, rated: true, cup: { kind: 'players', title: `Turnaj: ${C.roundName(cup, m.r)}`, foe: cup.teams[m.foe].n, due: () => api.due(), stop: () => api.void(K),
       done: (win, mine, his, x) => { if (Q?.cup.id === cid) claim(m, win ? Q.mine : m.foe, m.a === Q.mine ? [mine, his] : [his, mine], x); } } }, C.seedOf(cup, m.r, m.i));
   }
 }

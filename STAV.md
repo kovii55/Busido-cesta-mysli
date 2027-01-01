@@ -316,6 +316,12 @@ Testy: `rozkazy`, `cup`, `party`, `kere`.
 Oprava: po návratu do rozehrané pauzy nefungovaly zkratky k oddílu v konceptu (`revive`).
 Testy: `zpet`, `rozkazy`.
 
+## Verze 4.7
+**Tutoriál má deset kol** ve čtyřech sekcích (`lessons.js`): Úplné základy (První rozkaz, Pauzy a paměť, Rozkaz vlastními slovy), Rozkazy naplno (Řada pokynů a „Čekat“, Formace, Oddíly a „Jít za…“), Boj a terén (Zbraně a střelci, Balvany, keře a léčky, Obchvat do zad), Velení (Zkouška velitele). HRÁT otevře výběr kol, hrát jde kterékoli, ⌂ kdykoli vrátí na výběr. Splněné kolo (výhra nebo výklad do konce) má ✅, uloží se do `busido.tutorial` a do zálohy jako `tutorial`.
+Kolo = pevné bojiště (`seed`, `foes`, `ours`, `easy`) + `steps` (text `t`, co svítí `at`, kdy platí `when`, kdy je hotovo `done`). `rhythm: 'team'` = hráč velí všem v každé pauze. Rádce v `tutor.js` přeskočí, co už hráč udělal sám. Když měníš pravidla boje nebo mapy, pusť `tutor`: každé kolo zkouší devětkrát podle rad rádce.
+**Nastavení bitev po sekcích** (`section` v `cupui.js`): kolik proti kolika, mapa, čas na rozkaz, hodnocení… v Turnaji, Proti hráči, Turnaji hráčů i u náhodného soupeře. Volby jsou stejné.
+**Turnaj hráčů:** v kole „každý s každým“ stačí, aby jeden vypadl (10 s bez spojení, nenastoupil do 30 s, odešel), a kolo hned skončí (`close` v `cup.js`, `rounds[r].x`); rozehrané zápasy se zruší a ostatní jsou za chvilku v dalším kole. Na stromu je každý aspoň 10 s (`REST` v `cupnet.js`, zpráva `z: 1` = jsem tu, ale ještě oddychuju), stejně i v turnaji s boty. Dokud se hraje nebo teprve bude hrát kolo „každý s každým“, je na stromu jeho popis (`aboutRound`).
+
 ## Známé meze
 Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): přes EMQX a HiveMQ. Dvě zařízení v různých sítích ještě ne.
 Jeřábí křídla o deseti lidech jsou 15 m napříč a otáčejí se kolem špičky, kde stojí čelo: obrat mezi balvany může trvat i přes půl minuty.
