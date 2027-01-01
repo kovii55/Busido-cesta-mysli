@@ -79,7 +79,8 @@ for (let seed = 1; seed <= 100; seed++) {
   gun.cooldown = 1e9;
   const hold = g => { for (let t = 0; t < 14; t += 0.05) { sim.units.forEach(u => { if (u.team !== 'enemy') return; if (u !== gun) u.hp = 0; u.cooldown = 1e9; u.reveal = 0; u.path = []; u.x = g?.x ?? -19; u.z = g?.z ?? -19; }); sim.known = g ? { [gun.id]: g } : {}; step(sim, 0.05); sim.known = g ? { [gun.id]: g } : {}; } };
   hold(null);
-  for (const id of ids) if (sim.byId[id].z < rock.z) bad('jih', seed, id, sim.byId[id].z, rock.z);
+  // zkouška střelce každý krok „zapomene“, takže se někdo může zrovna přesouvat: počítá se, kdo stojí (točení okolo úkrytu hlídá kruhy.test.mjs)
+  for (const id of ids) if (sim.byId[id].z < rock.z && !sim.byId[id].path.length) bad('jih', seed, id, sim.byId[id].z, rock.z);
   for (const g of [{ x: rock.x + 12, z: rock.z - 1 }, { x: rock.x - 12, z: rock.z + 1 }]) {
     hold(g);
     for (const id of ids) { spots++; const u = sim.byId[id]; if (blockedBy(sim, g, u)) covered++; else if (spots < 60) console.log('nekryt', seed, id, 'poloha', u.x.toFixed(1), u.z.toFixed(1), 'hide', u.hide && [u.hide.x.toFixed(1), u.hide.z.toFixed(1), u.hide.a.toFixed(2)], 'balvan', rock.x, rock.z, rock.radius, u.status, u.path.length); }

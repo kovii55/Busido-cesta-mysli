@@ -96,7 +96,7 @@ s nastavitelným odstupem 2–10 m).
 
 ## Verze 2.2
 - Formace drží pospolu: vedoucí zpomaluje podle nejopožděnějšího (`pace`), členové vybíhají k nepříteli jen kousek od svého místa, místo ve vodě nebo za řekou se stáhne k vedoucímu, u řeky zástup. Rozestup od 0,7 m (`GAP_MIN`). Měří `test/cohesion.test.mjs`.
-- Taktika: spolubojovníci do 2,4 m ve formaci si kryjí bok (−18 až −30 %), rána do zad +35 %, úder z úkrytu +60 %.
+- Taktika: spolubojovníci do 2,4 m ve formaci si kryjí bok (−18 až −30 %; zrušeno ve 4.8), rána do zad +35 %, úder z úkrytu +60 %.
 - Hlášení nepřítele v porostu: `plan.suspects`, `suspect()` (2× v 3v3, jinak 3×), krok `fire_at`. Slovem i ťuknutím. `test/suspect.test.mjs`.
 - Nepřátelé: `commandEnemies` (společný cíl, poplach), střelci couvají, čekají na sebe, obkličují, prohledávají porosty.
 - Hlášení zvědů: `clueTo` střídá orientační bod, dva směry a půli cesty. Pohoří: `shape: 'range'` v terrain.js.
@@ -322,9 +322,22 @@ Kolo = pevné bojiště (`seed`, `foes`, `ours`, `easy`) + `steps` (text `t`, co
 **Nastavení bitev po sekcích** (`section` v `cupui.js`): kolik proti kolika, mapa, čas na rozkaz, hodnocení… v Turnaji, Proti hráči, Turnaji hráčů i u náhodného soupeře. Volby jsou stejné.
 **Turnaj hráčů:** v kole „každý s každým“ stačí, aby jeden vypadl (10 s bez spojení, nenastoupil do 30 s, odešel), a kolo hned skončí (`close` v `cup.js`, `rounds[r].x`); rozehrané zápasy se zruší a ostatní jsou za chvilku v dalším kole. Na stromu je každý aspoň 10 s (`REST` v `cupnet.js`, zpráva `z: 1` = jsem tu, ale ještě oddychuju), stejně i v turnaji s boty. Dokud se hraje nebo teprve bude hrát kolo „každý s každým“, je na stromu jeho popis (`aboutRound`).
 
+## Verze 4.8
+**Body na mapě jsou kruhy** (`circle`, `landed`, `ring` v `sim.js`). Ťuknutí určí střed. Kdo dojde do kruhu, je na místě a už se nepřetlačuje; kdo má dostat místo vedle ostatních, má ho v kruhu kolem bodu. Po „Bez boje na místo“ bez formace se všichni rozestaví kolem cíle (`endMarch`). „Drž“: jednotlivec se smí pohybovat uvnitř kruhu, víc lidí se stejným rozkazem má společný střed (`heldPlace`), formace se drží tak, aby bod zůstal v jejím oválu, nejvýš 3 m od jejího středu (`holdFormation`, `AREA`). Totéž za úkrytem: kdo se na své místo nedostane, zůstane, kde je krytý, nebo si najde jiné (`shutOut`), dřív balvan obíhal dokola. Ve formaci, jejíž čelo stojí, na místo nedosažitelné přes překážku po čase přestane běhat (`beside`).
+**Limit pronásledování i pro boj nablízko** (`intercept`, `DETOUR` = 5 m): kdo má nejdřív někam dojít, smí si kvůli nepříteli prodloužit cestu jen o tolik. Kdo mu stojí v cestě nebo na dosah, s tím bojuje vždycky.
+**Nekonečné pokyny** (`endless`): „Útok“ na nejbližšího, „Drž“ a „Jít za…“ samy neskončí. Ukončí je přeskočení, smazání, nebo splněné „Čekat…“ hned za nimi. Další pokyn se vždycky zařadí za ně a hra to připíše do hlášky (`stuckNote`). Útok na určitého nepřítele končí jeho pádem. Utvořit, změnit a rozpustit formaci jde i za „Drž“, jakmile není nablízku nepřítel.
+**„Čekat…“** se připojí za poslední rozkaz, klikáním i textem. Kdo žádný nemá, u toho se nepřidá a hra to řekne (`nothingToWait`, `waitsForNothing`). Každý řádek v „Rozkazech“ končí „→ nemá rozkaz/drží“ (`END`).
+**Zpět po „Zahodit“ nebo „Smazat změny“** vrátí smazané jen tehdy, když jsou označení všichni, nebo nikdo.
+**„Do boje“ / „Pokračovat“** je až úplně dole pod „Rozkazy“ a jde vidět a ťuknout, teprve když je karta sjetá na konec (`deep` v `main.js`, třída `go-on`). Každá pauza a každá záložka začíná nahoře.
+**Zrušené krytí sousedů** ve formaci (ubíralo 18 až 30 % rány): pravidlo i všechny texty. Formace má výhodu v tom, že dojde pohromadě a ostatní hned pomůžou čelu.
+**Tutoriál, nová verze:** rady „v boji“ (`stay: true`) zůstanou vidět i po něm, dokud hráč neklikne na „Dál“. Jen první kolo má `rhythm: 'team'`. „Rozkaz vlastními slovy“, „Řada pokynů“, „Formace“ a „Oddíly“ mají `rhythm: 'solo'` (v pauze jen za sebe, týmu přes 📣, bez otázek), ostatních pět je jako opravdová bitva: otázka, pak jen za sebe, 📣 omezeně. Každé z nich má připravenou otázku (`QUESTIONS`).
+Parser: „a počkejte“ je samostatný pokyn („schovejte se a počkejte na výstřel“ dřív čekalo jako první).
+Testy: nové `kruhy` (točení okolo bodu a úkrytu, vylákání z trasy) a `nekonecne` (řady za nekonečnými pokyny, „Čekat…“); `tutor` hlídá i počet normálních bitev a rady z boje.
+
 ## Známé meze
 Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): přes EMQX a HiveMQ. Dvě zařízení v různých sítích ještě ne.
 Jeřábí křídla o deseti lidech jsou 15 m napříč a otáčejí se kolem špičky, kde stojí čelo: obrat mezi balvany může trvat i přes půl minuty.
+Klín a jiné velké formace o deseti lidech se mezi překážkami kolem bráněného bodu srovnávají až třičtvrtě minuty, potom stojí.
 Keř + obchvat: offline parser rozumí běžným obratům, ne libovolné větě.
 V cizím jazyce rozumí volně psaným rozkazům jen AI. Slovosled vložených slov může občas znít nepřirozeně (překládá se po částech věty).
 ## Fáze 2

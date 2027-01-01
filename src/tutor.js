@@ -1,11 +1,11 @@
 // Tutoriál: několik kol (lessons.js). Rádce sleduje, co hráč dělá, a další krok ukáže, až je ten předchozí hotový. Funguje celý bez AI.
-import { setDoctrine, setClan } from './sim.js';
+import { setDoctrine, setClan, WEAPONS } from './sim.js';
 import { nearestFree } from './nav.js';
 import { LESSONS, SECTIONS, QUESTIONS, lessonOf, after, watch } from './lessons.js';
 import { section } from './cupui.js';
 export { LESSONS, lessonOf, after };
 
-const TIPS = { question: 'Odpověz z hlavy. Když nevíš, dej „Nevím“, nic horšího než nula se nestane.', solo: 'V téhle pauze velíš jen sobě. Nechceš nic měnit? Dej „Pokračovat“.', team: 'Velíš celému týmu. Označ lidi, vyber pokyny a potvrď je. Nebo nech všechno, jak je.' };
+const TIPS = { question: 'Odpověz z hlavy. Když nevíš, dej „Nevím“, nic horšího než nula se nestane.', solo: 'V téhle pauze velíš jen sobě, celému týmu přes 📣. Nechceš nic měnit? Sjeď dolů a pokračuj.', team: 'Velíš celému týmu. Označ lidi, vyber pokyny, zkontroluj dole „Rozkazy“ a potvrď je.' };
 
 // Bojiště kola: pevné zbraně a nepřátelé, slabší rány a hlášení, na která se hra zeptá
 export function arrange(sim, L) {
@@ -15,7 +15,11 @@ export function arrange(sim, L) {
   sim.easy = L.easy; sim.glimpsed = []; sim.seen = {}; sim.startFacts = [];
   sim.title = `Tutoriál: ${L.name}`; sim.briefing = `${L.brief} Nic se nezapočítává a odejít můžeš kdykoli tlačítkem ⌂.`; sim.intel = [...L.intel];
 }
-export const question = L => { const q = QUESTIONS[L.ask === true ? L.id : L.ask]; return q ? { ...q, kind: 'hlášení', weight: 1, local: true, factIds: [], facts: [{ enemy: 'e_gun', tag: 'střelec', value: 3 }] } : null; };
+// Výhoda za správnou odpověď se týká nepřátelského střelce; kde žádný není, tak prvního nepřítele
+export const question = (L, sim) => {
+  const q = QUESTIONS[L.ask === true ? L.id : L.ask]; if (!q) return null; const k = L.foes.findIndex(f => WEAPONS[f[2]].ranged);
+  return { ...q, kind: 'hlášení', weight: 1, local: true, factIds: [], facts: [{ enemy: sim?.units.filter(u => u.team === 'enemy')[Math.max(0, k)]?.id ?? 'e_gun', tag: k < 0 ? 'zbraň' : 'střelec', value: 3 }] };
+};
 
 // done = kolo splněné: provedl ho výkladem do konce, nebo vyhrál
 export function createTutor({ state, done }) {
@@ -30,13 +34,14 @@ export function createTutor({ state, done }) {
   function quit() { on = false; light(null); show(''); }
   function tick() {
     if (!on) return; const s = state();
-    if (!s.sim || s.menu || s.phase === 'end') { light(null); show(''); return; }
+    const talk = !free && L.steps[i]?.stay && shown === i; // rada z boje zůstává i po něm, dokud hráč neklikne na Dál
+    if (!s.sim || s.menu || (s.phase === 'end' && !talk)) { light(null); show(''); return; }
     if (s.arms) arms = true; if (s.dlg) { light(null); return show(''); } // přes otevřené okno nic nepřekáží
     s.arms = arms; watch(s); const c = s.cam; from ??= { yaw: c.yaw, want: c.want, tap: false }; s.looked = from.tap || Math.abs(c.yaw - from.yaw) > 0.25 || Math.abs(c.want - from.want) > 0.5;
     if (!free) {
       const p = L.steps[i]; if (p.done?.(s) && (p.when(s) || shown === i)) return go();
       // hráč už je dál, než rádce čekal (třeba dal rozkaz rovnou): vynechá, co už neplatí
-      if (!p.when(s)) { const k = L.steps.findIndex((q, j) => j > i && q.when(s) && !q.done?.(s)); if (k > 0) { i = k; return tick(); } if (s.n > 2) return go(); light(null); return show(''); }
+      if (!p.when(s) && !talk) { const k = L.steps.findIndex((q, j) => j > i && q.when(s) && !q.done?.(s)); if (k > 0) { i = k; return tick(); } if (s.n > 2) return go(); light(null); return show(''); }
       shown = i;
       light(p.at?.() ?? null); return show(typeof p.t === 'function' ? p.t(s) : p.t, p.next, `${i + 1} / ${L.steps.length}`);
     }

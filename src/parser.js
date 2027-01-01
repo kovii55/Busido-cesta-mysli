@@ -88,7 +88,7 @@ export function parseOrder(text, sim, only = null) {
   const living = ALLIES.filter(id => sim.byId[id].hp > 0 && (!only || id === only));
   const push = (ids, step) => ids.forEach(id => (units[id] ??= { steps: [], reactions: [] }).steps.push({ ...step }));
   const spear = living.find(id => ['jari', 'naginata'].includes(sim.byId[id].weapon));
-  const clauses = t.split(/[,;!?]|(?<!#\d+)\.|\s[-–—]\s|[–—]| a potom | potom | a pak | pak | a my | a (?=az |spolecne|potom|ja \w+(?:u|im|am)\b)/)
+  const clauses = t.split(/[,;!?]|(?<!#\d+)\.|\s[-–—]\s|[–—]| a potom | potom | a pak | pak | a my | a (?=az |spolecne|potom|(?:tam )?(?:po|vy)?cke[jt]\w*|(?:tam )?cekej|ja \w+(?:u|im|am)\b)/)
     .map((c, i) => c.trim()).filter(Boolean);
   // „a my …“ se rozdělením ztratí, proto si pamatujeme, kde stálo
   const weAt = [...t.matchAll(/ a my ([^,.;]*)/g)].map(m => m[1].trim().slice(0, 12));

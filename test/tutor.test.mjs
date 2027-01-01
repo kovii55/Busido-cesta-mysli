@@ -18,9 +18,9 @@ const PLAY = {
   zkouska(s, d, x, z) { pick(s, d, 'velitel', 'takeda', 'sanada', 'kiso'); P.action(s, d, 'wedge'); tap(s, d, x, 9 + z); P.action(s, d, 'wait:enemy_near'); P.action(s, d, 'attack'); pick(s, d, 'hattori'); P.action(s, d, 'attack'); },
 };
 // co radí v první pauze (kde o nějaký rozkaz jde)
-const LATER = { rada(s, d) { pick(s, d); P.action(s, d, 'fresh'); P.action(s, d, 'attack'); }, oddily(s, d) { pick(s, d); P.action(s, d, 'attack'); }, formace(s, d) { pick(s, d, 'takeda'); tap(s, d, -6, 6); } };
+const LATER = { rada(s, d) { pick(s, d); P.action(s, d, 'fresh'); P.action(s, d, 'attack'); }, oddily(s, d) { pick(s, d); P.action(s, d, 'attack'); P.action(s, d, 'squad:1'); P.action(s, d, 'skip'); }, formace(s, d) { pick(s, d, 'takeda'); tap(s, d, -6, 6); } };
 // když se nic nehne, hráč nakonec pošle všechny do útoku
-const PUSH = (s, d) => { pick(s, d); P.action(s, d, 'attack'); };
+const PUSH = (s, d) => { pick(s, d); P.action(s, d, 'fresh'); P.action(s, d, 'attack'); };
 const give = (s, f, ...a) => { const d = P.newDraft(); f(s, d, ...a); const plan = validatePlan(P.buildPlan(d), s.world); applyPlan(s, plan); return d; };
 const ids = T.LESSONS.map(l => l.id), only = process.argv.slice(2);
 if (new Set(ids).size !== ids.length || T.LESSONS.some(l => !SECTIONS.some(([k]) => k === l.sec)) || SECTIONS.some(([k]) => !T.LESSONS.some(l => l.sec === k))) bad('kola nesedí do sekcí');
@@ -36,10 +36,21 @@ for (const L of T.LESSONS) if (!only.length || only.includes(L.id)) {
   if (won < n * 0.8) bad('vedený rozkaz prohrává', L.id, won, n); if (short < 11) bad('bitva skončí dřív, než rádce domluví', L.id, short.toFixed(1));
   const q = T.question(L); if (!!q !== !!L.ask) bad('chybí otázka', L.id);
 }
-for (const [id, list] of [['pamet', ['Napočítal tři, lučištník je vlevo.', 'Three, on the left', 'Traja, vľavo', 'Drei, links', '3, vlevo', 'tři nepřátelé a luk nalevo']], ['zkouska', ['Je jich pět a luk je vpravo', 'Five, on the right', 'Päť, vpravo', 'Fünf, rechts', '5, napravo']]]) {
-  const s = fresh(T.lessonOf(id)), q = T.question(T.lessonOf(id)), g = a => M.localGrade(s, q, a).score; for (const a of list) if (g(a) !== 100) bad('správná odpověď neuznaná', id, a, g(a));
-  for (const a of ['Nevím', 'čtyři, uprostřed']) if (g(a) > 0) bad('špatná odpověď uznaná', id, a, g(a)); const half = g(id === 'pamet' ? 'tři, vpravo' : 'pět, vlevo'); if (half >= 100 || half <= 0) bad('napůl správná odpověď', id, half);
+// otázky: [kolo, správné odpovědi, napůl správná]
+const SAID = [['pamet', ['Napočítal tři, lučištník je vlevo.', 'Three, on the left', 'Traja, vľavo', 'Drei, links', '3, vlevo', 'tři nepřátelé a luk nalevo'], 'tři, vpravo'],
+  ['zbrane', ['Luk', 'má luk', 'lučištník', 'A bow', 'Bogen', 'Jumi'], null], ['kryty', ['Před mušketou', 'mušketa', 'The musket', 'Muskete', 'Teppó', 'před puškou'], null],
+  ['obchvat', ['Kiso, má krátký meč', 'Kiso a krátký meč', 'Kiso, a short sword', 'Kiso, krátky meč', 'Kiso, Kurzschwert', 'Kiso, wakizaši'], 'Kiso, kopí'],
+  ['zkouska', ['Je jich pět a luk je vpravo', 'Five, on the right', 'Päť, vpravo', 'Fünf, rechts', '5, napravo'], 'pět, vlevo']];
+for (const [id, list, part] of SAID) {
+  const L = T.lessonOf(id), s = fresh(L), q = T.question(L, s), g = a => M.localGrade(s, q, a).score; for (const a of list) if (g(a) !== 100) bad('správná odpověď neuznaná', id, a, g(a));
+  for (const a of ['Nevím', 'čtyři, uprostřed']) if (g(a) > 0) bad('špatná odpověď uznaná', id, a, g(a)); if (part && (g(part) >= 100 || g(part) <= 0)) bad('napůl správná odpověď', id, g(part));
+  const foe = s.byId[q.facts[0].enemy], guns = s.units.filter(u => u.team === 'enemy' && WEAPONS[u.weapon].ranged); if (!foe || (guns.length && !guns.includes(foe))) bad('výhoda je proti jinému nepříteli', id, q.facts[0].enemy); if (M.localGrade(s, q, list[0]).effect?.type === 'none') bad('správná odpověď bez výhody', id);
 }
-if (Object.keys(QUESTIONS).length !== 2) bad('jiný počet otázek');
+// víc normálních bitev: bez „týmu v každé pauze“ je všechno kromě prvního kola, aspoň půlka má i otázky
+if (T.LESSONS.some((l, i) => (l.rhythm === 'team') !== (i === 0)) || T.LESSONS.filter(l => !l.rhythm).length * 2 < T.LESSONS.length) bad('málo normálních bitev');
+if (T.LESSONS.some(l => !l.rhythm && !l.ask)) bad('normální bitva bez připravené otázky');
+// co rádce říká v boji, zůstane do „Dál“
+for (const L of T.LESSONS) for (const p of L.steps) { const at = ph => { try { return p.when({ phase: ph, n: 1, kind: 'solo' }); } catch { return false; } }; if (at('fight') && !at('pause') && (!p.stay || !p.next || p.done)) bad('rada z boje zmizí sama', L.id, String(p.t).slice(0, 40)); }
+if (Object.keys(QUESTIONS).length !== SAID.length) bad('jiný počet otázek');
 const html = T.menuHtml({ prvni: 1 }); if (ids.some(id => !html.includes(`data-lesson="${id}"`)) || !html.includes('✅') || SECTIONS.some(([, n]) => !html.includes(n))) bad('výběr kol není celý');
 console.log('Selhání:', fail); if (Object.keys(fail).length) process.exitCode = 1;

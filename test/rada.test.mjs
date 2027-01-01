@@ -45,7 +45,7 @@ for (let seed = 1; seed <= N * 2; seed++) for (const quiet of [false, true]) {
   for (const id of ALLIES) Object.assign(s.byId[id], nearestFree(s.grid, r() * 20 - 10, 8 + r() * 8));
   if (quiet) all(s, d, 'quiet', 'a'); all(s, d, ['wedge', 'line', 'column'][seed % 3], 'a'); all(s, d, { point: { x: r() * 16 - 8, z: 4 } }); commit(s, d);
   let start = null, ran = 0; for (let t = 0; t < 40; t += 0.05) { far(s); step(s); const f = formationIn(s, s.byId.velitel.squad); if (!f || now(s, f.order[0])?.type !== 'move_to') continue; const L = s.byId[f.order[0]]; if (L.status.includes('řadí')) continue; const off = Math.max(...f.order.slice(1).map(id => offSlot(s, id) ?? 0)); start ??= off; ran = Math.max(ran, off); }
-  if (start === null) { bad('nevyrazili', seed, size, quiet); continue; } gaps.push(start); if (start > (size > 5 ? 6 : 3)) bad('vyrazili neseřazení', seed, size, quiet, start.toFixed(1));
+  if (start === null) { /* místo srazu mohlo být rovnou v cíli */ const L = s.byId[formationIn(s, 0)?.order[0] ?? 'velitel'], q = d.units[L.id]?.at(-1)?.point; if (!q || Math.hypot(L.x - q.x, L.z - q.z) > 2) bad('nevyrazili', seed, size, quiet); continue; } gaps.push(start); if (start > (size > 5 ? 6 : 3)) bad('vyrazili neseřazení', seed, size, quiet, start.toFixed(1));
 }
 // střela na toho, kdo jde přímo proti střelci
 let shots = 0, hits = 0;

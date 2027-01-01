@@ -29,7 +29,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '4.7', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
+const SEG = 5, VERSION = '4.8', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
 let duel = null; // spojení se soupeřem: { link, size, mine, theirs, peerT, until }
 
 // --- začátek bitvy ---
@@ -133,6 +133,10 @@ const shoutButton = () => `<button id="shout" class="shout" ${shouts ? '' : 'dis
 const loadout = () => sim.size > 3 ? `${sim.size} bojovníků` : ALLIES.map(id => `${NAMES[id]}: ${WEAPONS[sim.byId[id].weapon].name}`).join(' · ');
 const weaponList = () => { const n = {}; for (const id of ALLIES) (n[sim.byId[id].weapon] ??= []).push(NAMES[id]); return Object.entries(n).map(([k, l]) => `${WEAPONS[k].name}: ${l.join(', ')}`).join(' · '); };
 
+// „Do boje“ a „Pokračovat“ jde vidět a ťuknout, až když je karta sjetá úplně dolů: hráč cestou projde „Rozkazy“
+const deep = () => { const c = $('cardBody'); c.classList.toggle('deep', c.scrollTop + c.clientHeight >= c.scrollHeight - 8); };
+$('cardBody').addEventListener('scroll', deep, { passive: true }); $('cardBody').addEventListener('toggle', deep, true);
+new ResizeObserver(deep).observe($('cardBody')); new MutationObserver(deep).observe($('cardBody'), { childList: true, subtree: true, characterData: true });
 function renderCard() {
   document.body.classList.toggle('begun', !!keep && ['pause', 'fight'].includes(phase)); // po prvním rozkazu už se bojiště nemění
   if (voice.on) voice.stop(false);
@@ -173,7 +177,7 @@ function freshDrafts() {
   drafts = { text: '', plan: planner.newDraft(cmd, cmd ? sim.byId[cmd].squad : 0), said: [], tapped: false }; mode = 'text'; planning = null; view.cam.plan = { zoom: sim?.size === 10 ? 1.2 : 1, x: 0, z: 0 };
 }
 function setMode(m) {
-  mode = m;
+  mode = m; $('cardBody').scrollTop = 0;
   const d = drafts.plan;
   if (m !== 'text' && d.quiet !== (m === 'quiet')) planner.action(sim, d, 'quiet');
   planning = m === 'text' ? null : d;
@@ -219,7 +223,7 @@ function renderText(c) {
   c.innerHTML = modeTabs() + gearHtml() + log + `<div class="say-box"><textarea id="order" rows="3" placeholder="${solo() ? `Co teď uděláš ty (${NAMES[commander()]})? Nebo nech prázdné.` : started ? 'Doplň nebo změň rozkaz…' : first ? 'Napiš rozkaz celému týmu…' : 'Uprav dosavadní rozkaz, nebo dej nový…'}"></textarea><button id="mic" title="Namluvit rozkaz" aria-label="Namluvit rozkaz">🎤</button></div><p class="small" id="micNote"></p>
     <div class="chips">${first ? '' : '<button data-act="skip">⏭ Přeskočit pokyn</button>'}${started ? '<button data-act="reset">🔄 Smazat změny</button>' : ''}${examples().map(([n], i) => `<button data-ex="${i}">${n}</button>`).join('')}</div>
     <p class="small">Místa: ${sim.world.features.filter(f => ['bridge', 'ford', 'torii', 'fort'].includes(f.type)).map(f => f.name).join(', ')}</p>
-    <div id="err" class="err"></div><button id="add" class="shout">➕ Jen přidat do plánu a ukázat na mapě</button>${plan}<button class="seal stick" id="send">${first ? 'Do boje' : 'Pokračovat'}</button>${extraButton()}`;
+    <button id="add" class="shout">➕ Jen přidat do plánu a ukázat na mapě</button>${plan}<div id="err" class="err"></div>${extraButton()}<button class="seal go-on" id="send">${first ? 'Do boje' : 'Pokračovat'}</button>`; // pokračuje se až úplně dole, pod „Rozkazy“
   bindShared(c);
   $('order').value = drafts.text;
   $('order').oninput = () => drafts.text = $('order').value;
@@ -233,10 +237,10 @@ let opened = false; // právě se otevřelo okno pod hlavními možnostmi, nasun
 function renderPlanner(c) {
   const top = c.scrollTop;
   $('cardTitle').textContent = title() + (mode === 'quiet' ? ' – bez boje' : ' – mapa');
-  c.innerHTML = modeTabs() + gearHtml() + planner.cardHtml(sim, planning, phase === 'order') + `<div id="err" class="err"></div>` + extraButton();
+  c.innerHTML = modeTabs() + gearHtml() + planner.cardHtml(sim, planning) + `<div id="err" class="err"></div>` + extraButton() + planner.confirmHtml(phase === 'order');
   c.scrollTop = top;
-  const win = c.querySelector('.drawer'), seal = c.querySelector('.stick');
-  if (win && opened) { const over = win.getBoundingClientRect().bottom - (seal?.getBoundingClientRect().top ?? innerHeight) + 6; if (over > 0) c.scrollTop += over; }
+  const win = c.querySelector('.drawer');
+  if (win && opened) { const over = win.getBoundingClientRect().bottom - c.getBoundingClientRect().bottom + 6; if (over > 0) c.scrollTop += over; }
   opened = false;
   bindShared(c);
   c.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { planner.toggle(sim, planning, b.dataset.pick); refreshPlan(); });
@@ -282,12 +286,14 @@ async function addText() {
     return false;
   }
   if (r.local.skip && !r.byAI) { d.sel = d.cmd ? [d.cmd] : []; planner.action(sim, d, 'skip'); }
+  const idle = planner.waitsForNothing(sim, d, r.plan); // samotné „Čekat…“ se nemá za co připojit
+  if (idle) { renderCard(); $('err').textContent = idle; $('err').scrollIntoView({ block: 'nearest' }); return false; }
   // AI vrací celý upravený seznam; čeština bez AI navazuje na to, co už v plánu z téhle pauzy je
-  planner.mergePlan(sim, d, r.plan, { said: text, append: id => !r.byAI && (r.local.append || (!!d.units[id] && !/misto (toho|nich)/.test(norm(text)))) });
+  planner.mergePlan(sim, d, r.plan, { said: text, append: id => planner.onlyWaits(r.plan, id) || !r.byAI && (r.local.append || (!!d.units[id] && !/misto (toho|nich)/.test(norm(text)))) });
   lastPlan = { order: text, source: r.source, plan: r.plan, note: r.note, raw: r.raw };
   drafts.said.push(text); drafts.text = '';
   if (r.plan.scores?.logic) (drafts.logic ??= []).push(r.plan.scores.logic.value);
-  const warn = [r.note.find(n => /^Takov/.test(n)), d.muted].filter(Boolean).join(' ');
+  const warn = [r.note.find(n => /^Takov/.test(n)), d.muted, planner.stuckNote(sim, d)].filter(Boolean).join(' ');
   d.msg = warn;
   if (d.muted && planner.isEmpty(d)) { drafts.said.pop(); drafts.text = text; renderCard(); $('err').textContent = d.muted; return false; } // rozkaz by neudělal vůbec nic
   const ask = r.local.ask.filter(id => !d.units[id]?.some(s => s.peace));
@@ -341,8 +347,9 @@ function startPause() {
   memory.remember(sim);
   kind = forgo || slot % 2 ? 'solo' : 'question'; // po vzdání úloh si v každé další pauze velí jen Velitel
   if (lesson?.rhythm === 'team') { kind = 'team'; paid = true; } // cvičení: hráč velí všem v každé pauze
+  if (lesson?.rhythm === 'solo') kind = 'solo'; // bez otázek: velí jen Veliteli, týmu přes 📣
   if (duel) { kind = 'solo'; duel.until = Date.now() + duel.time * 1000; }
-  freshDrafts(); $('card').classList.remove('closed'); view.drawPlan(sim);
+  freshDrafts(); $('card').classList.remove('closed'); $('cardBody').scrollTop = 0; view.drawPlan(sim);
   if (kind === 'question' && !forgo) { setQuiz(true); $('sent').textContent = ''; if (!waiting) prepareQuestion(); }
   renderCard(); keepBattle();
 }
@@ -372,7 +379,7 @@ async function withAI(prompt, read, spare, temperature, keep) { // read ověří
 async function prepareQuestion() {
   const mine = gen, b = memory.brief(sim, quiz);
   waiting = { loading: true };
-  const q = (lesson && !asked++ && tutor.question(lesson)) || await withAI(memory.questionPrompt(sim, quiz, b), j => memory.readQuestion(j, sim, b), () => memory.localQuestion(sim, quiz, b), 0.9);
+  const q = (lesson && !asked++ && tutor.question(lesson, sim)) || await withAI(memory.questionPrompt(sim, quiz, b), j => memory.readQuestion(j, sim, b), () => memory.localQuestion(sim, quiz, b), 0.9);
   if (mine !== gen || forgo) return;
   waiting = q; // zavelí-li hráč místo odpovědi týmu, otázka počká na příští pauzu
   if (phase === 'pause' && kind === 'question') renderCard();

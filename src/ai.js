@@ -67,7 +67,7 @@ const RULES = `ZÁKLAD
 - "steps" je vždy CELÝ nový seznam. Rozkaz obvykle navazuje na dřívější: co hráč nezměnil (standingSteps), v seznamu nech, doplněné přidej na správné místo, vypuštěné ("už nečekejte", "přeskočte to", "místo toho") vyřaď. Úplně nový rozkaz staré kroky nahradí.
 - "já" = velitel, "my dva" = zbylí dva, "všichni" = celý tým.
 - Klíče formations, release, disband, squads, march, solo, tail, reactions, suspects uveď jen tehdy, když je rozkaz potřebuje.
-- Kroky se plní po pořadě a žádný se nepřeskočí. Útok jako poslední krok trvá, dokud stojí nějaký nepřítel.
+- Kroky se plní po pořadě a žádný se nepřeskočí. Tyhle samy NIKDY neskončí: engage na nearest, hold_position a follow_group. Krok za nimi přijde na řadu, jen když je HNED za nimi wait_until a jeho podmínka se splní. Bez něj je dávej až na konec seznamu.
 - Role podle zbraně ("ten s kopím", "střelec", "ten se štítem") čti z units.weapon a role v SITUACI, ne ze jména.
 KROK {"type":T,"feature":id,"point":{"x":0,"z":0},"side":"left|right|south|north","target":"shooter|nearest|weakest|id nepřítele","ally":id,"cross":true,"peace":true,"until":{"event":E,"value":číslo},"label":"krátce česky"} – vyplň jen potřebné.
 T: ${ACTIONS.join(', ')}
@@ -75,7 +75,8 @@ E: ${EVENTS.join(', ')}
 - take_cover = za balvan (stranu odvrácenou od střelce najde hra). hide_in_bush + ambush_in_bush = léčka: bodá z keře a nevychází z něj. Střelec skrytý v keři sám nestřílí; má-li z něj střílet, dej mu engage nebo fire_at, tím se ale prozradí.
 - Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za úkryty (balvany) u nás" = každému take_cover s nejbližším úkrytem na straně south, za jeden nejvýš dva bojovníci. Když hráč jmenuje jeden konkrétní balvan pro víc lidí nebo pro formaci, dej ho všem.
 - "Čekej 2,5 sekundy", "po 3 vteřinách" = wait_until s {"event":"after_seconds","value":2.5}, i desetinné číslo.
-- engage a hold_position trvají, dokud je hráč nezruší. Stojí-li HNED za nimi wait_until, skončí, jakmile se jeho podmínka splní: "útočte 5 sekund a vraťte se" = engage, wait_until after_seconds 5, retreat_to.
+- "útočte 5 sekund a vraťte se" = engage, wait_until after_seconds 5, retreat_to. "jdi za Kisem, dokud nevystřelí, pak zaútoč" = follow_group, wait_until enemy_fires, engage. engage na určitého nepřítele (id, shooter, weakest) skončí jeho pádem.
+- wait_until se vždy váže na krok před sebou. Má-li někdo jen čekat na místě, dej mu před wait_until hold_position.
 - hold_position = brání místo, kde stojí nebo kam ho dovedl předchozí krok: nikoho nehoní, bije jen toho, kdo přijde na dosah.
 - "až X vystřelí / až nabíjí / až budou všichni na místě" = wait_until s enemy_fires / target_reloading / all_allies_in_position a teprve potom další krok.
 - Obchvat = flank se side left/right (a feature mostu, jde-li přes něj), potom engage. "zaútoč na místo" = move_to tam a potom engage.
