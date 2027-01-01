@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-YvaKhsnl/1qgMlw3e/in3Sgo6Wx4tXyfJYL9Duqd2C8=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VAREGeRsbks9hkpJfvRC5GvGnN7XAW0CNFF9OEXaTBk=' 'sha256-8xX2xpoXwIgWoT4Hyb5kRMZHLyX9rlgmnBAhYWMLplE=' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 wss://public.cloud.shiftr.io:443 wss://demo.tbmq.io:443 http://localhost:* http://127.0.0.1:*; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script type="importmap">{"imports":{},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js":"sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ","https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js":"sha384-MfjlSCRB5DyFkO5wROQ+8uZeqep+JTPVb5hYKXHxzkdia7TJzfPCdV9sxoTY6TFP","https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js":"sha384-bJqloEhIHdrx23IaJGxKfpNfnyNCD3rVVoknu//x4yktkvTIiIJwjm6mRCTU5rNj","https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js":"sha384-4ell4VyO4K84XgSsZRvybJ+IZjx9ZR3rVQyTezC6edNw/3eFUiiKCAIao58y9fCb"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1462,6 +1462,7 @@ var bushAt = (sim2, u) => sim2.world.features.find((f) => f.type === "bush" && d
 var NOTICE = 14;
 var CLOSE = 2.5;
 var noticedBy = (sim2, u) => foesOf(sim2, u).some((f) => dist(f, u) <= NOTICE && !blockedBy(sim2, f, u) && !terrainBlocked(sim2, f, u));
+var watched = (sim2, u) => foesOf(sim2, u).some((f) => !blockedBy(sim2, f, u) && !terrainBlocked(sim2, f, u));
 function updateStealth(sim2, initial = false) {
   for (const u of sim2.units) {
     const den = bushAt(sim2, u), inside2 = !!den;
@@ -1470,8 +1471,11 @@ function updateStealth(sim2, initial = false) {
       if (u.wasHid && !u.hidden && u.den) flushed(sim2, u.den);
       u.wasHid = u.hidden;
     }
-    if (inside2 && !u.inBush) u.spotted = !initial && noticedBy(sim2, u);
-    if (!inside2) u.spotted = false;
+    if (inside2 && !u.inBush) u.spotted = !initial && (sim2.t - (u.eyed ?? -9) < 1 || watched(sim2, u));
+    if (!inside2) {
+      u.spotted = false;
+      if (!initial && u.hp > 0 && sim2.world.features.some((f) => f.type === "bush" && dist(f, u) < f.radius + 1.5) && watched(sim2, u)) u.eyed = sim2.t;
+    }
     u.inBush = inside2;
     if (u.lurk && inside2 && u.hp > 0) {
       const guard = !initial && alive(sim2, "ally").find((a) => (sim2.alert[u.id]?.includes(a.id) || inSuspect(sim2, u)) && dist(a, u) < 8 && !blockedBy(sim2, a, u) && !terrainBlocked(sim2, a, u));
@@ -2353,7 +2357,7 @@ function fire(sim2, u, tgt, at2 = null) {
   u.aim = 0;
   u.reveal = 3;
   u.atk = sim2.t;
-  if (u.inBush && noticedBy(sim2, u)) u.spotted = true;
+  if (u.inBush) u.spotted = true;
   u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z);
   let block = blockedBy(sim2, u, tgt, w.arc);
   if (!block && !w.arc) {
@@ -2385,11 +2389,16 @@ function posture(sim2, dt) {
   }
 }
 var overhead = (u, d) => (u.low ?? 0) > LOW ? Math.min(0.55, 0.25 + d * 0.012) : 0;
+function lies(sim2, u) {
+  if (!u.hidden || u.team !== "ally") return false;
+  const s = u.queue[u.step], lead = s?.type === "formation_follow" && sim2.byId[sim2.formation?.order[0]];
+  return (lead ? lead.queue[lead.step] : s)?.type !== "engage";
+}
 function strikeInReach(sim2, u, preferred) {
   const w = WEAPONS[u.weapon];
   if (u.cooldown > 0) return false;
   const inReach = foesOf(sim2, u).filter((f2) => dist(u, f2) <= w.range && canSee(sim2, u, f2) && (w.ranged || level(sim2, u, f2)));
-  if (!inReach.length) return false;
+  if (!inReach.length || w.ranged && lies(sim2, u)) return false;
   const f = inReach.includes(preferred) ? preferred : inReach.sort((a, b) => dist(a, u) - dist(b, u))[0];
   if (w.ranged) return drawShot(sim2, u, f);
   else {
@@ -2413,6 +2422,10 @@ function drawShot(sim2, u, tgt) {
 function snipe(sim2, u) {
   const w = WEAPONS[u.weapon], s = u.queue[u.step];
   if (!w.ranged || u.aimT === sim2.t || u.stun > sim2.t || s?.peace || s?.type === "hide_in_bush" && u.inBush) return;
+  if (lies(sim2, u)) {
+    u.aim = 0;
+    return;
+  }
   const clear2 = (f) => dist(u, f) <= w.range * 0.95 && canSee(sim2, u, f) && !blockedBy(sim2, u, f, w.arc);
   if (u.path.length && !(u.slip > sim2.t) && solo(sim2, u) && pressed(sim2, u)) {
     u.aim = 0;
@@ -7123,7 +7136,7 @@ var RULES = `ZÁKLAD
 KROK {"type":T,"feature":id,"point":{"x":0,"z":0},"side":"left|right|south|north","target":"shooter|nearest|weakest|id nepřítele","ally":id,"cross":true,"peace":true,"until":{"event":E,"value":číslo},"label":"krátce česky"} – vyplň jen potřebné.
 T: ${ACTIONS.join(", ")}
 E: ${EVENTS.join(", ")}
-- take_cover = za balvan (stranu odvrácenou od střelce najde hra). hide_in_bush + ambush_in_bush = léčka: bodá z keře a nevychází z něj.
+- take_cover = za balvan (stranu odvrácenou od střelce najde hra). hide_in_bush + ambush_in_bush = léčka: bodá z keře a nevychází z něj. Střelec skrytý v keři sám nestřílí; má-li z něj střílet, dej mu engage nebo fire_at, tím se ale prozradí.
 - Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za úkryty (balvany) u nás" = každému take_cover s nejbližším úkrytem na straně south, za jeden nejvýš dva bojovníci. Když hráč jmenuje jeden konkrétní balvan pro víc lidí nebo pro formaci, dej ho všem.
 - "Čekej 2,5 sekundy", "po 3 vteřinách" = wait_until s {"event":"after_seconds","value":2.5}, i desetinné číslo.
 - engage a hold_position trvají, dokud je hráč nezruší. Stojí-li HNED za nimi wait_until, skončí, jakmile se jeho podmínka splní: "útočte 5 sekund a vraťte se" = engage, wait_until after_seconds 5, retreat_to.
@@ -11133,7 +11146,7 @@ var logic = {
     return { type: "poradi", men, clues: shuffle(r, use).map((c) => c[0]), check: use.map((c) => c[1]), start: shuffle(r, truth) };
   },
   lhar(r, level2) {
-    const lies = level2 >= 7 ? 2 : 1, n = level2 < 3 ? 3 : level2 < 6 ? 4 : 5, m = Math.min(5, 3 + Math.floor(level2 / 4));
+    const lies2 = level2 >= 7 ? 2 : 1, n = level2 < 3 ? 3 : level2 < 6 ? 4 : 5, m = Math.min(5, 3 + Math.floor(level2 / 4));
     for (let tries = 0; tries < 4e3; tries++) {
       const who2 = shuffle(r, PEOPLE).slice(0, n), where = shuffle(r, ["u mostu", "v keři", "za zdí", "na kopci", "u brány", "u brodu"]).slice(0, m);
       const say = who2.map((p, i) => {
@@ -11141,11 +11154,11 @@ var logic = {
         return [[`Nepřítel je ${where[a]}.`, (x2) => x2 === a], [`Nepřítel není ${where[a]}.`, (x2) => x2 !== a], [`Nepřítel je ${where[a]}, nebo ${where[b]}.`, (x2) => x2 === a || x2 === b], [`${who2[o2].name} lže.`, (x2, L2) => L2.includes(o2)], [`${who2[o2].name} mluví pravdu.`, (x2, L2) => !L2.includes(o2)]][k];
       });
       if (new Set(say.map((s) => s[0].replace(/je (.+), nebo (.+)\./, (_, a, b) => [a, b].sort().join()))).size < n) continue;
-      const sets = lies === 1 ? who2.map((_, i) => [i]) : who2.flatMap((_, i) => who2.slice(i + 1).map((_2, j) => [i, i + 1 + j]));
+      const sets = lies2 === 1 ? who2.map((_, i) => [i]) : who2.flatMap((_, i) => who2.slice(i + 1).map((_2, j) => [i, i + 1 + j]));
       const ok = where.flatMap((_, x2) => sets.filter((L2) => say.every((s, i) => s[1](x2, L2) !== L2.includes(i))).map((L2) => [x2, L2]));
       if (ok.length !== 1) continue;
       const [x, L] = ok[0];
-      return { type: "lhar", lies, says: who2.map((p, i) => ({ name: p.name, color: p.color, text: say[i][0], lie: L.includes(i) })), where, answer: x, valid: (y, K2) => say.every((s, i) => s[1](y, K2) !== K2.includes(i)), why: `${L.length > 1 ? "Lžou" : "Lže"} ${L.map((i) => who2[i].name).join(" a ")}. Všechno ostatní pak sedí a nepřítel je ${where[x]}.` };
+      return { type: "lhar", lies: lies2, says: who2.map((p, i) => ({ name: p.name, color: p.color, text: say[i][0], lie: L.includes(i) })), where, answer: x, valid: (y, K2) => say.every((s, i) => s[1](y, K2) !== K2.includes(i)), why: `${L.length > 1 ? "Lžou" : "Lže"} ${L.map((i) => who2[i].name).join(" a ")}. Všechno ostatní pak sedí a nepřítel je ${where[x]}.` };
     }
     return logic.poradi(r, level2);
   },
@@ -11723,7 +11736,7 @@ function createMini({ root: root2, back: back3, home: home2, badges, today, vers
     draw();
   }
   function lhar(t) {
-    const says = (lies) => t.says.map((s) => `<p class="report${lies && s.lie ? " lie" : ""}"><b style="border-color:${s.color}">${s.name}</b> „${esc(s.text)}“${lies && s.lie ? " <i>lež</i>" : ""}</p>`).join("");
+    const says = (lies2) => t.says.map((s) => `<p class="report${lies2 && s.lie ? " lie" : ""}"><b style="border-color:${s.color}">${s.name}</b> „${esc(s.text)}“${lies2 && s.lie ? " <i>lež</i>" : ""}</p>`).join("");
     const [html, bind] = choose(t.where, (i) => result(t, i === t.answer ? 1 : 0, says(true), t.why), "two");
     frame(`<p class="ask">${t.lies > 1 ? "Právě dva z hlídky lžou" : "Právě jeden z hlídky lže"}. Kde je nepřítel?</p>${says(false)}${html}`);
     bind();
@@ -16026,7 +16039,7 @@ var gen = 0;
 var tale = null;
 var forgo = false;
 var SEG = 5;
-var VERSION = "4.3";
+var VERSION = "4.4";
 var SHOUTS2 = { 3: 3, 5: 4, 10: 5 };
 var DUEL_SEG = 7;
 var duel = null;

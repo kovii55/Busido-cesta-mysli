@@ -72,7 +72,7 @@ const RULES = `ZÁKLAD
 KROK {"type":T,"feature":id,"point":{"x":0,"z":0},"side":"left|right|south|north","target":"shooter|nearest|weakest|id nepřítele","ally":id,"cross":true,"peace":true,"until":{"event":E,"value":číslo},"label":"krátce česky"} – vyplň jen potřebné.
 T: ${ACTIONS.join(', ')}
 E: ${EVENTS.join(', ')}
-- take_cover = za balvan (stranu odvrácenou od střelce najde hra). hide_in_bush + ambush_in_bush = léčka: bodá z keře a nevychází z něj.
+- take_cover = za balvan (stranu odvrácenou od střelce najde hra). hide_in_bush + ambush_in_bush = léčka: bodá z keře a nevychází z něj. Střelec skrytý v keři sám nestřílí; má-li z něj střílet, dej mu engage nebo fire_at, tím se ale prozradí.
 - Čekání = wait_until: any_fires (kdokoli vystřelí), enemy_fires (vystřelí nepřítel), ally_fires (vystřelí někdo z našich), enemy_near (nepřítel je skoro na dosah), enemy_fires_or_near (jedno, nebo druhé). "Schovejte se za úkryty (balvany) u nás" = každému take_cover s nejbližším úkrytem na straně south, za jeden nejvýš dva bojovníci. Když hráč jmenuje jeden konkrétní balvan pro víc lidí nebo pro formaci, dej ho všem.
 - "Čekej 2,5 sekundy", "po 3 vteřinách" = wait_until s {"event":"after_seconds","value":2.5}, i desetinné číslo.
 - engage a hold_position trvají, dokud je hráč nezruší. Stojí-li HNED za nimi wait_until, skončí, jakmile se jeho podmínka splní: "útočte 5 sekund a vraťte se" = engage, wait_until after_seconds 5, retreat_to.

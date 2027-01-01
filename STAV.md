@@ -294,6 +294,10 @@ Testy: `cup`, `party`, `relay`.
 ## Verze 4.3
 **Turnaj hráčů** jde i v pěti: každý s každým (10 zápasů), nejhorší vypadne, zbylí čtyři hrají semifinále a finále. Se sedmi ne. Při třech hráčích je u nastavení i u přijetí varování „neobvykle dlouhý“, při pěti „neobvykle hodně dlouhý“ (`longCup` v `peopleui.js`), jinde žádné.
 
+## Verze 4.4
+**Keře:** koho při zalézání do keře (nebo do vteřiny předtím) vidí kdokoli z druhého týmu, na jakoukoli dálku, toho v něm vidí pořád, dokud nevyleze. Platí pro obě strany. Dřív to platilo jen do 14 m. Nezpozorovaně se teď z výchozích míst schová asi pětina léček místo devíti z deseti, je potřeba jít za kopcem nebo balvanem. Střelec ve skrytu sám nestřílí (`lies` v `sim.js`), jen na rozkaz k útoku nebo k výstřelu do porostu, a každý výstřel z keře ho prozradí, dokud z něj nevyleze. Nepřátelští střelci řízení hrou ze skrytu vystřelit můžou, tím se ale prozradí taky.
+Test: `kere`.
+
 ## Známé meze
 Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): přes EMQX a HiveMQ. Dvě zařízení v různých sítích ještě ne.
 Jeřábí křídla o deseti lidech jsou 15 m napříč a otáčejí se kolem špičky, kde stojí čelo: obrat mezi balvany může trvat i přes půl minuty.

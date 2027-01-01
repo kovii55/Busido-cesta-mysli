@@ -190,13 +190,16 @@ const bushAt = (sim, u) => sim.world.features.find(f => f.type === 'bush' && dis
 const NOTICE = 14, CLOSE = 2.5;
 const noticedBy = (sim, u) => foesOf(sim, u).some(f => dist(f, u) <= NOTICE && !blockedBy(sim, f, u) && !terrainBlocked(sim, f, u));
 
-// Kdo vleze do keře nepozorován, zůstane skrytý, dokud nepřítel nepřijde blízko.
+const watched = (sim, u) => foesOf(sim, u).some(f => !blockedBy(sim, f, u) && !terrainBlocked(sim, f, u));
+
+// Kdo vleze do keře nepozorován, zůstane skrytý, dokud nepřítel nepřijde blízko nebo on sám nevystřelí.
+// Koho při tom kdokoli z nepřátel vidí (na jakoukoli dálku), toho v tom keři vidí pořád.
 function updateStealth(sim, initial = false) {
   for (const u of sim.units) {
     const den = bushAt(sim, u), inside = !!den; if (u.team === 'enemy' && den) u.den = den.id;
     if (u.team === 'enemy' && !initial) { if (u.wasHid && !u.hidden && u.den) flushed(sim, u.den); u.wasHid = u.hidden; }
-    if (inside && !u.inBush) u.spotted = !initial && noticedBy(sim, u);
-    if (!inside) u.spotted = false;
+    if (inside && !u.inBush) u.spotted = !initial && (sim.t - (u.eyed ?? -9) < 1 || watched(sim, u));
+    if (!inside) { u.spotted = false; if (!initial && u.hp > 0 && sim.world.features.some(f => f.type === 'bush' && dist(f, u) < f.radius + 1.5) && watched(sim, u)) u.eyed = sim.t; } // viděli ho těsně před vstupem
     u.inBush = inside;
     if (u.lurk && inside && u.hp > 0) {
       // číhá: bez varování ho nikdo neuvidí; kdo je ve střehu, všimne si ho zavčas
@@ -942,7 +945,7 @@ function hurt(sim, src, tgt, dmg) {
 function fire(sim, u, tgt, at = null) {
   const w = WEAPONS[u.weapon];
   u.cooldown = w.cd; u.aim = 0; u.reveal = 3; u.atk = sim.t;
-  if (u.inBush && noticedBy(sim, u)) u.spotted = true;
+  if (u.inBush) u.spotted = true; // výstřel z keře ho prozradí, dokud z něj nevyleze
   u.face = Math.atan2(tgt.x - u.x, tgt.z - u.z);
   let block = blockedBy(sim, u, tgt, w.arc);
   if (!block && !w.arc) { const hit = terrainBlocked(sim, u, tgt); if (hit) block = { ...hit, feature: null }; }
@@ -973,11 +976,16 @@ function posture(sim, dt) {
 export const overhead = (u, d) => (u.low ?? 0) > LOW ? Math.min(0.55, 0.25 + d * 0.012) : 0; // šance, že střela skrčeného přeletí
 
 // Útok na to, co je v dosahu, bez pohybu
+// Střelec skrytý v keři sám od sebe nestřílí, aby se neprozradil; vystřelí jen na rozkaz (útok, výstřel do porostu)
+function lies(sim, u) {
+  if (!u.hidden || u.team !== 'ally') return false; const s = u.queue[u.step], lead = s?.type === 'formation_follow' && sim.byId[sim.formation?.order[0]];
+  return (lead ? lead.queue[lead.step] : s)?.type !== 'engage';
+}
 function strikeInReach(sim, u, preferred) {
   const w = WEAPONS[u.weapon];
   if (u.cooldown > 0) return false;
   const inReach = foesOf(sim, u).filter(f => dist(u, f) <= w.range && canSee(sim, u, f) && (w.ranged || level(sim, u, f)));
-  if (!inReach.length) return false;
+  if (!inReach.length || (w.ranged && lies(sim, u))) return false;
   const f = inReach.includes(preferred) ? preferred : inReach.sort((a, b) => dist(a, u) - dist(b, u))[0];
   if (w.ranged) return drawShot(sim, u, f);
   else { u.cooldown = w.cd; u.reveal = 2.5; u.atk = sim.t;
@@ -997,6 +1005,7 @@ function drawShot(sim, u, tgt) {
 function snipe(sim, u) {
   const w = WEAPONS[u.weapon], s = u.queue[u.step];
   if (!w.ranged || u.aimT === sim.t || u.stun > sim.t || s?.peace || (s?.type === 'hide_in_bush' && u.inBush)) return;
+  if (lies(sim, u)) { u.aim = 0; return; }
   const clear = f => dist(u, f) <= w.range * 0.95 && canSee(sim, u, f) && !blockedBy(sim, u, f, w.arc);
   if (u.path.length && !(u.slip > sim.t) && solo(sim, u) && pressed(sim, u)) { u.aim = 0; return; }
   const t = u.cooldown > 0 ? null : foesOf(sim, u).filter(clear).sort((a, b) => dist(a, u) - dist(b, u))[0];
