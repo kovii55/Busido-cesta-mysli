@@ -1,6 +1,6 @@
 // Kola tutoriálu. Každé je krátká bitva s pevně připraveným bojištěm a výkladem, který jde krok za krokem.
 // Krok: t = co rádce říká (text nebo funkce), at = co se má rozsvítit, done = kdy je hotový, when = ve které části bitvy platí, next = jde přejít i tlačítkem Dál,
-// stay = rada z boje: zůstane vidět i po něm, dokud hráč neklikne na Dál.
+// stay = rada z boje: zůstane vidět i po něm, dokud hráč neklikne na Dál; late = přijde na řadu až později v bitvě, rádce do té doby mlčí.
 import { formationOf, squadOf } from './planner.js';
 import { WEAPONS } from './sim.js';
 
@@ -22,6 +22,9 @@ const ON = (n, t) => ({ t, at: sure, when: pz(n), done: s => s.phase !== 'pause'
 const sam = n => s => pz(n)(s) && s.kind === 'solo', tym = n => s => pz(n)(s) && s.kind === 'team';
 const SHOUT = (n, t) => ({ t, at: () => see('#shout'), when: sam(n), done: s => s.kind === 'team' });
 const ASK = (t = 'Paměťová otázka! Odpověz z hlavy. Když nevíš, dej „Nevím“, nic zlého se nestane.') => ({ t, at: () => see('#answer'), when: s => s.phase === 'pause' && s.kind === 'question', done: s => s.phase !== 'pause' || s.kind !== 'question' });
+
+// zbyl už jen nepřátelský střelec
+const lastGun = s => { const l = s.sim.units.filter(u => u.team === 'enemy' && u.hp > 0); return l.length > 0 && l.every(u => WEAPONS[u.weapon].ranged); }, end = kind => s => s.phase === 'pause' && s.kind === kind && lastGun(s);
 
 export const SECTIONS = [['zaklad', '🌱 Úplné základy'], ['rozkazy', '📜 Rozkazy naplno'], ['boj', '⚔️ Boj a terén'], ['velitel', '🏯 Velení']];
 // foes: [x, z, zbraň, životy, za kolik sekund vyrazí]; ours: zbraně našich; easy = jakou část zranění naši dostanou; rhythm 'team' = v každé pauze velí hráč celému týmu, 'solo' = v každé jen sobě a týmu přes 📣, bez rhythm = jako v opravdové bitvě (otázka, pak jen sobě)
@@ -56,9 +59,9 @@ export const LESSONS = [
       ON(2, 'Nechceš nic měnit? Sjeď dolů a pokračuj.'),
     ] },
   { id: 'slovy', sec: 'zaklad', name: 'Rozkaz vlastními slovy', about: 'Napiš nebo namluv, co mají udělat, a zkontroluj to na mapě.', size: 3, seed: 1782, rhythm: 'solo', easy: 0.5, ours: ['katana', 'naginata', 'jari'], foes: [[-6, -13, 'katana', 110, 8], [0, -15, 'jari', 110, 8], [6, -14, 'wakizasi', 110, 14]],
-    says: ['Všichni do klínu a pak zaútočte.', 'Drž pozici', 'Takeda do krytu', 'Ostatní zaútočte'], // věty z výkladu; když je hráč opíše v jiném jazyce, hra je pozná i bez AI
+    says: ['Všichni do klínu a pak zaútočte.', 'Drž pozici', 'Takeda do krytu', 'Ostatní zaútočte', 'Zahoď všechny rozkazy'], // věty z výkladu; když je hráč opíše v jiném jazyce, hra je pozná i bez AI
     brief: 'Tentokrát rozkazy napíšeš obyčejnou větou.', intel: ['Takeda: „Řekni, co máme dělat, a jdeme na to.“'],
-    end: ['Rozkaz napíšeš obyčejnou větou, nebo ho namluvíš tlačítkem 🎤.', 'Ukázka na mapě prozradí, jak ti hra porozuměla.', 'Bez AI rozumí hra běžným obratům. S AI (v Nastavení, klíč je zdarma) i volné řeči.'],
+    end: ['Rozkaz napíšeš obyčejnou větou, nebo ho namluvíš tlačítkem 🎤.', 'Ukázka na mapě prozradí, jak ti hra porozuměla.', 'Napsaný rozkaz se přidá na konec řady, stejně jako naklikaný. Má-li platit hned, začni: „Zahoď všechny rozkazy, a pak…“', 'Bez AI rozumí hra běžným obratům. S AI (v Nastavení, klíč je zdarma) i volné řeči.'],
     steps: [
       { ...START, t: 'Rozkazy nemusíš klikat. V tomhle kole je napíšeš obyčejnou větou. Začni tlačítkem dole.' },
       { t: 'Ťukni na „Psát“.', at: () => see('[data-mode="text"]'), when: ord, done: s => s.mode === 'text' },
@@ -66,7 +69,7 @@ export const LESSONS = [
       { t: 'Než rozkaz potvrdíš, podívej se, jestli ti hra dobře rozuměla. Ťukni na „Jen přidat do plánu a ukázat na mapě“.', at: () => see('#add'), when: ord, done: s => all(s).length > 0 || forms(s).length > 0 },
       FIGHT('Rozkaz vidíš na mapě i v „Rozkazech“. Klidně k němu něco doklikej, nebo připiš další větu. Pak dej „Do boje“.'),
       { t: 'V pauze to jde stejně. V normální bitvě v ní ale velíš jen Veliteli, tedy sobě.', when: boj, stay: true, next: true },
-      { t: 'Zkus napsat, co uděláš ty. Třeba: „Drž pozici“. Pak to přidej do plánu. Nechceš nic měnit? Dej Dál.', at: () => see('[data-mode="text"]:not(.on)') ?? see('#order'), next: true, when: sam(1), done: s => all(s).length > 0 },
+      { t: 'Zkus napsat, co uděláš ty. Třeba: „Drž pozici“. Pak to přidej do plánu. Zařadí se za to, co už máš. Nechceš nic měnit? Dej Dál.', at: () => see('[data-mode="text"]:not(.on)') ?? see('#order'), next: true, when: sam(1), done: s => all(s).length > 0 },
       { t: 'Týmu zavelíš přes 📣, třeba „Takeda do krytu“ nebo „Ostatní zaútočte“. Máš ho ale jen třikrát za bitvu.', at: () => see('#shout'), next: true, when: sam(1), done: s => s.kind === 'team' },
       ON(1, 'Tlačítkem 🎤 můžeš rozkaz i namluvit. Teď sjeď dolů a pokračuj v boji.'),
     ] },
@@ -150,7 +153,7 @@ export const LESSONS = [
     ] },
   { id: 'kryty', sec: 'boj', name: 'Balvany, keře a léčky', about: 'Schovej se před střelami a udeř z úkrytu.', size: 3, seed: 122, easy: 0.5, ours: ['katana', 'naginata', 'jari'], foes: [[-9, -15, 'teppo', 60, 40], [1, -14, 'katana', 90, 12], [6, -13, 'katana', 90, 12]],
     brief: 'Nepřítel má mušketu. Nech ho přijít k sobě.', intel: ['Takeda: „Jeden má mušketu. Na otevřeném poli bych před ní nestál.“'], ask: true,
-    end: ['Za balvanem tě přímá střela nezasáhne.', 'Kdo udeří z keře, zraní o 60 % víc a nepřítele na chvíli zaskočí. Nesmí ho ale nikdo do 20 metrů vidět zalézat.', 'Střelec schovaný v keři nestřílí, a když z něj vystřelí, prozradí se.'],
+    end: ['Za balvanem tě přímá střela nezasáhne. Kdo se za něj schová, obchází ho pomalu v podřepu, aby zůstal krytý před nejbližším střelcem, o kterém víte.', 'Kdo udeří z keře, zraní o 60 % víc a nepřítele na chvíli zaskočí. Nesmí ho ale nikdo do 20 metrů vidět zalézat.', 'Střelec schovaný v keři nestřílí, a když z něj vystřelí, prozradí se.'],
     steps: [
       START, MAP,
       { t: 'Proti přímým střelám pomáhá balvan. Označ Hattoriho a dej „🪨 Schovat za úkryty u nás“.', at: mark(['hattori'], act('rocks')), when: ord, done: s => has(s, 'take_cover') },
@@ -159,9 +162,16 @@ export const LESSONS = [
       FIGHT(),
       { t: 'Kdo zaútočí z keře, zraní o 60 % víc a nepřítele na chvíli zaskočí. Když tě ale nepřítel do 20 metrů viděl zalézat, ví o tobě.', when: boj, stay: true, next: true },
       ASK(),
+      { t: 'Hattori je vždycky na té straně balvanu, kam střelec nevidí. Když se střelec přesune, Hattori se v podřepu pomalu posune taky. Rychlý střelec ho ale obejít stihne.', next: true, when: pz(2) },
       { t: 'Schovávat se umí i nepřítel. Když tušíš, že v keři někdo je, použij „❗ Tady je nepřítel“. Tvoji lidé pak budou ve střehu.', at: act('spot'), next: true, when: pz(2) },
       { t: 'Střelec může do podezřelého keře i naslepo vystřelit: „🏹 Vystřelit do porostu“.', at: act('shoot'), next: true, when: pz(2) },
-      ON(2, 'Sjeď dolů a pokračuj. Mušketýr zůstane vzadu. Až budou ostatní pryč, použij 📣: všem dej „✂ Zahodit dosavadní“ a potom „⚔ Útok“. „Drž“ by totiž samo neskončilo.'),
+      ON(2, 'Sjeď dolů a pokračuj. Nepřátelé teprve přijdou, tak jen čekejte v úkrytech. Ozvu se, až zbude mušketýr.'),
+      { t: 'Zbyl už jen mušketýr. Drží si odstup a střílí, takže musíte vy za ním. Sjeď dolů, ťukni na 📣 a potvrď to druhým ťuknutím.', at: () => see('#shout'), when: end('solo'), late: true, done: s => s.kind === 'team' },
+      { ...MAP, t: 'Ťukni zase na „Klikat na mapě“.', when: end('team'), late: true },
+      ALL('Označ všechny.', end('team')),
+      { t: '„Drž“ samo neskončí, útok by čekal až za ním. Dej proto nejdřív „✂ Zahodit dosavadní“.', at: act('fresh'), when: end('team'), done: s => s.plan.cut.length > 0 },
+      ATTACK('A teď „⚔ Útok“. Hned po výstřelu mušketa dlouho nabíjí, to je vaše chvíle.', end('team')),
+      { t: 'Sjeď dolů, zkontroluj „Rozkazy“ a pokračuj.', at: sure, when: end('team'), done: s => s.phase !== 'pause' },
     ] },
   { id: 'obchvat', sec: 'boj', name: 'Obchvat do zad', about: 'Jedna skupina nepřítele zdrží, druhá ho obejde.', size: 5, seed: 1593, easy: 0.5, ours: ['tate', 'jari', 'naginata', 'katana', 'wakizasi'], foes: [[-5, -12, 'katana', 80, 1], [-1, -13, 'jari', 80, 1], [2, -12, 'katana', 80, 1], [5, -13, 'naginata', 80, 1], [-3, -15, 'katana', 80, 4]],
     brief: 'Zepředu se jich drž, a zezadu udeř.', intel: ['Kiso: „Mám krátký meč a běhám nejrychleji. Pošli mě dokola.“'], ask: true,

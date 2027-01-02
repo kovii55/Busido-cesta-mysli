@@ -31,6 +31,7 @@ export function createTutor({ state, done }) {
     box.querySelectorAll('[data-coach]').forEach(b => b.onclick = () => b.dataset.coach === 'next' ? go() : quit());
   }
   function go() { i++; if (i >= L.steps.length && !free) { free = true; done(L.id); } tick(); }
+  const tip = s => s.phase !== 'pause' ? '' : TIPS[s.kind] ?? TIPS.team;
   function quit() { on = false; light(null); show(''); }
   function tick() {
     if (!on) return; const s = state();
@@ -41,11 +42,11 @@ export function createTutor({ state, done }) {
     if (!free) {
       const p = L.steps[i]; if (p.done?.(s) && (p.when(s) || shown === i)) return go();
       // hráč už je dál, než rádce čekal (třeba dal rozkaz rovnou): vynechá, co už neplatí
-      if (!p.when(s) && !talk) { const k = L.steps.findIndex((q, j) => j > i && q.when(s) && !q.done?.(s)); if (k > 0) { i = k; return tick(); } if (s.n > 2) return go(); light(null); return show(''); }
+      if (!p.when(s) && !talk) { const k = L.steps.findIndex((q, j) => j > i && q.when(s) && !q.done?.(s)); if (k > 0) { i = k; return tick(); } if (s.n > 2 && !p.late) return go(); light(null); return show(p.late ? tip(s) : ''); }
       shown = i;
       light(p.at?.() ?? null); return show(typeof p.t === 'function' ? p.t(s) : p.t, p.next, `${i + 1} / ${L.steps.length}`);
     }
-    light(null); show(s.phase !== 'pause' ? '' : s.kind === 'question' ? TIPS.question : s.kind === 'solo' ? TIPS.solo : TIPS.team);
+    light(null); show(tip(s));
   }
   document.addEventListener('click', e => { if (from && e.target.closest?.('[data-who]')) from.tap = true; });
   setInterval(tick, 200);

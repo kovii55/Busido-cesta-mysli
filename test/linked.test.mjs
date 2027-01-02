@@ -19,6 +19,7 @@ for (let seed = 1; seed <= 60; seed++) for (const t of orders) { // text přes s
   const a = makeSim(makeWorld(seed), { fixed: true }), b = makeSim(makeWorld(seed), { fixed: true });
   const l = parseOrder(t, a), p = validatePlan(l, a.world); if (l.solo.length) p.solo = l.solo; applyPlan(a, p);
   const d = P.newDraft(); say(b, d, t); commit(b, d);
+  if (Object.values(p.units).some(u => u.steps.some(q => q.early))) { if (b.units.some(u => u.team === 'ally' && u.queue.slice(0, 3).map(q => q.type).join() !== 'take_cover,wait_until,form_up')) bad('formace má přijít až po tom, co zaznělo před ní', seed, b.units.slice(0, 3).map(u => u.id + ' ' + u.queue.map(q => q.type))); continue; } // pořadí jako ve větě (5.0)
   if (shape(a) !== shape(b)) bad('text-jinak', seed, t, '\n', shape(a), '\n', shape(b));
 }
 for (let seed = 1; seed <= 40; seed++) {
@@ -34,7 +35,7 @@ for (let seed = 1; seed <= 40; seed++) {
   sim = makeSim(makeWorld(seed)); d = P.newDraft();
   P.toggle(sim, d, 'takeda'); P.action(sim, d, 'wait:enemy_fires'); if (!P.isEmpty(d) || !/nemá za co připojit/.test(d.msg)) bad('čekat bez rozkazu', d.msg); P.action(sim, d, 'hold'); P.action(sim, d, 'wait:enemy_fires'); P.action(sim, d, 'attack'); commit(sim, d); go(sim, 2);
   d = P.newDraft(); if (!P.describe(sim, d).some(t => t.includes('brání místo → čeká na výstřel nepřítele → útočí'))) bad('popis', P.describe(sim, d));
-  P.toggle(sim, d, 'takeda'); P.action(sim, d, 'skip'); P.action(sim, d, 'skip'); commit(sim, d);
+  P.toggle(sim, d, 'takeda'); P.action(sim, d, 'skip'); commit(sim, d); // „Čekat…“ patří k „Drž“, přeskočí se s ním
   if (sim.byId.takeda.queue.map(s => s.type).join() !== 'engage') bad('preskocit', sim.byId.takeda.queue);
   sim = makeSim(makeWorld(seed)); d = P.newDraft(); P.toggle(sim, d, 'takeda'); P.tap(sim, d, { point: { x: 15, z: 14 } }); commit(sim, d); go(sim, 0.5);
   d = P.newDraft(); P.toggle(sim, d, 'takeda'); P.tap(sim, d, { point: { x: 15, z: 8 } }); commit(sim, d);

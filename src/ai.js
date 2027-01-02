@@ -57,17 +57,20 @@ export function snapshot(sim, inputType, groups = null) {
 
 const FORMAT = `{"summary":"krátce česky, jak jsi rozkaz pochopil",
  "units":{"velitel":{"steps":[KROK,...],"reactions":[REAKCE,...]},"hattori":{...},"takeda":{...}},
- "formations":[{"shape":"TVAR","order":["první","druhý",...],"spacing":číslo}], "release":["id"], "disband":["písmeno oddílu"],
+ "formations":[{"shape":"TVAR","order":["první","druhý",...],"spacing":číslo}], "release":["id"], "disband":["písmeno oddílu"], "clear":["id"], "skip":["id"],
  "march":{"shape":"...","order":[...],"spacing":1.7}, "suspects":["id porostu"], "solo":["id"], "tail":{"ids":["id"],"gap":3},
  "logicScore":0-100,"logicReason":"jedna krátká věta","memoryScore":0-100,"memoryReason":"jedna krátká věta"}`;
 
 const RULES = `ZÁKLAD
 - Dělej PŘESNĚ to, co rozkaz říká. Nic nepřidávej, nikoho neposílej do útoku, když to hráč neřekl.
 - Do "units" dej jen toho, koho se rozkaz týká. Ostatní vynech, pokračují podle standingSteps. Stejné kroky pro víc lidí napiš jednou: "hattori,takeda":{...} nebo "all":{...}.
-- "steps" je vždy CELÝ nový seznam. Rozkaz obvykle navazuje na dřívější: co hráč nezměnil (standingSteps), v seznamu nech, doplněné přidej na správné místo, vypuštěné ("už nečekejte", "přeskočte to", "místo toho") vyřaď. Úplně nový rozkaz staré kroky nahradí.
+- "steps" = jen NOVÉ kroky z tohohle rozkazu. Hra je přidá na KONEC řady za to, co už bojovník má (standingSteps), stejně jako když hráč ťuká na mapu. Nic ze standingSteps neopakuj a nic sám nenahrazuj, ani když nový rozkaz zní úplně jinak: "Všichni zaútočte" = jen engage.
+- "clear" = komu se nejdřív smažou všechny dosavadní rozkazy ("all" = všem). Uveď ho JEN tehdy, když hráč řekne, ať se dosavadní rozkazy zahodí, smažou, zruší, že už neplatí, nebo "místo toho". Chce-li z dosavadních jen něco vypustit nebo změnit, dej ho do clear a do steps napiš celý nový seznam.
+- "skip" = kdo má přeskočit to, co právě dělá ("přeskočte to", "už nečekejte").
+- Pořadí kroků = pořadí, v jakém to hráč řekl. Nic nepřehazuj.
 - "já" = velitel, "my dva" = zbylí dva, "všichni" = celý tým.
-- Klíče formations, release, disband, squads, march, solo, tail, reactions, suspects uveď jen tehdy, když je rozkaz potřebuje.
-- Kroky se plní po pořadě a žádný se nepřeskočí. Tyhle samy NIKDY neskončí: engage na nearest, hold_position a follow_group. Krok za nimi přijde na řadu, jen když je HNED za nimi wait_until a jeho podmínka se splní. Bez něj je dávej až na konec seznamu.
+- Klíče clear, skip, formations, release, disband, squads, march, solo, tail, reactions, suspects uveď jen tehdy, když je rozkaz potřebuje.
+- Kroky se plní po pořadě a žádný se nepřeskočí. Tyhle samy NIKDY neskončí: engage na nearest, hold_position a follow_group. Krok za nimi přijde na řadu, jen když je HNED za nimi wait_until a jeho podmínka se splní, nebo když je hráč přeskočí. Řekne-li hráč po nich další krok, přesto ho tam dej.
 - Role podle zbraně ("ten s kopím", "střelec", "ten se štítem") čti z units.weapon a role v SITUACI, ne ze jména.
 KROK {"type":T,"feature":id,"point":{"x":0,"z":0},"side":"left|right|south|north","target":"shooter|nearest|weakest|id nepřítele","ally":id,"cross":true,"peace":true,"until":{"event":E,"value":číslo},"label":"krátce česky"} – vyplň jen potřebné.
 T: ${ACTIONS.join(', ')}
@@ -88,16 +91,17 @@ FORMACE
 - TVARY: ${Object.entries(SHAPES).filter(([k]) => k !== 'custom').map(([k, v]) => `${k} = ${v.name} (${v.info})`).join(' ')} wedge = i "trojúhelník". řada = line, zástup = column.
 - "formations" = jen formace, které mají tímhle rozkazem VZNIKNOUT nebo změnit tvar či sestavu. Každá skupina, které hráč dá tvar, je samostatná položka seznamu, může jich být víc najednou.
 - Do "order" dej přesně ty, které hráč do té formace určil: nikoho nepřidávej a nikoho nevynech. "ostatní" = všichni živí, kteří v rozkazu ještě nemají jiný úkol. Neurčí-li nikoho, patří do ní všichni, kterých se věta týká.
-- Tvar vezmi doslova z rozkazu, žádný jiný nevymýšlej. Neřekne-li hráč tvar, formaci netvoř.
+- Tvar vezmi doslova z rozkazu, žádný jiný nevymýšlej. Řekne-li jen „utvořte formaci“ bez tvaru, dej k útoku wedge, jinak column. Neřekne-li o formaci nic, netvoř ji.
+- Kdy formace vznikne: před všemi kroky z tohohle rozkazu. Mají-li její lidé něco udělat ještě PŘED ní ("zaútočte a pak utvořte klín", "do krytu, a až vystřelí, zaútočte v klínu"), dej ty kroky každému z nich do units a za ně značku {"type":"form_up"}; kroky po formaci dej jen prvnímu z order, za jeho značku.
 - První v "order" vede. Pořadí ber doslova ("Takeda první, Hattori druhý", "vede Kiso"). Když ho hráč neurčí, dej dopředu štít, kopí a boj nablízko, střelce dozadu.
 - "spacing" uveď jen tehdy, když hráč mluví o rozestupech (0.7 úplně těsně až 4 m).
-- Pohyb a útok celé formace dej v "units" JEN prvnímu z "order", ostatní jdou s ním sami. Ostatním kroky nedávej.
+- Pohyb a útok celé formace dej v "units" JEN prvnímu z "order", ostatní jdou s ním sami. Ostatním kroky nedávej (kromě těch před značkou form_up).
 - Formace v groups trvají, dokud je hráč nezruší. Beze zmínky o nich je v "formations" neopakuj. Rozkaz stávající formaci ("klín ať jde na most", "oddíl B") = kroky jejímu prvnímu.
 - Přidat někoho k formaci = "formations" s tím samým tvarem a doplněným "order". Odejít z formace ("oddělte se") = "release". Rozpustit = "disband" s písmenem oddílu.
 - Vlastní úkol člena ("Hattori ať vystřelí do keře", "Kiso se podívá za balvan") = kroky jen jemu a "solo":["id"]. Hra ho pošle, až formace splní dřívější kroky, a potom se sám vrátí. Formaci kvůli tomu neměň. Má-li to být uprostřed cesty formace, zopakuj mu před tím i potom společné kroky formace (viz příklad); ostatní členy vynech.
 - Útok na nejbližšího (engage nearest) dávej celé formaci (jejímu prvnímu) nebo tomu, kdo v žádné není. Pro řadové členy formace samostatně nic neznamená; má-li její člen útočit sám, musí se nejdřív oddělit (release).
 - Rozkaz jen tomu, kdo formaci vede ("Velitel sám...") = kroky jemu a "solo":[jeho id]. Odejde sám, formace pokračuje v tom, co dělá, a on se pak vrátí na své místo.
-- "Hattori ať jde za formací", "oddíl B za oddílem A, X metrů" = krok {"type":"follow_group","who":"písmeno oddílu" nebo "id bojovníka","gap":metry 2 až 12} tomu, kdo jde vzadu (u formace jejímu prvnímu). Přestat následovat = seznam kroků bez follow_group.
+- "Hattori ať jde za formací", "oddíl B za oddílem A, X metrů" = krok {"type":"follow_group","who":"písmeno oddílu" nebo "id bojovníka","gap":metry 2 až 12} tomu, kdo jde vzadu (u formace jejímu prvnímu). Přestat následovat = skip, nebo clear.
 - Kroky form_up a break_up ve standingSteps jsou už domluvené, neopisuj je; hra je zachová.
 BEZ BOJE
 - "bez boje", "neútočte", "utečte" = krokům pohybu dej "peace":true a nepoužij engage ani aim_and_fire. Formace jen pro tu cestu patří do "march"; po příchodu se obnoví původní.
@@ -113,13 +117,17 @@ HODNOCENÍ (posuzuj jen text rozkazu)
 // Vzory: každý ukazuje jednu taktiku, kterou hra umí
 const EXAMPLES = [
   ['Všichni za balvany, a až střelec vystřelí, zaútočte v klínu, Takeda první, Hattori druhý.',
-    { summary: 'Kryt, po výstřelu útok v klínu vedený Takedou.', units: Object.fromEntries(['velitel', 'hattori'].map(id => [id, { steps: [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires' } }] }]).concat([['takeda', { steps: [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires' } }, { type: 'engage', target: 'shooter' }, { type: 'engage', target: 'nearest' }] }]])), formations: [{ shape: 'wedge', order: ['takeda', 'hattori', 'velitel'] }] }],
+    { summary: 'Kryt, po výstřelu útok v klínu vedený Takedou.', units: Object.fromEntries(['velitel', 'hattori'].map(id => [id, { steps: [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires' } }, { type: 'form_up' }] }]).concat([['takeda', { steps: [{ type: 'take_cover' }, { type: 'wait_until', until: { event: 'enemy_fires' } }, { type: 'form_up' }, { type: 'engage', target: 'nearest' }] }]])), formations: [{ shape: 'wedge', order: ['takeda', 'hattori', 'velitel'] }] }],
   ['Takeda do keře a bodá každého, kdo přijde. My dva se oddělíme a obejdeme je zleva.',
     { summary: 'Takeda léčka, Velitel a Hattori obchvat zleva.', units: { takeda: { steps: [{ type: 'hide_in_bush' }, { type: 'ambush_in_bush' }] }, 'velitel,hattori': { steps: [{ type: 'flank', side: 'left' }, { type: 'engage', target: 'nearest' }] } }, release: ['velitel', 'hattori'] }],
   ['Já skočím k pravé bráně a vrátím se, vy počkejte.',
     { summary: 'Velitel sám k pravé bráně, ostatní čekají.', units: { velitel: { steps: [{ type: 'move_to', feature: '<id pravá brána>' }] } }, solo: ['velitel'] }],
   ['Klín ať dojde k levé bráně, tam ať Hattori vystřelí do pravého keře a pak se všichni vraťte. (klín: takeda, velitel, hattori)',
     { summary: 'Klín k levé bráně, tam výstřel Hattoriho, návrat.', units: { takeda: { steps: [{ type: 'move_to', feature: '<id levá brána>' }, { type: 'retreat_to', point: { x: 0, z: 13 } }] }, hattori: { steps: [{ type: 'move_to', feature: '<id levá brána>' }, { type: 'fire_at', feature: '<id pravý keř>' }, { type: 'retreat_to', point: { x: 0, z: 13 } }] } }, solo: ['hattori'] }],
+  ['Zahoď všechny dosavadní pokyny, a pak ať Takeda a Hattori utvoří formaci a zaútočí.',
+    { summary: 'Vše smazat, Takeda a Hattori ve formaci útočí.', clear: ['all'], formations: [{ shape: 'wedge', order: ['takeda', 'hattori'] }], units: { takeda: { steps: [{ type: 'engage', target: 'nearest' }] } } }],
+  ['A pak ať Takeda a Hattori zaútočí a utvoří formaci.',
+    { summary: 'Nejdřív útočí každý sám, potom utvoří formaci.', units: { 'takeda,hattori': { steps: [{ type: 'engage', target: 'nearest' }, { type: 'form_up' }] } }, formations: [{ shape: 'wedge', order: ['takeda', 'hattori'] }] }],
   ['V zástupu bez boje přejděte levý most.',
     { summary: 'Přesun bez boje přes levý most v zástupu.', units: Object.fromEntries(['velitel', 'hattori', 'takeda'].map(id => [id, { steps: [{ type: 'move_to', feature: '<id levý most>', cross: true, peace: true }] }])), march: { shape: 'column', order: ['velitel', 'hattori', 'takeda'] } }],
 ];
@@ -144,7 +152,7 @@ PŘÍKLADY (id míst vždy ber ze SITUACE; hodnocení tu není uvedené, ty ho d
 ${[...EXAMPLES, ...(sim.size > 3 ? BIG : [])].map(([q, a]) => `Rozkaz: ${JSON.stringify(q)}\n${JSON.stringify(a)}`).join('\n')}
 ZBRANĚ NA BOJIŠTI: ${JSON.stringify(weaponGuide(sim))}
 ${only ? `TEĎ VELÍ JEN SÁM SOBĚ: rozkaz platí pouze pro "${only}". Do "units" dej jen "${only}", ostatním nic nedávej. Nepoužij formations, march, squads. Chce-li z formace, dej ho do release.\n` : ''}SITUACE: ${JSON.stringify(snapshot(sim, inputType, groups))}
-${draft ? `UŽ ROZPRACOVANÝ ROZKAZ Z TÉHLE PAUZY (navazuj na něj, u dotčených vrať celý upravený seznam kroků): ${JSON.stringify(draft)}\n` : ''}ROZKAZ HRÁČE: ${JSON.stringify(order)}`;
+${draft ? `UŽ ROZPRACOVANÝ ROZKAZ Z TÉHLE PAUZY (už je v řadě, neopakuj ho; nové kroky přijdou za něj): ${JSON.stringify(draft)}\n` : ''}ROZKAZ HRÁČE: ${JSON.stringify(order)}`;
 }
 
 // --- čtení odpovědi ---

@@ -18,11 +18,13 @@ const ROLES = [
   [/\b(stitonos\w*|(ti|vsichni) se stit\w*)\b/, u => u.weapon === 'tate'],
 ];
 const TH = ['prvni\\w*', 'druh\\w+', 'tret\\w+', 'ctvrt\\w+', 'pat\\w+'];
-const SQUAD_RE = SQUADS.map((n, k) => new RegExp(`\\b(oddil\\w*|skupin\\w*|druzstv\\w*|formac\\w*) ${n.toLowerCase()}\\b(?! (?:do|v|na|se|k)\\b(?=[^,.;]*\\boddil))${TH[k] ? `|\\b${TH[k]} (oddil|skupin|druzstv)` : ''}`));
+const SQUAD_RE = SQUADS.map((n, k) => new RegExp(`(?<!\\b(?:utvor|vytvor|udela|udelej|sestav|zformuj)\\w* (?:si )?)\\b(oddil\\w*|skupin\\w*|druzstv\\w*|formac\\w*) ${n.toLowerCase()}\\b(?! (?:do|v|na|se|k)\\b(?=[^,.;]*\\boddil))${TH[k] ? `|\\b${TH[k]} (oddil|skupin|druzstv)` : ''}`));
 
 // --- formace z textu: která, z koho a v jakém pořadí ---
-const SHAPE_WORDS = [['column', /za sebou|za sebe|zastup\w*|jeden za druhym/g], ['line', /vedle sebe|\b(do|v|ve|jako) rad[yeu]\b|\b(udelaj\w*|udela\w*|utvor\w*|vytvor\w*) radu\b|\blini[eiu]\b/g], ['scales', /ryb\w+ supin\w*|\bsupin\w*/g], ['crane', /jerab\w*( krid\w*)?|pulmesic\w*/g],
+const SHAPE_WORDS = [['column', /za sebou|za sebe|zastup\w*|jeden za druhym/g], ['line', /vedle sebe|\bna radu\b|\b(do|v|ve|jako) rad[yeu]\b|\b(udelaj\w*|udela\w*|utvor\w*|vytvor\w*) radu\b|\blini[eiu]\b/g], ['scales', /ryb\w+ supin\w*|\bsupin\w*/g], ['crane', /jerab\w*( krid\w*)?|pulmesic\w*/g],
   ['circle', /\b(do|v|ve) kruhu|kruhov\w*|\b(udelaj\w*|udela\w*|utvor\w*|vytvor\w*) kruh\b/g], ['block', /ctverec|ctverc\w*|do bloku/g], ['double', /dvojstup\w*|dvojrad\w*|po dvou/g], ['arrow', /\bsip(u|em)?\b(?! do)|sipov\w*/g], ['wedge', /\bklin\w*|trojuheln\w*/g]];
+// „utvoří formaci“ bez tvaru: k útoku klín, jinak zástup
+SHAPE_WORDS.push(['any', /\b(utvor|vytvor|udela|udelej|sestav|zformuj)\w* (?:si )?(?:spolecnou |jednu |novou )?formaci\b(?! [b-l]\b)/g]);
 const FILL = /^(at|a|se|si|s|z|ze|do|v|ve|k|na|jako|spolu|spolecne|dohromady|my|vy|oni|ti|nasi|ted|nyni|hned|pak|potom|budou|bude|budu|budeme|pujdou|pujde|pujdu|jdou|jde|jdete|jdeme|jdi|serad\w*|srad\w*|srovn\w*|utvor\w*|udel\w*|vytvor\w*|sestav\w*|postav\w*|stoup\w*|formac\w*|tesn\w*|sirok\w*|vede|vest|povede|povedu|vedu|cele|vpredu|vzadu|konci|posledni\w*|prvni\w*|druh\w{1,2}|tret\w{1,3}|ctvrt\w{1,2}|pat\w{1,2}|sest\w{1,2}|sedm\w{1,2}|osm\w{1,2}|devat\w{1,2}|za|nim|ni|nimi|mnou|hlavni|jeden|dva|tri|ctyri|pet|sest|oddil\w*|skupin\w*|druzstv\w*|[a-l]|\d+|metr\w*|m|rozestup\w*|vsichni|vsem|vsechny|krome|az|mimo|ostatni\w*|zbytek|zbyl\w*|prosim)$/;
 const MAKE = /serad|srad|srovn|utvor|udel|vytvor|sestav|postav|zmen|zform|prejd\w* (do|na) /;
 export function readForms(t, sim, living, squadOf, spear, refs = []) {
@@ -48,12 +50,14 @@ export function readForms(t, sim, living, squadOf, spear, refs = []) {
       if (hits[k + 1]) { const own = people(near.join(' , ')); for (const p of back) { const w = people(p); if (!w.length && !p.trim()) { early.push(p); continue; } if (!w.length || !w.every(id => own.includes(id)) || !/prvni|druh|tret|cele|vede|posledni/.test(p)) break; early.push(p); } }
       const earlier = people(front.join(' , ')); earlier.forEach(id => named.add(id));
       const rear = []; if (!hits[k + 1]) for (const p of back) { if (!tidyPiece(p)) { if (!rear.length && !/utoc|napad|jd|bez|vyraz/.test(p)) rear.push(p); break; } rear.push(p); }
-      const before = people(near.join(' , ')), after = people(rear.join(' , ')), ids = before.length > 1 && !(before.length < living.length && /\bz[e]?\b/.test(rear[0] ?? '') && after.length) ? before : [...new Set([...before, ...after])];
+      let before = people(near.join(' , ')); const after = people(rear.join(' , ')); if (!before.length && !after.length && front.length) { let i = front.findLastIndex(p => people(p).length); if (i >= 0) { const l = [front[i]]; while (i > 0 && (!front[i - 1].trim() || (tidyPiece(front[i - 1]) && people(front[i - 1]).length))) l.unshift(front[--i]); before = people(l.join(' , ')); } } // „Takeda a Hattori zaútočí a utvoří formaci“: pořád mluví o nich
+      const ids = before.length > 1 && !(before.length < living.length && /\bz[e]?\b/.test(rear[0] ?? '') && after.length) ? before : !before.length && after.length < living.length && after.length && rear.every(p => !people(p).length || /prvni|druh|tret|ctvrt|pat[yae]|posledni|cele|vede|vpredu|vzadu/.test(p)) ? [] : [...new Set([...before, ...after])]; // „v klínu, Takeda první, Hattori druhý“ je jen pořadí, patří do něj všichni
+      if (ids.length === 1 && ALLIES.some(id => !living.includes(id) && sim.byId[id].hp <= 0 && stemOf(id).test(line.slice(0, h.end)))) { out.lost = true; from = h.end; return; } // ten druhý už padl: formace nevznikne a nikoho jiného do ní hra nebere
       const text = `${near.join(', ')} ${line.slice(h.i, h.end)}, ${[...early, ...rear].join(', ')}`, all = ids.length > 1 ? ids : living, f = parseFormation(text, all, all.includes(spear) ? spear : null);
       ids.forEach(id => named.add(id));
       const ahead = /\b(?:vpredu|dopredu|v cele|v prvni rade)\b([^.;]*)/.exec(line)?.[1] ?? '', rank = id => { const x = sim.byId[id].weapon; return x === 'tate' && /stit/.test(ahead) ? 0 : ['jari', 'nagae', 'naginata'].includes(x) && /kop/.test(ahead) ? 1 : WEAPONS[x].ranged ? 3 : 2; };
       if (f && !f.explicit && /stit|kop/.test(ahead)) f.order = [...f.order].sort((a, b) => rank(a) - rank(b));
-      out.push({ ranked: !!ahead, shape: h.shape === 'arrow' && all.length < 5 ? 'wedge' : h.shape, order: f?.order ?? all, who: ids.length > 1 ? ids : null, explicit: !!f?.explicit, spacing: spacingIn(line) });
+      out.push({ ranked: !!ahead, shape: h.shape === 'any' ? (/utoc|napad|vyraz/.test(t) ? 'wedge' : 'column') : h.shape === 'arrow' && all.length < 5 ? 'wedge' : h.shape, any: h.shape === 'any', order: f?.order ?? all, who: ids.length > 1 ? ids : null, explicit: !!f?.explicit, spacing: spacingIn(line) });
       from = early.some(p => p.trim()) ? line.indexOf(early.at(-1), h.end) + early.at(-1).length : h.end;
     });
   }
@@ -88,7 +92,7 @@ export function parseOrder(text, sim, only = null) {
   const living = ALLIES.filter(id => sim.byId[id].hp > 0 && (!only || id === only));
   const push = (ids, step) => ids.forEach(id => (units[id] ??= { steps: [], reactions: [] }).steps.push({ ...step }));
   const spear = living.find(id => ['jari', 'naginata'].includes(sim.byId[id].weapon));
-  const clauses = t.split(/[,;!?]|(?<!#\d+)\.|\s[-–—]\s|[–—]| a potom | potom | a pak | pak | a my | a (?=az |spolecne|potom|(?:tam )?(?:po|vy)?cke[jt]\w*|(?:tam )?cekej|ja \w+(?:u|im|am)\b)/)
+  const clauses = t.split(/[,;!?]|(?<!#\d+)\.|\s[-–—]\s|[–—]| a potom | potom | a pak | pak | a my | a (?=az |spolecne|potom|(?:tam )?(?:po|vy)?ck(?:a|e[jt])\w*|(?:tam )?cek(?:a|ej)\w*|ja \w+(?:u|im|am)\b|(?:at )?(?:se )?(?:utvor|vytvor|udela|udelej|sestav|zformuj|serad|srad|srovn|rozpust)|(?:v|ve|do) (?:klin|zastup|rad[uyae]\b|kruh|ctverc|sip|dvojstup|dvojrad|rybi|jerab))/)
     .map((c, i) => c.trim()).filter(Boolean);
   // „a my …“ se rozdělením ztratí, proto si pamatujeme, kde stálo
   const weAt = [...t.matchAll(/ a my ([^,.;]*)/g)].map(m => m[1].trim().slice(0, 12));
@@ -100,10 +104,20 @@ export function parseOrder(text, sim, only = null) {
   // formace, které už jsou: „klín ať jde na most“ je rozkaz jí, ne nová formace
   const refs = [...new Set(living.map(id => sim.byId[id].squad))].map(k => ({ k, f: formationIn(sim, k) })).filter(x => x.f).map(({ k, f }) => ({ shape: f.shape, order: f.order, k }));
   const lines = only ? [] : readForms(t.replace(PEACE, ' '), sim, living, squadOf, spear, refs), forms = lines.some(f => f.who && f.who.length < living.length) ? lines : [];
+  if (lines.lost && !lines.length) form = null;
   const shaped = (c, shape) => new RegExp(SHAPE_WORDS.find(([s]) => s === shape)?.[1].source ?? '$^').test(c);
   const spoken = MAKE.test(t) ? [] : refs.filter(x => shaped(t, x.shape));
   if (form && form !== 'none' && !form.explicit && !lines.length && spoken.length) form = form.spacing !== undefined ? { order: null, spacing: form.spacing } : null;
   if (form?.order && !form.explicit && lines.length === 1) form.order = lines[0].order;
+  // „zahoďte všechny dosavadní pokyny“, „Takedovi smaž rozkazy“: nejdřív se maže, zbytek věty se zadá až potom
+  const CLEAR = /\b(zahod\w*|smaz\w*|vymaz\w*|zrus\w*|zapomen\w*)\b(?=.*\b(pokyn\w*|rozkaz\w*|prikaz\w*|povel\w*|ukol\w*|vsechno|vse\b|dosavadni\w*))|\b(pokyn\w*|rozkaz\w*|prikaz\w*|vsechno|vse|dosavadni\w*)\b.*\b(zahod\w*|smaz\w*|vymaz\w*|zrus\w*)\b/, clear = new Set();
+  // kde ve větě padla řeč o formaci: kroky řečené před tím se splní ještě před ní
+  const late = [...(forms.length ? forms.map(f => ({ f, ids: f.order })) : form ? [{ f: form, ids: living }] : [])];
+  const ANY = /formac|serad|srad|srovn|rozpust|rozejd|zrus|rozestup|semkn|roztah|tesne|od sebe|k sobe/, names = (f, c) => f === 'none' || !f.order ? ANY.test(c) : f.any || f.shapeGiven === false ? ANY.test(c) || /za nim|za mnou|za kopim|nasleduj/.test(c) : shaped(c, f.shape) || (f.shape === 'wedge' && shaped(c, 'arrow'));
+  const mark = c => { for (const l of [...late]) { if (!names(l.f, c)) continue;
+    const here = living.filter(id => stemOf(id).test(c)); if (here.length && late.length > 1 && !here.some(id => l.ids.includes(id))) continue; // klín je víc, tenhle patří jiným
+    for (const id of l.ids) for (const s of units[id]?.steps ?? []) s.early = true; late.splice(late.indexOf(l), 1); } };
+  if (lines.lost) notes.push('Na formaci zbyl jen jeden, ostatní z ní už padli.');
   const quiet = new Set(), byName = new Set();
   // „pozor, v levém keři u nepřítele někdo je“ = hlášení, ne rozkaz ke schování
   const suspects = [], BUSH = /\bker\b|kere|keri|krov|porost|zarost|bambus|\bhaj(e|i|em|ku)?\b|\btrav|rakos/;
@@ -125,9 +139,15 @@ export function parseOrder(text, sim, only = null) {
   const shots = /strilej|strelej|vystrel(te|i)?\b|vypal|strel(te|it)?\b/;
   // „oddíl B ať jde za oddílem A šest metrů“: následování, ne formace
   const FOLLOW = /\bza (?:oddil\w*|skupin\w*|druzstv\w*|formac\w*) ([a-l])\b|\bza (nami)\b|\bza (mnou)\b(?=[^,]*(?:\d|metr))/, AFTER = new RegExp(`\\bza (${Object.values(STEMS).join('|')})(?=[^,]*(?:\\d|metr|krok))`);
+  // „přeskočte to“, „Hattori ať přestane útočit“: vynechá, co zrovna dělá
+  const STOP = /\b(preskoc\w*|prestan\w*|necekej\w*|(ne|pre)cekat|uz (neceke|neutoc|nebran)\w*)\b/, skips = new Set();
+  let heard = '';
   for (let c of clauses.flatMap((x, i) => /\b\d$/.test(clauses[i - 1] ?? '') && /^zleva/.test(x) ? [] : /\b\d$/.test(x) && /^zleva/.test(clauses[i + 1] ?? '') ? [`${x}. ${clauses[i + 1]}`] : [x])) { // „2. zleva“ není konec věty
     const tip = !shots.test(c) && reported(c) ? bushIn(c) : null;
     if (tip) { suspects.push(tip.id); if (!/utoc|zautoc|napad|znic|zabi/.test(c)) continue; c = c.replace(BUSH, ' ').replace(/\bkeri?\b|\bkere\b/g, ' '); push(only ? [only] : living, { type: 'move_to', feature: tip.id }); }
+    if (CLEAR.test(c)) { const who = /\b(vsech|vsichni|vsem)\b/.test(c) ? [] : living.filter(id => stemOf(id).test(c) || (id === 'velitel' && /\b(moje|mne|mi)\b/.test(c))); SQUAD_RE.forEach((re, k) => { if (re.test(c)) who.push(...living.filter(id => squadOf(id) === k)); }); for (const id of who.length ? who : living) clear.add(id); if (who.length) { subj = [...new Set(who)]; subj.forEach(id => mentioned.add(id)); } continue; }
+    if (STOP.test(c)) { const who = living.filter(id => stemOf(id).test(c)); for (const id of who.length ? who : living) skips.add(id); if (who.length) { subj = who; who.forEach(id => mentioned.add(id)); } const i = c.indexOf(' a ', c.search(STOP)); if (i < 0) continue; c = c.slice(i + 3); }
+    mark(c); heard += ` ${c} `;
     const chase = !only && (FOLLOW.exec(c) ?? AFTER.exec(c));
     if (chase) {
       const unit = /^za [a-l]$|oddil|skupin|druzstv|formac/.test(chase[0]) ? null : living.find(id => stemOf(id).test(chase[0].slice(3))) ?? 'velitel', ahead = unit ? -2 : SQUADS.indexOf(chase[1].toUpperCase()), before = c.slice(0, chase.index), own = SQUAD_RE.findIndex(re => re.test(before));
@@ -160,7 +180,7 @@ export function parseOrder(text, sim, only = null) {
     }
     if (!/\b(vsichni|vsem|spolecne|cely tym|tym|formac\w*)\b/.test(c)) named.forEach(id => byName.add(id));
     const formationTail = /za nim|za kopim|ve formaci|formac|prvni(?! oddil| skup| druz)/.test(c);
-    if (named.length && !(formationTail && subj.length === living.length)) subj = [...new Set(named)].filter(id => living.includes(id));
+    if (named.length && !(formationTail && subj.length === living.length && !forms.length && !lines.lost)) subj = [...new Set(named)].filter(id => living.includes(id));
     if (!subj.length) continue;
     if (waits) c = whole;
     const touch = () => subj.forEach(id => mentioned.add(id));
@@ -215,21 +235,21 @@ export function parseOrder(text, sim, only = null) {
       push(subj, { type: 'flank', side: right ? 'right' : 'left', feature: type === 'bridge' || type === 'ford' ? place.feature.id : undefined });
       push(subj, { type: 'engage', target: /strelec|strelce|musket/.test(c) ? 'shooter' : 'nearest' }); did = true;
     } else if (attackWords) {
-      const attackers = /formac|spolecne|kopim|prvni|za nim/.test(c) ? living : subj;
+      const attackers = /formac|spolecne|kopim|prvni|za nim/.test(c) && !forms.length && !lines.lost ? living : subj;
       // už jsme vydali formační útok – další věta ho jen upřesňuje
       if (!attackers.every(id => units[id]?.steps.some(s => s.type === 'engage' || s.type === 'formation_follow'))) {
-        const target = /nejslab|zranen/.test(c) ? 'weakest' : 'shooter';
-        if (attackers.length > 1 && /formac|spolecne|kopim|prvni|za nim|klin|trojuheln/.test(t)) {
-          let lead = /kopim|kopi\b|jari/.test(t) ? spear : null;
-          if (/kopim|kopi\b/.test(t) && !spear) notes.push('Nikdo nemá kopí (jari/naginata), vede Velitel.');
+        const target = /nejslab|zranen/.test(c) ? 'weakest' : /strelec|strelce|musket/.test(c) ? 'shooter' : 'nearest';
+        if (attackers.length > 1 && !lines.lost && /formac|spolecne|kopim|prvni|za nim|klin|trojuheln/.test(heard)) {
+          let lead = /kopim|kopi\b|jari/.test(heard) ? spear : null;
+          if (/kopim|kopi\b/.test(heard) && !spear) notes.push('Nikdo nemá kopí (jari/naginata), vede Velitel.');
           lead ??= spear ?? attackers[0];
-          push([lead], { type: 'engage', target });
+          if (target !== 'nearest') push([lead], { type: 'engage', target });
           attackers.filter(id => id !== lead).forEach((id, i) => {
             push([id], { type: 'formation_follow', leader: lead, slot: { back: 1.6, side: i ? -1.2 : 1.2 } });
             push([id], { type: 'engage', target: 'nearest' });
           });
           push([lead], { type: 'engage', target: 'nearest' });
-        } else push(attackers, { type: 'engage', target: /strelec|strelce|musket/.test(c) ? 'shooter' : target === 'weakest' ? 'weakest' : 'nearest' });
+        } else push(attackers, { type: 'engage', target });
         subj = attackers;
       }
       did = true;
@@ -242,6 +262,7 @@ export function parseOrder(text, sim, only = null) {
     if (later && did) push(subj, secs);
     if (did) touch();
   }
+  if (/misto (toho|nich)/.test(t)) for (const id of Object.keys(units).length ? Object.keys(units) : living) clear.add(id); // „místo toho“ = dosavadní neplatí
   const ask = [];
   for (const id of quiet) {
     const u = units[id] ??= { steps: [], reactions: [] };
@@ -253,13 +274,11 @@ export function parseOrder(text, sim, only = null) {
     const way = Object.values(units).find(u => u.steps.some(s => s.peace));
     if (way) for (const id of form.order) if (!units[id]?.steps.some(s => s.peace)) { units[id] = { steps: way.steps.map(s => ({ ...s })), reactions: [] }; quiet.add(id); if (ask.includes(id)) ask.splice(ask.indexOf(id), 1); }
   }
-  if (quiet.size && form && form !== 'none') return { summary: 'Offline výklad rozkazu', units, notes, formation: null, march: form, quiet: [...quiet], ask, suspects, solo: [], lines, said: [] };
-  const skip = /\b(preskoc\w*|necekej\w*|(ne|pre)cekat|prestan\w* cekat|uz neceke\w*)\b/.test(t);
-  if (!form && !Object.keys(units).length && !ask.length && !skip && !squads && !suspects.length && !forms.length) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
-  return { summary: 'Offline výklad rozkazu', units, notes, formation: forms.length ? null : form, quiet: [...quiet], ask, squads, skip, suspects,
+  if (quiet.size && form && form !== 'none') return { summary: 'Offline výklad rozkazu', units, notes, skip: skips.size ? [...skips] : false, formation: null, march: form, clear: [...clear], quiet: [...quiet], ask, suspects, solo: [], lines, said: [] };
+  const skip = skips.size ? [...skips] : false;
+  if (!form && !Object.keys(units).length && !ask.length && !skip && !squads && !suspects.length && !forms.length && !clear.size) notes.push('Rozkazu jsem nerozuměl. Zkus slova jako balvan, keř, obejděte zleva, zaútočte, ustupte.');
+  return { summary: 'Offline výklad rozkazu', units, notes, formation: forms.length ? null : form, quiet: [...quiet], ask, squads, skip, suspects, clear: [...clear],
     forms: forms.length ? forms.map(({ shape, order, spacing }) => ({ shape, order, spacing })) : undefined, lines, said: [...new Set([...SQUAD_RE.flatMap((re, k) => re.test(t) ? [k] : []), ...(form === 'none' ? refs.filter(x => (/(?:rozpust|zrus)\w*([^,.;]*)/.exec(t)?.[1] ?? '') && shaped(/(?:rozpust|zrus)\w*([^,.;]*)/.exec(t)[1], x.shape)).map(x => x.k) : [])])],
-    // „a potom ještě…“ navazuje, „místo toho“ začíná znovu
-    append: /^\W*(a |pak|potom|jeste|nakonec|pote|az )/.test(t) && !/misto toho/.test(t),
     // kdo má vlastní úkol: jmenovaní; „klín“ nebo „oddíl B“ znamená celou formaci, ne jejího vedoucího
     solo: !(form && !forms.length) && byName.size < living.length ? [...byName].filter(id => !forms.some(f => f.order.includes(id)) && !(!stemOf(id).test(t) && !(id === 'velitel' && /\b(ja|velitel\w*|pujdu|jdu)\b/.test(t)) && refs.some(x => x.order.includes(id)))) : [] };
 }
@@ -269,7 +288,7 @@ export function parseFormation(t, living, spear) {
   if (/oddil|skupin|druzstv/.test(t) && /rozdel/.test(t)) t = t.replace(/rozdel\w*/g, ' ');
   if (/rozejd|rozdelte|zrus(te)? (formaci|klin|radu|zastup|kruh|ctverec)|rozpust/.test(t)) return 'none';
   const shapeGiven = /za sebou|za sebe|zastup|jeden za druhym/.test(t) ? 'column'
-    : /vedle sebe|do rady|v rade|\blini[ei]/.test(t) ? 'line'
+    : /vedle sebe|na radu|do rady|v rade|\blini[ei]/.test(t) ? 'line'
     : /rybi|supin/.test(t) ? 'scales' : /jerab|pulmesic|\bsevre/.test(t) ? 'crane' : /\b(do|v) kruhu|kruhov/.test(t) ? 'circle'
     : /ctverec|ctverc|do bloku/.test(t) ? 'block' : /dvojstup|dvojrad|po dvou/.test(t) ? 'double'
     : /do sipu|\bv sipu|sipov/.test(t) ? (living.length >= 5 ? 'arrow' : 'wedge') : /klin|trojuheln/.test(t) ? 'wedge' : null;

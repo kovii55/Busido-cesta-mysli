@@ -29,7 +29,7 @@ const view = createView($('c'), $('labels'));
 let sim, phase, planning = null, mode = 'text', drafts = {}, gearOpen = false, segment = 0,
   kind = 'team', slot = 0, shouts = 3, paid = false, stash = {}, quiz = [], waiting = null, review = null, // rytmus pauz a paměť
   lastPlan = null, cheated = false, busy = false, gen = 0, tale = null, forgo = false; // tale = bitva patří do příběhu, forgo = paměťové úlohy vzdané
-const SEG = 5, VERSION = '4.9', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
+const SEG = 5, VERSION = '5.0', SHOUTS = { 3: 3, 5: 4, 10: 5 }, DUEL_SEG = 7;
 let duel = null; // spojení se soupeřem: { link, size, mine, theirs, peerT, until }
 
 // --- začátek bitvy ---
@@ -289,15 +289,13 @@ async function addText() {
     tell((solo() ? `V téhle pauze velíš jen sobě (${NAMES[commander()]}). Ostatním můžeš zavelet tlačítkem 📣.\n` : '') + r.note.join('\n'));
     return false;
   }
-  if (r.local.skip && !r.byAI) { d.sel = d.cmd ? [d.cmd] : []; planner.action(sim, d, 'skip'); }
-  const idle = planner.waitsForNothing(sim, d, r.plan); // samotné „Čekat…“ se nemá za co připojit
-  if (idle) { renderCard(); tell(idle); return false; }
-  // AI vrací celý upravený seznam; čeština bez AI navazuje na to, co už v plánu z téhle pauzy je
-  planner.mergePlan(sim, d, r.plan, { said: text, append: id => planner.joins(r.plan, id) && !/misto (toho|nich)/.test(norm(text)) || !r.byAI && (r.local.append || (!!d.units[id] && !/misto (toho|nich)/.test(norm(text)))) });
+  // napsaný rozkaz dělá totéž co ťukání na mapě: co se nemá zahodit, zůstane, a nové pokyny jdou na konec řady
+  const put = planner.typed(sim, d, r.plan, { said: text, byAI: r.byAI });
+  if (put.error) { renderCard(); tell(put.error); return false; }
   lastPlan = { order: text, source: r.source, plan: r.plan, note: r.note, raw: r.raw };
   drafts.said.push(text); drafts.text = '';
   if (r.plan.scores?.logic) (drafts.logic ??= []).push(r.plan.scores.logic.value);
-  const warn = [r.note.find(n => /^Takov/.test(n)), d.muted, planner.stuckNote(sim, d)].filter(Boolean).join(' ');
+  const warn = [put.note, r.note.find(n => /^(Takov|Na formaci zbyl)/.test(n)), d.muted, planner.stuckNote(sim, d)].filter(Boolean).join(' ');
   d.msg = warn;
   if (d.muted && planner.isEmpty(d)) { drafts.said.pop(); drafts.text = text; renderCard(); tell(d.muted); return false; } // rozkaz by neudělal vůbec nic
   const ask = r.local.ask.filter(id => !d.units[id]?.some(s => s.peace));

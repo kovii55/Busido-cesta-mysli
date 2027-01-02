@@ -2572,5 +2572,18 @@
 "Pokyn „{0}“ sám neskončí.":"Die Anweisung „{0}“ endet nicht von selbst.",
 "Na další dojde, až ho přeskočíš.":"Die nächste kommt erst, wenn du sie überspringst.",
 "❌ „Čekat…“ se nemá za co připojit: nikdo zatím nemá žádný rozkaz. Nejdřív nějaký zadej, třeba „Drž“.":"❌ „Warten…“ kann an nichts angehängt werden: Noch hat niemand einen Befehl. Gib zuerst einen, zum Beispiel „Halten“.",
-"Utvořit, změnit nebo rozpustit formaci je taky pokyn v řadě. Za „Útokem“ nebo „Drž“ na něj dojde, až je přeskočíš.":"Eine Formation bilden, ändern oder auflösen ist auch eine Anweisung in der Reihe. Nach „Angriff“ oder „Halten“ ist sie erst dran, wenn du diese überspringst."
+"Utvořit, změnit nebo rozpustit formaci je taky pokyn v řadě. Za „Útokem“ nebo „Drž“ na něj dojde, až je přeskočíš.":"Eine Formation bilden, ändern oder auflösen ist auch eine Anweisung in der Reihe. Nach „Angriff“ oder „Halten“ ist sie erst dran, wenn du diese überspringst.",
+"Nepřátel je aspoň {0}.":"Es sind mindestens {0} Feinde.",
+"Přesný počet nikdo neví.":"Die genaue Zahl kennt niemand.",
+"Zahoď všechny rozkazy":"Verwirf alle Befehle",
+"Napsaný rozkaz se přidá na konec řady, stejně jako naklikaný. Má-li platit hned, začni: „Zahoď všechny rozkazy, a pak…“":"Ein geschriebener Befehl kommt ans Ende der Reihe, genau wie ein angetippter. Soll er sofort gelten, beginne mit: „Verwirf alle Befehle, und dann…“",
+"Zkus napsat, co uděláš ty. Třeba: „Drž pozici“. Pak to přidej do plánu. Zařadí se za to, co už máš. Nechceš nic měnit? Dej Dál.":"Schreib, was du selbst tust. Zum Beispiel: „Halte die Stellung“. Dann füge es zum Plan hinzu. Es kommt hinter das, was du schon hast. Nichts zu ändern? Tippe auf Weiter.",
+"Za balvanem tě přímá střela nezasáhne. Kdo se za něj schová, obchází ho pomalu v podřepu, aby zůstal krytý před nejbližším střelcem, o kterém víte.":"Hinter einem Felsen trifft dich kein direkter Schuss. Wer sich dort versteckt, geht langsam geduckt um ihn herum, um vor dem nächsten bekannten Schützen gedeckt zu bleiben.",
+"Hattori je vždycky na té straně balvanu, kam střelec nevidí. Když se střelec přesune, Hattori se v podřepu pomalu posune taky. Rychlý střelec ho ale obejít stihne.":"Hattori bleibt immer auf der Seite des Felsens, die der Schütze nicht sieht. Bewegt sich der Schütze, rückt Hattori langsam geduckt nach. Ein schneller Schütze kann ihn aber umgehen.",
+"Sjeď dolů a pokračuj. Nepřátelé teprve přijdou, tak jen čekejte v úkrytech. Ozvu se, až zbude mušketýr.":"Scrolle nach unten und mach weiter. Die Feinde kommen erst noch, wartet also in der Deckung. Ich melde mich, wenn nur noch der Musketier übrig ist.",
+"Zbyl už jen mušketýr. Drží si odstup a střílí, takže musíte vy za ním. Sjeď dolů, ťukni na 📣 a potvrď to druhým ťuknutím.":"Nur der Musketier ist übrig. Er hält Abstand und schießt, also müsst ihr zu ihm. Scrolle nach unten, tippe auf 📣 und bestätige mit einem zweiten Tippen.",
+"Označ všechny.":"Markiere alle.",
+"„Drž“ samo neskončí, útok by čekal až za ním. Dej proto nejdřív „✂ Zahodit dosavadní“.":"„Halten“ endet nicht von selbst, der Angriff würde dahinter warten. Tippe deshalb zuerst auf „✂ Bisheriges verwerfen“.",
+"A teď „⚔ Útok“. Hned po výstřelu mušketa dlouho nabíjí, to je vaše chvíle.":"Und jetzt „⚔ Angriff“. Nach jedem Schuss lädt die Muskete lange nach, das ist euer Moment.",
+"Na formaci zbyl jen jeden, ostatní z ní už padli.":"Für die Formation ist nur einer übrig, die anderen sind schon gefallen."
 }

@@ -7,8 +7,10 @@ Když autor řekne něco nového, přepiš to tady (staré nenechávej vedle nov
 - Všechny pokyny jdou **za sebe do řady** a plní se přísně v pořadí, v jakém je hráč zadal. Nový pokyn nic nemaže ani nepředbíhá. Platí to i pro „Bez boje na místo“, „Jít za…“, utvoření, změnu tvaru a rozpuštění formace.
 - „Útok“ (na nejbližšího), „Drž“ a „Jít za…“ **samy nikdy neskončí**. Ukončí je jen přeskočení, smazání, nebo splněné „Čekat…“ hned za nimi. Další pokyn se za ně přidat smí a hra k tomu napíše, že na něj dojde, až hráč ten první přeskočí.
 - Výjimky: rozestupy („blíž“, „dál“) jsou jen úprava a platí hned. Kdo z formace odejde nebo dostane vlastní úkol, jde hned, formace v „Útoku“ nebo „Drž“ pokračuje bez něj (když odejde čelo, převezme její rozkaz další).
-- **Napsaný** rozkaz v další pauze dosavadní „Útok“ nebo „Drž“ nahradí, pokud nezačíná „a pak“, „potom“, „ještě“. (Takhle to hra dělá od začátku, autor to výslovně neurčil.)
-- „Čekat…“ se vždy připojí za poslední rozkaz: označeným za jejich poslední, bez označení za úplně poslední. K „nemá rozkaz/drží“ se nepřipojí nikdy, místo toho je ❌ hláška. Ukončí jen pokyn před sebou a řada pokračuje. Sekundy smějí být desetinné.
+- **Napsaný** rozkaz dělá totéž, co by hráč udělal v „Klikat na mapě“: přidá se na **konec řady** (i „Všichni zaútočte“), v pořadí, v jakém ho hráč řekl. „Zaútočte a utvořte formaci“ = nejdřív útočí každý sám, formace je až další pokyn. Dosavadní pokyny zmizí jen tehdy, když to hráč řekne („zahoď všechny dosavadní pokyny, a pak…“, „místo toho“), a přeskočí se jen na „přeskočte“, „přestaňte“.
+- „Rozkazy“ ukazují všechno, co ještě není splněné, i z minulých pauz.
+- „Bez boje na místo“ končí příchodem na místo, do té doby další pokyny (i formace) čekají.
+- „Čekat…“ se vždy připojí za poslední rozkaz: označeným za jejich poslední, bez označení za úplně poslední. K „nemá rozkaz/drží“ se nepřipojí nikdy, místo toho je ❌ hláška. Ukončí jen pokyn před sebou a řada pokračuje. Když se přeskočí nebo smaže pokyn, zmizí i „Čekat…“ za ním. Sekundy smějí být desetinné.
 - Každý řádek v „Rozkazech“ končí „→ nemá rozkaz/drží“. Rozkaz formace je napsaný jen u toho v čele, ostatní „jdou s formací“.
 - „Zpět“ odebere celý poslední rozkaz (označených, nebo úplně poslední) **všem, kdo ho dostali**. Co smazalo „Zahodit“ nebo „Smazat změny“, vrátí jen tehdy, když jsou označení všichni, nebo nikdo.
 - „Psát“ a „Klikat na mapě“ jsou jeden společný plán. Ťukání na lidi označení přidává.
@@ -29,6 +31,7 @@ Když autor řekne něco nového, přepiš to tady (staré nenechávej vedle nov
 - „Kdo bojuje ve formaci, toho kryjí sousedé“ je **zrušené**, nevracet.
 
 ## Boj
+- **Za balvanem:** schovaný je vždycky na straně odvrácené od nejbližšího střelce, o kterém tým ví (dokud o žádném neví, na naší straně). Když se střelec přesune, obchází balvan za ním, ale **pomalu a v podřepu**: nesmí před ním rychle utíkat, rychlý střelec ho obejít stihne.
 - Bojovníci sebou neprocházejí. Za krytem se přikrčí, nezmenší. Na jeden úkryt se sami schovají nejvýš dva.
 - Střelec střílí vždy, když může, i za chůze. Mimo formaci si při „Útoku“ drží odstup na dostřel a couvá. Schovaný nestřílí, výstřel z keře ho prozradí.
 - Kdo jde přímo proti střelci, toho luk, kusarigama a šuriken trefí vždy. Štít Tate zepředu ubere 40 % z každé rány, i ze střely.

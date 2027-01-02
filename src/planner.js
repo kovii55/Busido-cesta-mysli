@@ -254,7 +254,23 @@ function mark(sim, d, id, only = false) {
   d.marks.push(id); d.msg = `Nahlášeno: v místě „${featureName(sim, id)}“ je nepřítel. Zbývá ${suspectsLeft(sim) - d.marks.length}.`;
 }
 const bare = s => !['formation_follow', 'detach_from_formation'].includes(s.type);
+// Všechno jde po řadě tak, jak to hráč řekl: co zaznělo před formací (s.early), udělá každý ještě sám, pak se utvoří (změní, rozpustí) formace a zbytek plní ona.
 function merge(sim, d, plan, adds) {
+  const formy = formsIn(plan).filter(f => !f.derived), turn = formy.length || plan.end?.length || plan.formation === 'none' || (plan.formation && !plan.formation.derived) || Object.values(plan.per ?? {}).some(p => p.formation);
+  const split = early => Object.fromEntries(Object.entries(plan.units).map(([id, u]) => [id, { ...u, steps: u.steps.filter(s => !!s.early === early).map(({ early: _, ...s }) => s) }]).filter(([, u]) => u.steps.length));
+  const before = split(true), after = split(false);
+  if (!turn) return mergeOne(sim, d, { ...plan, units: { ...before, ...Object.fromEntries(Object.entries(after).map(([id, u]) => [id, before[id] ? { ...u, steps: [...before[id].steps, ...u.steps] } : u])) } }, adds);
+  const none = { units: {}, forms: [], formation: null, per: undefined, end: [], squads: undefined, suspects: [], march: undefined, tail: undefined }, inside = new Set(formy.flatMap(f => f.order)), mute = [];
+  let first = true; const more = Object.fromEntries(Object.keys(adds).map(id => [id, true]));
+  const go = p => { mergeOne(sim, d, { ...plan, ...none, ...p }, first ? adds : more); first = false; if (d.muted) mute.push(d.muted); };
+  if (Object.keys(before).length || plan.squads || plan.suspects?.length) go({ units: before, squads: plan.squads, suspects: plan.suspects });
+  go({ forms: plan.forms, formation: plan.formation, per: plan.per, end: plan.end });
+  for (const id of inside) if (after[id]) { after[id].steps = after[id].steps.filter(s => s.type !== 'detach_from_formation'); if (!after[id].steps.length) delete after[id]; } // do nové formace přešel, ze staré už odejít nemusí
+  const heads = {}; for (const f of formy) { const now = formOf(sim, d, f.order.find(id => sim.byId[id].hp > 0)); if (now && !after[now.order[0]]) { const from = f.order.find(id => after[id] && !plan.solo?.includes(id)); if (from && from === f.order[0]) { heads[now.order[0]] = after[from]; delete after[from]; } } } // kroky formace patří tomu, kdo ji vede
+  const rest = { ...after, ...heads }; if (Object.keys(rest).length || plan.march || plan.tail?.ids.length) go({ units: rest, march: plan.march, tail: plan.tail });
+  d.muted = [...new Set(mute)].join(' ');
+}
+function mergeOne(sim, d, plan, adds) {
   const add = id => !!adds[id], newly = ids => !ids.some(add), sq = id => squadOf(sim, d, id), mute = new Set(); d.muted = '';
   for (const id of plan.suspects ?? []) mark(sim, d, id, true);
   const forms = [...(plan.forms ?? [])], change = [], end = [], marches = [], tails = [];
@@ -273,7 +289,7 @@ function merge(sim, d, plan, adds) {
   for (const k of new Set(end)) if (formationOf(sim, d, k)) breakUp(sim, d, k, null, undefined, newly(formationOf(sim, d, k).order));
   for (const [k, f] of change) { // jen jiný tvar nebo rozestupy
     const q = k ?? plan.said?.find(x => formationOf(sim, d, x)) ?? (formationOf(sim, d) ? d.squad : formed(sim, d)[0]), now = q === undefined ? null : formationOf(sim, d, q);
-    if (now) setFormation(sim, d, { ...now, order: f.shape && !now.chief ? numbers(now) : now.order, shape: f.shape ?? now.shape, spacing: spacingFrom(f.spacing, now.spacing), slots: f.shape && f.shape !== 'custom' ? undefined : now.slots }, q, newly(now.order));
+    if (now) setFormation(sim, d, { ...now, order: f.shape && !now.chief ? numbers(now) : now.order, shape: f.shape ?? now.shape, spacing: spacingFrom(f.spacing, now.spacing), slots: f.shape && f.shape !== 'custom' ? undefined : now.slots }, q, !f.shape || newly(now.order)); // jen rozestupy platí hned
     else if (f.shape && !f.derived) forms.push({ ...f, order: living(sim, d) });
   }
   // co je v seznamu nového proti tomu, co už bojovník má
@@ -327,7 +343,7 @@ function merge(sim, d, plan, adds) {
     for (const id of order) {
       const end = newly(order) ? cutLasting(fullList(sim, d, id, null)) : [], mine = steps(id), n = add(id) ? { all: true, rest: mine } : mine.length ? fresh(id, mine) : { all: true, rest: [] }, l = fullList(sim, d, id);
       if (!n.all) { const kept = [...n.kept]; d.units[id] = l.filter(s => linked(s) || s.exc !== undefined || !bare(s) || (kept[0] === sign(s) && kept.shift())); }
-      d.units[id].push(...(id === order[0] ? [] : n.rest.filter(s => ['take_cover', 'wait_until'].includes(s.type))), { type: 'form_up', key, f: g, after: g, squad: k, of: k, ...(f.n ? { n: f.n } : {}) }, ...(id === order[0] ? n.rest.length || mine.length ? n.rest : end : []));
+      d.units[id].push({ type: 'form_up', key, f: g, after: g, squad: k, of: k, ...(f.n ? { n: f.n } : {}) }, ...(id === order[0] ? n.rest.length || mine.length ? n.rest : end : []));
     }
     d.squad = k;
   }
@@ -635,13 +651,14 @@ function act(sim, d, name) {
         if (!first) continue;
         if (first.type === 'leave') { done.push(`${NAMES[id]} (vlastní úkol)`); d.units[id] = tidy(l.filter(s => s.exc !== first.exc)); settle(d, id); continue; }
         done.push(`${NAMES[id]} (${stepText(sim, first)})`);
-        if (groupStep(first)) dropKey(sim, d, first.key); else { d.units[id] = l.filter(s => s !== first && !(first.type === 'hide_in_bush' && s === l[l.indexOf(first) + 1] && s.type === 'ambush_in_bush')); settle(d, id); }
+        if (groupStep(first)) dropKey(sim, d, first.key); else { const i = l.indexOf(first); let n = 1; if (first.type === 'hide_in_bush' && l[i + n]?.type === 'ambush_in_bush') n++; if (first.type !== 'wait_until') while (l[i + n]?.type === 'wait_until') n++; d.units[id] = l.filter((s, k) => k < i || k >= i + n); settle(d, id); } // „Čekat…“ patří k pokynu před sebou, zmizí s ním
         continue;
       }
       const list = d.units[id] ?? standing(sim, d, id, lead);
       if (!list.length) continue;
       const gone = list.shift();
       if (gone.type === 'hide_in_bush' && list[0]?.type === 'ambush_in_bush') list.shift();
+      if (gone.type !== 'wait_until') while (list[0]?.type === 'wait_until') list.shift();
       done.push(`${NAMES[id]} (${stepText(sim, gone)})`);
       d.units[id] = list.length ? list : [{ type: 'hold_position' }];
       d.soft = d.soft.filter(x => x !== id);
@@ -881,7 +898,22 @@ function discard(sim, d) {
 }
 
 export const saidIn = d => d.log.map(e => e.said).filter(Boolean); // napsané rozkazy, ze kterých v konceptu něco zbylo
-export function mergePlan(sim, d, plan, { append = false, said } = {}) { record(sim, d, { said, plan: copy(holdFirst(sim, d, plan)), add: Object.fromEntries(everyone(sim).map(id => [id, typeof append === 'function' ? append(id) : append])) }); }
+export function mergePlan(sim, d, plan, { append = true, said } = {}) { const old = d.trash; record(sim, d, { said, plan: copy(holdFirst(sim, d, plan)), add: Object.fromEntries(everyone(sim).map(id => [id, typeof append === 'function' ? append(id) : append])) }); return old !== d.trash; }
+// Napsaný rozkaz: stejné jako ťukání na mapě. Nejdřív se zahodí nebo přeskočí, co hráč chce zahodit nebo přeskočit, a všechno ostatní se přidá na konec řady. Vrací { error } nebo { note }.
+export function typed(sim, d, plan, { said, byAI = false } = {}) {
+  const live = everyone(sim), mine = l => (l ?? []).filter(id => live.includes(id) && (!d.cmd || id === d.cmd)), clear = mine(plan.clear), skip = mine(plan.skip), sel = d.sel, notes = [], was = { log: copy(d.log), cut: [...d.cut], trash: d.trash };
+  const as = (ids, f) => { d.sel = ids.length === live.length && !d.cmd ? [] : ids; f(); d.sel = sel; };
+  if (clear.length) as(clear, () => { const n = d.log.length + d.cut.length; discard(sim, d); if (d.log.length + d.cut.length !== n || d.trash !== was.trash) notes.push(d.msg.replace(/ ?Ťukni, co mají udělat teď\.$/, '')); });
+  if (skip.length) as(d.cmd ? [d.cmd] : skip.length === live.length ? skip : skip, () => { record(sim, d, { act: 'skip' }); notes.push(d.msg); });
+  const idle = waitsForNothing(sim, d, plan); if (idle) { Object.assign(d, was); rebuild(sim, d); d.trash = was.trash; return { error: idle }; }
+  if (byAI) for (const [id, u] of Object.entries(plan.units)) { // AI občas zopakuje i to, co už bojovník v řadě má
+    const have = (d.units[id] ?? remaining(sim, d, id)).filter(s => !groupStep(s) && bare(s) && s.type !== 'away' && !s.rejoin).map(sign);
+    if (have.length && u.steps.length > have.length && have.every((k, i) => sign(u.steps[i]) === k)) u.steps = u.steps.slice(have.length);
+  }
+  const any = Object.keys(plan.units).length || formsIn(plan).length || plan.formation || plan.end?.length || plan.squads || plan.per || plan.tail || plan.march || plan.suspects?.length, trash = d.trash;
+  if (any) mergePlan(sim, d, plan, { said }); if (!any) d.trash = trash;
+  return { note: notes.join(' ') };
+}
 export function tap(sim, d, hit) { const { unit, enemy, feature, point, formation, squad } = hit; record(sim, d, { tap: { unit, enemy, feature: feature?.id, point, formation, squad } }); }
 // Okno formace: vrací, jestli vznikne až později
 export function makeFormation(sim, d, f) { record(sim, d, { form: f }); const later = d.msg === 'later'; d.msg = ''; return later ? { note: d.note ?? '' } : false; }
@@ -941,7 +973,7 @@ function tale(sim, d, id) {
   if (f0 && !(had && had.shape === f0.shape && had.spacing === f0.spacing && f0.order.every(x => had.order.includes(x)))) say(makes(f0), shift(to));
   else if (had && !f0) say(to === path[0] && d.per[to]?.formation === 'none' ? 'rozpustí formaci' : 'oddělí se', shift(to));
   else moved(to);
-  const fresh = !!d.units[id], march = d.per[squadOf(sim, d, id)]?.march, list = acts(sim, d, id).filter(a => !HIDDEN.includes(a.s.type) && a.s.who?.unit !== id && !(a.s.type === 'hold_position' && !a.s.n && !a.s.guard && !a.s.until)); let now = f0, lead = false;
+  const fresh = !!d.units[id], march = d.per[squadOf(sim, d, id)]?.march, list = acts(sim, d, id).filter(a => !HIDDEN.includes(a.s.type) && a.s.who?.unit !== id && !(a.s.type === 'hold_position' && !a.s.guard && !a.s.until)); let now = f0, lead = false;
   for (const { s, f, in: inside, alone } of list) {
     if (s.type === 'form_up') { say(stepText(sim, s), shift(s.squad)); now = inside; lead = false; continue; }
     if (s.type === 'break_up') { if (s.of === undefined) moved(s.squad); else say(s.squad !== undefined ? 'oddělí se' : 'rozpustí formaci', shift(s.squad)); now = inside; lead = false; continue; }
@@ -952,7 +984,7 @@ function tale(sim, d, id) {
   if (now && now.order[0] !== id) { if (!/^jde s formací/.test(out.at(-1) ?? '')) out.push(walk(now)); } // ostatní ve formaci: nakonec jdou vždycky s ní
   else if (now && !d.raw[id] && d.units[id] && list.some(a => a.alone)) out.push('zpět k formaci');
   const same = !fresh && f0 === had && path.length === 1, orders = list.some(a => a.s.type !== 'formation_follow');
-  if (!out.length) out.push(`${now ? 'formace ' : ''}${d.cut.length || !u.queue.length || /^Čeká na rozkaz|^Drží pozici/.test(u.status) ? 'nemá rozkaz' : `beze změny (${anon(sim, u.status)})`}`);
+  if (!out.length) out.push(`${now ? 'formace ' : ''}${fresh || d.cut.length || !u.queue.length || /^Čeká na rozkaz|^Drží pozici/.test(u.status) ? 'nemá rozkaz' : `beze změny (${anon(sim, u.status)})`}`);
   return { path, none: out.length === 1 && out[0].endsWith('nemá rozkaz'), text: `${out.join(' → ')}${same && orders ? ' (platí dál)' : ''}${march?.order.includes(id) && fresh && list.some(a => a.s.peace) ? ` (${SHAPE[march.shape]} jen na cestu)` : ''}` };
 }
 // Jeden řádek za každého bojovníka oddílu: { id, name, path, text }

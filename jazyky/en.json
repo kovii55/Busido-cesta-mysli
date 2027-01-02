@@ -2572,5 +2572,18 @@
 "Pokyn „{0}“ sám neskončí.":"The instruction “{0}” does not end by itself.",
 "Na další dojde, až ho přeskočíš.":"The next one comes once you skip it.",
 "❌ „Čekat…“ se nemá za co připojit: nikdo zatím nemá žádný rozkaz. Nejdřív nějaký zadej, třeba „Drž“.":"❌ “Wait…” has nothing to attach to: nobody has an order yet. First give one, for example “Hold”.",
-"Utvořit, změnit nebo rozpustit formaci je taky pokyn v řadě. Za „Útokem“ nebo „Drž“ na něj dojde, až je přeskočíš.":"Forming, changing or disbanding a formation is an instruction in the queue too. After “Attack” or “Hold” it comes up only once you skip them."
+"Utvořit, změnit nebo rozpustit formaci je taky pokyn v řadě. Za „Útokem“ nebo „Drž“ na něj dojde, až je přeskočíš.":"Forming, changing or disbanding a formation is an instruction in the queue too. After “Attack” or “Hold” it comes up only once you skip them.",
+"Nepřátel je aspoň {0}.":"There are at least {0} enemies.",
+"Přesný počet nikdo neví.":"Nobody knows the exact number.",
+"Zahoď všechny rozkazy":"Discard all orders",
+"Napsaný rozkaz se přidá na konec řady, stejně jako naklikaný. Má-li platit hned, začni: „Zahoď všechny rozkazy, a pak…“":"A written order is added to the end of the queue, just like a tapped one. If it should apply at once, start with: “Discard all orders, and then…”",
+"Zkus napsat, co uděláš ty. Třeba: „Drž pozici“. Pak to přidej do plánu. Zařadí se za to, co už máš. Nechceš nic měnit? Dej Dál.":"Try writing what you will do. For example: “Hold position”. Then add it to the plan. It goes behind what you already have. Nothing to change? Tap Next.",
+"Za balvanem tě přímá střela nezasáhne. Kdo se za něj schová, obchází ho pomalu v podřepu, aby zůstal krytý před nejbližším střelcem, o kterém víte.":"Behind a boulder a direct shot cannot hit you. Whoever hides there moves slowly around it in a crouch to stay covered from the nearest shooter you know about.",
+"Hattori je vždycky na té straně balvanu, kam střelec nevidí. Když se střelec přesune, Hattori se v podřepu pomalu posune taky. Rychlý střelec ho ale obejít stihne.":"Hattori always stays on the side of the boulder the shooter cannot see. When the shooter moves, Hattori slowly shifts too, crouching. A fast shooter can still get around him.",
+"Sjeď dolů a pokračuj. Nepřátelé teprve přijdou, tak jen čekejte v úkrytech. Ozvu se, až zbude mušketýr.":"Scroll down and continue. The enemies are still on their way, so just wait in cover. I will speak up when only the musketeer is left.",
+"Zbyl už jen mušketýr. Drží si odstup a střílí, takže musíte vy za ním. Sjeď dolů, ťukni na 📣 a potvrď to druhým ťuknutím.":"Only the musketeer is left. He keeps his distance and shoots, so you have to go to him. Scroll down, tap 📣 and confirm with a second tap.",
+"Označ všechny.":"Select everyone.",
+"„Drž“ samo neskončí, útok by čekal až za ním. Dej proto nejdřív „✂ Zahodit dosavadní“.":"“Hold” never ends by itself, the attack would wait behind it. So first tap “✂ Discard current”.",
+"A teď „⚔ Útok“. Hned po výstřelu mušketa dlouho nabíjí, to je vaše chvíle.":"And now “⚔ Attack”. After each shot the musket takes long to reload, that is your moment.",
+"Na formaci zbyl jen jeden, ostatní z ní už padli.":"Only one is left for the formation, the others have already fallen."
 }

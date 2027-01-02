@@ -840,7 +840,7 @@ function move(sim, u, dt, mult = 1) {
     }
   }
   if (u.crouch) { // přikrčený se jen pomalu posouvá; na delší cestu vstane
-    if (dist(u, u.path.at(-1)) > SNEAK) u.crouch = false; else mult *= 0.45;
+    if (u.snug && u.snug === u.hide?.id) mult = CREEP; else if (dist(u, u.path.at(-1)) > SNEAK) u.crouch = false; else mult *= 0.45;
   }
   // skoro se nehne (někdo mu stojí v cestě) – na chvíli se začne protlačovat bokem kolem něj
   const m = u.mark;
@@ -1289,57 +1289,80 @@ function coverAngle(sim, u, f) {
   return Math.atan2(x, z);
 }
 
-const gunsAt = (sim, f, a) => threats(sim).length ? threats(sim) : [{ x: f.x - Math.sin(a) * 12, z: f.z - Math.cos(a) * 12 }];
+// --- Kryt: bojovník je vždycky za balvanem, na straně odvrácené od střelců, o kterých tým ví ---
+// Před kým se má krýt: známí střelci, kteří sem dostřelí (jinak všichni známí). Dokud o žádném neví, čeká se rána ze severu.
+function gunsFor(sim, f) {
+  const all = Object.entries(sim.known).map(([id, p]) => ({ x: p.x, z: p.z, u: sim.byId[id] })).filter(g => g.u.hp > 0).map(g => ({ x: g.x, z: g.z, arc: !!WEAPONS[g.u.weapon].arc, d: dist(g, f), range: WEAPONS[g.u.weapon].range }));
+  const near = all.filter(g => g.d < g.range + 3), list = near.length ? near : all, first = list.slice().sort((a, b) => a.d - b.d)[0];
+  for (const g of list) g.w = g.d < first.d + 1 ? 3 : 1 / (1 + g.d / 8); return list; // hlavně před tím nejbližším
+}
+// Kolik z nich je balvanem odříznutých (nejbližší váží nejvíc). S rezervou: kryté má být i místo o kousek vedle.
+function shade(sim, f, p, guns) {
+  let sum = 0;
+  for (const g of guns) {
+    if (!blockedBy(sim, g, p, g.arc)) continue;
+    const l = dist(g, p) || 1, sx = (p.z - g.z) / l * 0.25, sz = -(p.x - g.x) / l * 0.25, safe = blockedBy(sim, g, { x: p.x + sx, z: p.z + sz }, g.arc) && blockedBy(sim, g, { x: p.x - sx, z: p.z - sz }, g.arc);
+    sum += (safe ? 1 : 0.6) * g.w;
+  }
+  return sum;
+}
+const weight = guns => guns.reduce((n, g) => n + g.w, 0);
 function coverSpot(sim, u, f, full = false) { // full = počítá i s tím, kde ostatní opravdu stojí
-  const a = coverAngle(sim, u, f), guns = gunsAt(sim, f, a);
+  const a = coverAngle(sim, u, f), known = gunsFor(sim, f), guns = known.length ? known : [{ x: f.x - Math.sin(a) * 12, z: f.z - Math.cos(a) * 12, d: 12, w: 3 }], most = weight(guns);
   const mates = alive(sim, u.team).filter(o => o !== u && o.hide).flatMap(o => full && dist(o, f) < f.radius + 4 ? [o.hide, { id: o.hide.id, x: o.x, z: o.z }] : [o.hide]);
-  // volné místo, které balvan opravdu kryje před co nejvíce střelci
+  const here = alive(sim, u.team).filter(o => o !== u && o.hide?.id === f.id).length, gap = here > 1 ? 0.9 : 1.05; // za společným balvanem se mačkají v řadách za sebou
+  // směry: nejdřív stín za balvanem pro každého střelce i pro všechny dohromady, potom kolem nich
+  const ways = [a, ...guns.map(g => Math.atan2(f.x - g.x, f.z - g.z))], offs = [0, 0.25, -0.25, 0.45, -0.45, 0.65, -0.65];
   let pick = null, best = -1;
-  const here = alive(sim, u.team).filter(o => o !== u && o.hide?.id === f.id).length; // za společným balvanem se mačkají v řadách za sebou
-  for (const rad of [0.75, 0.95, 1.2, 1.5, ...(here ? [1.9, 2.3, 2.7, 3.1, 3.5, 3.9].slice(0, here > 1 ? 6 : 3) : [])]) {
-    for (const off of [0, 0.45, -0.45, 0.25, -0.25, 0.65, -0.65]) {
-      const rr = f.radius + rad, p = { x: f.x + Math.sin(a + off) * rr, z: f.z + Math.cos(a + off) * rr };
-      if (!walkable(sim.grid, p.x, p.z) || mates.some(m => dist(m, p) <= (here > 1 ? 0.9 : 1.05))) continue;
-      // s rezervou: kryté musí být i místo o kousek vedle
-      const sx = Math.cos(a + off) * 0.25, sz = -Math.sin(a + off) * 0.25;
-      const covered = guns.reduce((n, g) => n + (!blockedBy(sim, g, p) ? 0 : blockedBy(sim, g, { x: p.x + sx, z: p.z + sz }) && blockedBy(sim, g, { x: p.x - sx, z: p.z - sz }) ? 1 : 0.5), 0); // napůl krytý je lepší než nekrytý
-      if (covered > best) { pick = p; best = covered; }
+  for (const [i, rad] of [0.75, 0.95, 1.2, 1.5, ...(here ? [1.9, 2.3, 2.7, 3.1, 3.5, 3.9].slice(0, here > 1 ? 6 : 3) : [])].entries()) {
+    for (const way of ways) for (const off of offs) {
+      const rr = f.radius + rad, p = { x: f.x + Math.sin(way + off) * rr, z: f.z + Math.cos(way + off) * rr };
+      if (!walkable(sim.grid, p.x, p.z) || mates.some(m => dist(m, p) <= gap) || u.shut?.some(q => dist(q, p) < 0.5)) continue;
+      const v = shade(sim, f, p, guns) - i * 0.02 - Math.abs(off) * 0.05 - (u.hide?.id === f.id ? dist(u, p) * 0.01 : 0);
+      if (v > best) { pick = p; best = v; }
     }
-    if (best === guns.length) break;
+    if (best > most - 0.3) break;
   }
   pick ??= nearestFree(sim.grid, f.x + Math.sin(a) * (f.radius + 0.9), f.z + Math.cos(a) * (f.radius + 0.9));
-  u.hide = { id: f.id, a, x: pick.x, z: pick.z };
-  u.goal = null;
+  u.hide = { id: f.id, a, x: pick.x, z: pick.z, v: best }; u.goal = null;
 }
 
 const turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 function updateCover(sim, u, f) {
-  // střelec už je u samého úkrytu: neobíhat kolem dokola, zůstat a bránit se
-  if (u.hide?.id === f.id && threats(sim).some(g => dist(g, f) < f.radius + 4.5)) return;
-  if (!u.hide || u.hide.id !== f.id || turned(coverAngle(sim, u, f), u.hide.a) > 0.4) coverSpot(sim, u, f);
+  const guns = gunsFor(sim, f);
+  // někdo je až u samého úkrytu: neobíhat kolem dokola, zůstat a bránit se
+  if (u.hide?.id === f.id && guns.some(g => g.d < f.radius + 2)) return;
+  if (u.hide?.id !== f.id) { u.shut = null; coverSpot(sim, u, f); u.coverT = sim.t; }
+  else if (sim.t - (u.coverT ?? 0) > 0.4) { // střelec se pohnul nebo se ukázal další: kde na něj vidí, tam nezůstane
+    u.coverT = sim.t; const was = u.hide, now = guns.length ? shade(sim, f, was, guns) : 0;
+    if (guns.length ? now < weight(guns) - 0.3 : turned(coverAngle(sim, u, f), was.a) > 0.4) { coverSpot(sim, u, f); if (guns.length && shade(sim, f, u.hide, guns) < now + 0.35) u.hide = was; } // jinde to o moc lepší není
+  }
   shutOut(sim, u, f);
 }
-// Na své místo se přes ostatní nedostane: zůstane, kde je už krytý, nebo si najde jiné. Jinak by balvan obíhal pořád dokola.
+// Na své místo se přes ostatní nedostane: najde si jiné kryté. Když žádné není, zůstane, kde stojí (jinak by balvan obíhal pořád dokola), a za chvíli to zkusí znovu.
 function shutOut(sim, u, f) {
   const d = dist(u, u.hide), key = `${f.id} ${u.hide.x} ${u.hide.z}`, was = u.squash;
   if (was?.key !== key) { u.squash = { key, id: f.id, d, t: sim.t, n: was?.id === f.id ? was.n : 0 }; return; }
-  if (d < was.d - 0.3 || d <= 0.2 || dist(u, f) > f.radius + 4.5) { was.d = Math.min(was.d, d); was.t = sim.t; return; }
-  if (sim.t - was.t < 2.5) return;
-  const a = coverAngle(sim, u, f);
-  if (++was.n > 3 || gunsAt(sim, f, a).every(g => blockedBy(sim, g, u))) { u.hide = { id: f.id, a, x: u.x, z: u.z }; u.path = []; } else coverSpot(sim, u, f, true);
+  if (d <= 0.2) { was.n = 0; if (u.shut && sim.t - was.t > 4) u.shut = null; return; }
+  if (d < was.d - 0.3 || dist(u, f) > f.radius + 4.5) { was.d = Math.min(was.d, d); was.t = sim.t; return; }
+  if (sim.t - was.t < 2) return;
+  const a = coverAngle(sim, u, f), guns = gunsFor(sim, f); (u.shut ??= []).push({ x: u.hide.x, z: u.hide.z }); if (u.shut.length > 6) u.shut.shift();
+  if (++was.n > 3 || (guns.length && guns.every(g => blockedBy(sim, g, u, g.arc)))) { u.hide = { id: f.id, a, x: u.x, z: u.z }; u.path = []; } else coverSpot(sim, u, f, true);
   u.goal = null;
 }
 
-// Kdo už je v krytu, přebíhá kolem balvanu, když se ukáže střelec z jiné strany
+// Kdo už je v krytu, pomalu obchází balvan, když se střelec přesune nebo se ukáže z jiné strany
+const CREEP = 0.35; // jak rychle proti běžné chůzi
 function keepCover(sim, u, dt) {
   const f = u.hide && sim.world.features.find(q => q.id === u.hide.id);
   if (!f) return;
   updateCover(sim, u, f);
   if (dist(u, u.hide) > 0.2) {
     if (!u.path.length) u.goal = null; // cesta skončila jinde – naplánovat znovu
-    if (!(u.low > LOW && dist(u, u.hide) < SNEAK)) u.crouch = false; // o kousek vedle přejde v podřepu, ať zůstane krytý
-    goTo(sim, u, u.hide, true); move(sim, u, dt);
-  } else { u.path = []; u.crouch = true; }
+    // kdo už za balvanem byl, přesouvá se kolem něj pomalu a v podřepu: střelce sleduje, ale neutíká před ním
+    const sneaks = u.snug === f.id && dist(u, f) < f.radius + 4.5; if (!sneaks) u.snug = null;
+    u.crouch = sneaks; goTo(sim, u, u.hide, true); move(sim, u, dt);
+  } else { u.path = []; u.crouch = true; u.snug = f.id; }
 }
 
 // Široká formace u kraje mapy: čelo zastaví o kousek vedle, aby se tam vešla i křídla
@@ -1684,7 +1707,7 @@ function runStep(sim, u, dt) {
   switch (s.type) {
     case 'move_to': case 'retreat_to': case 'hold_position': case 'take_cover': case 'hide_in_bush': case 'flank': case 'shield_wall': {
       let p = null;
-      if (s.type === 'take_cover') { const f = findFeature(sim, u, s, 'boulder'); if (f?.type === 'fort') p = placePoint(sim, u, f); else if (f) { updateCover(sim, u, f); p = u.hide; } }
+      if (s.type === 'take_cover') { const f = findFeature(sim, u, s, 'boulder'); if (f?.type === 'fort') p = placePoint(sim, u, f); else if (f) { updateCover(sim, u, f); p = u.hide; if (u.snug === f.id && !followersOf(sim, u).length) { keepCover(sim, u, dt); u.crouch = true; strikeInReach(sim, u); if (!u.path.length) done(); return; } } }
       else if (s.type === 'hide_in_bush') { const f = findFeature(sim, u, s, 'bush'); if (f) p = bushSpot(sim, u, f); }
       else if (s.type === 'flank' || (s.cross && s.feature)) {
         u.route ??= { i: 0, pts: buildRoute(sim, u, s) };

@@ -344,6 +344,16 @@ Srovnání verze 4.8 s tím, co autor chtěl dřív. Souhrn všech přání je n
 **Hlášky** ❌ a „sám neskončí“ i hlášky v „Psát“ si kartu samy posunou, aby byly vidět (`tell`).
 Testy: rozšířený `nekonecne`.
 
+## Verze 5.0
+**Kryt za balvanem** (`gunsFor`, `shade`, `coverSpot`, `updateCover`, `shutOut`, `keepCover` v `sim.js`): schovaný je vždy na straně odvrácené od nejbližšího známého střelce; co jde, kryje i před dalšími. Každých 0,4 s zkontroluje, jestli na něj střelec nevidí, a když ano, přesune se: v podřepu a třetinovou rychlostí chůze (`CREEP`, `u.snug`). Dřív čekal, až se směr změní o víc než 23°, u dvou střelců se schoval někam mezi a se střelcem blíž než 4,5 m od balvanu se přestal hýbat úplně. Kdo se na místo nedostane, zkusí jiné (`u.shut`).
+**Psané rozkazy jdou na konec řady** (`typed` v `planner.js`, volá ho `main.js` i `busido.zkus`): nejdřív `clear` (zahodit), potom `skip` (přeskočit), zbytek se přidá. Platí bez AI i s AI: AI vrací jen nové kroky, ne celý seznam (`RULES` v `ai.js`).
+**Pořadí jako ve větě:** kroky řečené před formací mají `early` (parser `mark`, u AI značka `{"type":"form_up"}` v krocích) a `merge` je zadá dřív než formaci. „Zaútočte v klínu“ = nejdřív klín.
+**Parser:** zahoď / smaž / zruš rozkazy (i jen někomu), místo toho, přestaň(te), nečekejte; „utvoří formaci“ bez tvaru; „v klínu, Takeda první“ je pořadí pro všechny; útok ve formaci míří na nejbližšího, na střelce jen když to hráč řekne.
+**„Přeskočit pokyn“** vynechá i „Čekat…“ za ním.
+**Tutoriál:** „Balvany, keře a léčky“ vede hráče až do konce bitvy (`late` = krok, který přijde na řadu později), „Rozkaz vlastními slovy“ vysvětluje řadu a zahození.
+Se skutečnou AI nové zadání vyzkoušené není (klíč tu není), jen s připravenými odpověďmi.
+Testy: nové `kryt` a `psane`.
+
 ## Známé meze
 Připojení přes prostředníky je vyzkoušené i naživo z jednoho notebooku (dva hráči, celá bitva bez výpadku): přes EMQX a HiveMQ. Dvě zařízení v různých sítích ještě ne.
 Jeřábí křídla o deseti lidech jsou 15 m napříč a otáčejí se kolem špičky, kde stojí čelo: obrat mezi balvany může trvat i přes půl minuty.

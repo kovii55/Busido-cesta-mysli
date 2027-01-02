@@ -64,14 +64,14 @@ export async function tryOrder(world, text, { before = [], offline = false } = {
   const sim = makeSim(world), commit = d => applyPlan(sim, validatePlan(planner.buildPlan(d), world)), off = { ...loadSettings(), provider: 'offline' };
   for (const t of before) { const d = planner.newDraft(); planner.mergePlan(sim, d, (await understand({ sim, d, text: t, s: off })).plan); commit(d); for (let i = 0; i < 40; i++) step(sim); }
   const d = planner.newDraft(), was = planner.describeAll(sim, d), r = await understand({ sim, d, text, first: !before.length, ...(offline ? { s: off } : {}) });
-  planner.mergePlan(sim, d, r.plan, { append: id => planner.joins(r.plan, id) || !r.byAI && r.local.append });
+  const put = planner.typed(sim, d, r.plan, { said: text, byAI: r.byAI }); if (put.error || put.note) r.note.push(put.error || put.note);
   return { text, was, now: planner.describeAll(sim, d), groups: planner.groups(sim, d).map(g => `${g.group}: ${g.formation ? g.formation.shape + ' ' + g.formation.spacing + ' ' + g.formation.order.join('>') : g.members.join()}`), source: r.source, note: r.note, summary: r.plan.summary, scores: r.plan.scores, raw: r.raw };
 }
 
 export async function understand({ sim, d, text, only = null, first = true, s = loadSettings() }) {
   const said = original(text), czech = !foreign() || said !== text; text = said; // hotový příklad v jiném jazyce → jeho česká podoba
   let local = parseOrder(czech ? text : '', sim, only); // cizí slova by čeština pochopila špatně, řídíme se jen AI
-  const usable = p => Object.keys(p.units).length || p.formation || p.forms?.length || p.end?.length || p.tail || p.squads || p.per || p.suspects?.length;
+  const usable = p => p.clear?.length || p.skip?.length || Object.keys(p.units).length || p.formation || p.forms?.length || p.end?.length || p.tail || p.squads || p.per || p.suspects?.length;
   let plan = null, raw, source = 'offline parser', note = [], byAI = false;
   if (s.provider !== 'offline') {
     try {
@@ -94,7 +94,8 @@ export async function understand({ sim, d, text, only = null, first = true, s = 
     else return { plan: validatePlan(local, sim.world), local, byAI, note: ['Bez AI hra rozumí psaným rozkazům jen česky. Naklikej rozkaz na mapě, ťukni na hotový příklad, nebo zapni AI v Nastavení (⚙).', ...note.slice(1)], source, raw, ok: false };
   }
   if (!byAI) { plan = validatePlan(local, sim.world); note.push(...local.notes); }
-  else for (const id of local.quiet) { // „bez boje“ hlídáme i po AI
+  else { if (czech && local.clear.length && !plan.clear.length) plan.clear = local.clear; } // „zahoď…“ hlídáme i po AI
+  if (byAI) for (const id of local.quiet) { // „bez boje“ hlídáme i po AI
     const u = plan.units[id];
     if (!u || u.steps.some(q => q.peace)) continue;
     u.steps = u.steps.filter(q => !['engage', 'aim_and_fire', 'ambush_in_bush'].includes(q.type)).map(q => ['move_to', 'retreat_to', 'take_cover', 'hide_in_bush', 'flank'].includes(q.type) ? { ...q, peace: true } : q);
@@ -104,5 +105,5 @@ export async function understand({ sim, d, text, only = null, first = true, s = 
   if (byAI && !only && czech) fixForms(plan, local, norm(text));
   for (const f of formsOf(plan)) if (f.order && [...(local.lines ?? []), local.formation].some(l => l?.explicit && l.order && l.order !== 'none' && sameSet(l.order, f.order))) f.head = f.order[0]; // koho hráč do čela jmenoval, ten tam i při shodě bude
   if (byAI && czech) { trim(plan, norm(text)); note.push(...local.notes.filter(n => /^Takové místo/.test(n))); }
-  return { plan, local, byAI, note, source, raw, ok: !!usable(plan) || local.skip || local.ask.length > 0 };
+  return { plan, local, byAI, note, source, raw, ok: !!usable(plan) || local.skip || local.clear?.length > 0 || local.ask.length > 0 };
 }

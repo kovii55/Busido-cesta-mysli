@@ -60,7 +60,8 @@ export function validatePlan(raw, world) {
     if (!u) continue;
     const list = Array.isArray(u) ? u : u.steps ?? u.stepQueue;
     if (!Array.isArray(list)) continue;
-    const steps = list.slice(0, 16).map(s => cleanStep(s, id, world, featureIds, warnings)).filter(Boolean);
+    const here = list.findIndex(s => s?.type === 'form_up' && s.key === undefined); // značka od AI: tady se utvoří formace, co je před ní, udělá každý ještě sám
+    const steps = list.map((s, i) => i < here && s && typeof s === 'object' ? { ...s, early: true } : s).filter(s => !(s?.type === 'form_up' && s.key === undefined)).slice(0, 16).map(s => cleanStep(s, id, world, featureIds, warnings)).filter(Boolean);
     // reakce: {when: událost, do: krok}
     const reactions = (Array.isArray(u.reactions) ? u.reactions : []).slice(0, 4).map(r => {
       let when = r?.when ?? r?.trigger ?? r?.event, todo = r?.do ?? r?.then ?? r?.action;
@@ -93,7 +94,8 @@ export function validatePlan(raw, world) {
   }
   for (const id of (Array.isArray(raw?.release) ? raw.release : []).map(allyId).filter(id => ALLIES.includes(id))) { units[id] ??= { steps: [], reactions: [] }; if (!units[id].steps.some(s => s.type === 'detach_from_formation')) units[id].steps.unshift({ type: 'detach_from_formation' }); }
   for (const [k, p] of Object.entries(raw?.per ?? {})) per[k] = { formation: readFormation(p, {}), march: readMarch(p), tail: readTail(p) };
-  return { summary: String(raw?.summary ?? ''), units, warnings, forms: forms.filter(f => f.order.length > 1), end, said: raw?.said, formation: Object.keys(per).length || forms.length ? null : readFormation(raw, units), march: readMarch(raw), solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
+  const who = v => v === true || v === 'all' || (Array.isArray(v) && v.some(x => /^(all|vsichni|tym)$/.test(plain(x)))) ? [...ALLIES] : (Array.isArray(v) ? v : v && typeof v === 'string' ? [v] : []).map(allyId).filter(id => ALLIES.includes(id));
+  return { clear: who(raw?.clear), skip: who(raw?.skip), summary: String(raw?.summary ?? ''), units, warnings, forms: forms.filter(f => f.order.length > 1), end, said: raw?.said, formation: Object.keys(per).length || forms.length ? null : readFormation(raw, units), march: readMarch(raw), solo: Array.isArray(raw?.solo) ? raw.solo.map(allyId).filter(Boolean) : [],
     tail: readTail(raw), squads: Object.keys(squads).length ? squads : undefined, per: Object.keys(per).length ? per : undefined, scores: readScores(raw), raw: raw?.raw, cut: Array.isArray(raw?.cut) ? raw.cut.filter(x => typeof x === 'number' || typeof x === 'string') : undefined, suspects: readSuspects(raw, world) };
 }
 // Porosty, o kterých hráč řekl, že v nich někdo je
